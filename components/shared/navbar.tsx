@@ -41,16 +41,16 @@ export function Navbar({ user, profile }: NavbarProps) {
           <nav className="hidden md:flex items-center gap-1">
             <Link
               href="/dashboard"
-              className="px-3 py-1.5 rounded-md text-xs font-medium text-zinc-900 dark:text-zinc-100 bg-zinc-100 dark:bg-zinc-800 transition-colors"
+              className="px-3 py-1.5 rounded-md text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
             >
               Dashboard
             </Link>
-            <span
-              className="px-3 py-1.5 rounded-md text-xs font-medium text-zinc-400 cursor-not-allowed"
-              title="Available in Step 2"
+            <Link
+              href="/brands"
+              className="px-3 py-1.5 rounded-md text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
             >
               Brands & Contacts
-            </span>
+            </Link>
             <span
               className="px-3 py-1.5 rounded-md text-xs font-medium text-zinc-400 cursor-not-allowed"
               title="Available in Step 3"
@@ -101,3 +101,4 @@ export function Navbar({ user, profile }: NavbarProps) {
     </header>
   );
 }
+

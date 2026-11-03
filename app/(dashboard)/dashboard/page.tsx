@@ -194,17 +194,20 @@ export default async function DashboardPage() {
               </div>
             </div>
 
-            <div className="p-3.5 rounded-lg border border-dashed border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+            <Link
+              href="/brands"
+              className="p-3.5 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 bg-white dark:bg-zinc-900 flex items-center justify-between transition-colors shadow-2xs group"
+            >
               <div className="flex items-center gap-2.5">
-                <Building2 className="size-4 text-zinc-500" />
+                <Building2 className="size-4 text-zinc-500 group-hover:text-zinc-900 dark:group-hover:text-zinc-100" />
                 <span className="text-xs text-zinc-600 dark:text-zinc-400">
-                  Ready to proceed to <strong className="text-zinc-900 dark:text-zinc-200">Step 2: Brand and Contact Directory</strong>
+                  <strong className="text-zinc-900 dark:text-zinc-200">Brand & Contact Directory:</strong> Manage sponsor partners and finance contacts
                 </span>
               </div>
-              <span className="text-xs font-medium text-zinc-400 flex items-center gap-1">
-                Upcoming <ArrowUpRight className="size-3.5" />
+              <span className="text-xs font-medium text-zinc-900 dark:text-zinc-100 flex items-center gap-1 group-hover:underline">
+                Open Directory <ArrowUpRight className="size-3.5" />
               </span>
-            </div>
+            </Link>
           </CardContent>
         </Card>
 
@@ -235,3 +238,4 @@ export default async function DashboardPage() {
     </div>
   );
 }
+

@@ -96,3 +96,4 @@ export function StatusBadge({ status, showDot = true, className }: StatusBadgePr
     </span>
   );
 }
+

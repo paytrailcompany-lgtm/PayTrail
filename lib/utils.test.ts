@@ -70,3 +70,4 @@ describe('Tax & Banking Validation Regexes', () => {
     expect(IFSC_REGEX.test('HDFC1001234')).toBe(false); // 5th char must be 0
   });
 });
+

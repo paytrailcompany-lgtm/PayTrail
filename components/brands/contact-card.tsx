@@ -1,0 +1,166 @@
+'use client';
+
+import * as React from 'react';
+import { useState } from 'react';
+import { ContactDialog } from './contact-dialog';
+import { DeleteDialog } from './delete-dialog';
+import { Badge } from '@/components/ui/badge';
+import type { ContactRoleType } from '@/lib/validations/brand';
+import {
+  Mail,
+  Phone,
+  MoreVertical,
+  Edit2,
+  Trash2,
+  Landmark,
+} from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+
+export interface ContactData {
+  id: string;
+  name: string;
+  role: ContactRoleType;
+  email: string;
+  phone: string | null;
+  brand_id: string;
+}
+
+interface ContactCardProps {
+  contact: ContactData;
+  brandName?: string;
+}
+
+const roleBadgeMap: Record<
+  ContactRoleType,
+  { label: string; className: string; isFinance?: boolean }
+> = {
+  finance: {
+    label: 'Accounts & Finance',
+    className:
+      'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
+    isFinance: true,
+  },
+  marketing: {
+    label: 'Marketing Manager',
+    className:
+      'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800',
+  },
+  agency: {
+    label: 'Agency Partner',
+    className:
+      'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800',
+  },
+  manager: {
+    label: 'Creator Manager',
+    className:
+      'bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700',
+  },
+};
+
+export function ContactCard({ contact, brandName }: ContactCardProps) {
+  const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+
+  const roleConfig = roleBadgeMap[contact.role] || {
+    label: contact.role,
+    className: 'bg-zinc-100 text-zinc-700',
+  };
+
+  return (
+    <>
+      <div className="p-4 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs flex flex-col justify-between space-y-3 transition-colors hover:border-zinc-300 dark:hover:border-zinc-700">
+        <div className="flex items-start justify-between gap-2">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-sm text-zinc-900 dark:text-zinc-100">
+                {contact.name}
+              </span>
+              {roleConfig.isFinance && (
+                <span title="Primary Payout Contact">
+                  <Landmark className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                </span>
+              )}
+            </div>
+            <Badge
+              variant="outline"
+              className={`text-[10px] font-medium border ${roleConfig.className}`}
+            >
+              {roleConfig.label}
+            </Badge>
+          </div>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              className="inline-flex size-7 items-center justify-center rounded-md text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100 dark:hover:text-zinc-200 dark:hover:bg-zinc-800 transition-colors"
+              aria-label="Contact actions"
+            >
+              <MoreVertical className="size-3.5" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="text-xs">
+              <DropdownMenuItem onClick={() => setEditOpen(true)} className="cursor-pointer">
+                <Edit2 className="size-3.5 mr-2" />
+                Edit Contact
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => setDeleteOpen(true)}
+                className="cursor-pointer text-red-600 dark:text-red-400 focus:text-red-600"
+              >
+                <Trash2 className="size-3.5 mr-2" />
+                Delete Contact
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        <div className="space-y-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+          <a
+            href={`mailto:${contact.email}`}
+            className="flex items-center gap-2 hover:text-zinc-900 dark:hover:text-zinc-100 truncate group"
+          >
+            <Mail className="size-3.5 text-zinc-400 group-hover:text-zinc-600 shrink-0" />
+            <span className="truncate">{contact.email}</span>
+          </a>
+
+          {contact.phone ? (
+            <a
+              href={`tel:${contact.phone.replace(/[\s-]/g, '')}`}
+              className="flex items-center gap-2 hover:text-zinc-900 dark:hover:text-zinc-100 font-mono text-[11px] group"
+            >
+              <Phone className="size-3.5 text-zinc-400 group-hover:text-zinc-600 shrink-0" />
+              <span>{contact.phone}</span>
+            </a>
+          ) : (
+            <div className="flex items-center gap-2 text-zinc-400 text-[11px]">
+              <Phone className="size-3.5 text-zinc-300 dark:text-zinc-700 shrink-0" />
+              <span>No phone added</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <ContactDialog
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        brandId={contact.brand_id}
+        brandName={brandName}
+        contact={contact}
+      />
+
+      <DeleteDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        type="contact"
+        id={contact.id}
+        name={contact.name}
+        brandId={contact.brand_id}
+      />
+    </>
+  );
+}

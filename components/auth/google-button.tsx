@@ -79,3 +79,4 @@ export function GoogleSignInButton({ mode = 'signin' }: GoogleSignInButtonProps)
     </div>
   );
 }
+
