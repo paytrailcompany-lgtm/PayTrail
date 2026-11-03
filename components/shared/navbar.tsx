@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { signOutAction } from '@/app/(auth)/actions';
 import { Button } from '@/components/ui/button';
-import { LogOut, Settings } from 'lucide-react';
+import { LogOut, Settings, Palette } from 'lucide-react';
 
 interface NavbarProps {
   user: {
@@ -20,70 +20,78 @@ export function Navbar({ user, profile }: NavbarProps) {
   const initial = displayName.charAt(0).toUpperCase();
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xs">
+    <header className="sticky top-0 z-40 w-full border-b-2 border-foreground/15 bg-card/95 backdrop-blur-md">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        {/* Left: Brand Logo & Nav */}
+        {/* Left: Brand Logo & Navigation */}
         <div className="flex items-center gap-8">
-          <Link href="/dashboard" className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-zinc-900 dark:bg-white flex items-center justify-center text-white dark:text-zinc-900 font-bold text-base shadow-xs">
+          <Link href="/dashboard" className="flex items-center gap-2.5 group">
+            <div className="size-9 rounded-xl bg-foreground text-background flex items-center justify-center font-display font-bold text-lg border-2 border-foreground shadow-hard group-hover:-translate-y-0.5 transition-transform">
               P
             </div>
             <div className="flex flex-col">
-              <span className="text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 leading-none">
+              <span className="font-display text-base font-bold tracking-tight text-foreground leading-none flex items-center gap-1.5">
                 PayTrail
+                <span className="size-1.5 rounded-full bg-brand" />
               </span>
-              <span className="text-[10px] text-zinc-400 font-medium tracking-wider uppercase mt-0.5">
+              <span className="text-[10px] text-muted-foreground font-mono tracking-wider uppercase mt-0.5">
                 Creator Finance
               </span>
             </div>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-1">
+          <nav className="hidden md:flex items-center gap-1.5">
             <Link
               href="/dashboard"
-              className="px-3 py-1.5 rounded-md text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-foreground/80 hover:text-foreground hover:bg-secondary transition-colors"
             >
               Dashboard
             </Link>
             <Link
               href="/brands"
-              className="px-3 py-1.5 rounded-md text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-foreground/80 hover:text-foreground hover:bg-secondary transition-colors"
             >
               Brands & Contacts
             </Link>
             <Link
               href="/deals"
-              className="px-3 py-1.5 rounded-md text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-foreground/80 hover:text-foreground hover:bg-secondary transition-colors"
             >
               Deals
             </Link>
             <Link
               href="/invoices"
-              className="px-3 py-1.5 rounded-md text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-foreground/80 hover:text-foreground hover:bg-secondary transition-colors"
             >
               Invoices
             </Link>
             <Link
               href="/settings"
-              className="px-3 py-1.5 rounded-md text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-foreground/80 hover:text-foreground hover:bg-secondary transition-colors"
             >
               Settings
+            </Link>
+            <Link
+              href="/design-system"
+              className="px-2.5 py-1 rounded-md text-[11px] font-mono font-medium text-brand-dark bg-brand-tint border border-brand/30 hover:bg-brand/20 transition-colors flex items-center gap-1"
+            >
+              <Palette className="size-3" />
+              Design System
             </Link>
           </nav>
         </div>
 
-        {/* Right: Creator Profile & Sign out */}
+        {/* Right: Profile & Action Controls */}
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2.5 pl-3 border-l border-zinc-200 dark:border-zinc-800">
-            <div className="size-8 rounded-full bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 flex items-center justify-center text-xs font-semibold text-zinc-700 dark:text-zinc-200">
+          <div className="flex items-center gap-2.5 pl-3 border-l-2 border-border">
+            <div className="size-8 rounded-full bg-brand-tint border-2 border-foreground/20 flex items-center justify-center text-xs font-bold text-foreground">
               {initial}
             </div>
             <div className="hidden sm:flex flex-col text-left">
-              <span className="text-xs font-medium text-zinc-900 dark:text-zinc-100 leading-tight">
+              <span className="text-xs font-bold text-foreground leading-tight">
                 {profile?.business_name || displayName}
               </span>
               {profile?.handle && (
-                <span className="text-[10px] text-zinc-400 font-mono leading-none mt-0.5">
+                <span className="text-[10px] text-muted-foreground font-mono leading-none mt-0.5">
                   @{profile.handle}
                 </span>
               )}
@@ -92,7 +100,7 @@ export function Navbar({ user, profile }: NavbarProps) {
 
           <Link
             href="/settings"
-            className="size-8 rounded-md flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            className="size-8 rounded-lg border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
             title="Settings & Tax Profile"
           >
             <Settings className="size-4" />
@@ -103,11 +111,10 @@ export function Navbar({ user, profile }: NavbarProps) {
               type="submit"
               variant="ghost"
               size="sm"
-              className="h-8 px-2.5 text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
-              title="Sign out"
+              className="text-xs text-muted-foreground hover:text-destructive gap-1 px-2.5"
             >
-              <LogOut className="size-3.5 mr-1.5" />
-              <span className="text-xs">Sign out</span>
+              <LogOut className="size-3.5" />
+              <span className="hidden sm:inline">Sign out</span>
             </Button>
           </form>
         </div>
@@ -115,4 +122,3 @@ export function Navbar({ user, profile }: NavbarProps) {
     </header>
   );
 }
-

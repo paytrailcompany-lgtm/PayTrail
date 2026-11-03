@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { formatINR } from '@/lib/utils';
 import {
   calculateDashboardKPIs,
@@ -99,7 +100,7 @@ export default async function DashboardPage() {
     if (milestoneIds.length > 0) {
       const { data: paymentsData } = await supabase
         .from('payments')
-        .select('amount_paise, paid_on')
+        .select('id, milestone_id, amount_paise, paid_on, method')
         .in('milestone_id', milestoneIds)
         .gte('paid_on', startOfMonth);
 
@@ -107,16 +108,16 @@ export default async function DashboardPage() {
     }
   }
 
-  // 5. Fetch contacts for brands in user deals
-  const brandIds = Array.from(new Set(deals.map((d) => d.brand_id)));
+  // 5. Fetch contacts for brands to determine missing contacts
+  const brandIds = Array.from(new Set(deals.map((d) => d.brand_id).filter(Boolean)));
   let contacts: MetricContact[] = [];
 
   if (brandIds.length > 0) {
     const { data: contactsData } = await supabase
       .from('contacts')
-      .select('id, brand_id, role, name, email')
-      .in('brand_id', brandIds)
-      .eq('user_id', user.id);
+      .select('id, user_id, brand_id, name, role, email')
+      .eq('user_id', user.id)
+      .in('brand_id', brandIds);
 
     contacts = (contactsData || []) as MetricContact[];
   }
@@ -133,87 +134,101 @@ export default async function DashboardPage() {
   return (
     <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Welcome Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-zinc-200 dark:border-zinc-800">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b-2 border-foreground/15">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="font-display text-3xl sm:text-4xl font-black tracking-tight text-foreground">
               Welcome back, {profile.full_name}
             </h1>
-            <Badge variant="outline" className="text-xs bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800">
+            <Badge variant="outline" className="text-xs bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300">
               <CheckCircle2 className="size-3 mr-1" />
-              Verified Profile
+              Verified Creator
             </Badge>
           </div>
-          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-            {profile.business_name} • <span className="font-mono">@{profile.handle}</span>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {profile.business_name} • <span className="font-mono text-foreground font-semibold">@{profile.handle}</span>
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <Link
-            href="/deals/new"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-medium bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 transition-colors shadow-xs"
-          >
-            <PlusCircle className="size-3.5" />
-            <span>New Brand Deal</span>
+          <Link href="/deals/new">
+            <Button variant="brand" size="sm" className="font-semibold gap-1.5">
+              <PlusCircle className="size-3.5" />
+              <span>New Brand Deal</span>
+            </Button>
           </Link>
         </div>
       </div>
 
-      {/* Financial Overview KPI Cards (8px grid spacing) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {/* Financial Overview KPI Cards (Neo-brutalist cards on 8px grid) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         {/* Total Outstanding */}
-        <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+        <Card variant="neo" className="p-6 flex flex-col justify-between">
+          <div className="flex items-center justify-between pb-2">
+            <span className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground">
               Total Outstanding
-            </CardTitle>
-            <Clock className="size-4 text-zinc-400" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 font-mono">
+            </span>
+            <div className="size-7 rounded-lg bg-secondary border border-border flex items-center justify-center text-muted-foreground">
+              <Clock className="size-4" />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <div className="font-display text-3xl sm:text-4xl font-black tracking-tight font-mono text-foreground">
               {formatINR(kpis.totalOutstandingPaise)}
             </div>
-            <p className="text-xs text-zinc-400 mt-1">
-              Active milestones across {kpis.activeDealsCount} pending deal{kpis.activeDealsCount === 1 ? '' : 's'}
+            <p className="text-xs text-muted-foreground font-mono">
+              Across {kpis.activeDealsCount} active deal{kpis.activeDealsCount === 1 ? '' : 's'}
             </p>
-          </CardContent>
+          </div>
         </Card>
 
         {/* Overdue */}
-        <Card className={`border-zinc-200 dark:border-zinc-800 shadow-xs ${kpis.overdueCount > 0 ? 'border-red-200 dark:border-red-950/70 bg-red-50/10' : ''}`}>
-          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+        <Card
+          variant="neo"
+          className={`p-6 flex flex-col justify-between ${
+            kpis.overdueCount > 0 ? 'bg-red-50/20 dark:bg-red-950/20 border-red-600' : ''
+          }`}
+        >
+          <div className="flex items-center justify-between pb-2">
+            <span className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground">
               Overdue
-            </CardTitle>
-            <AlertCircle className={`size-4 ${kpis.overdueCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-zinc-400'}`} />
-          </CardHeader>
-          <CardContent>
-            <div className={`text-2xl font-bold tracking-tight font-mono ${kpis.overdueCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-zinc-900 dark:text-zinc-100'}`}>
+            </span>
+            <div className="size-7 rounded-lg bg-red-100 dark:bg-red-950/80 border border-red-300 dark:border-red-800 flex items-center justify-center text-red-600">
+              <AlertCircle className="size-4" />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <div
+              className={`font-display text-3xl sm:text-4xl font-black tracking-tight font-mono ${
+                kpis.overdueCount > 0 ? 'text-red-600' : 'text-foreground'
+              }`}
+            >
               {formatINR(kpis.totalOverduePaise)}
             </div>
-            <p className="text-xs text-zinc-400 mt-1">
-              {kpis.overdueCount} milestone{kpis.overdueCount === 1 ? '' : 's'} past due date
+            <p className="text-xs text-muted-foreground font-mono">
+              {kpis.overdueCount} milestone{kpis.overdueCount === 1 ? '' : 's'} past deadline
             </p>
-          </CardContent>
+          </div>
         </Card>
 
         {/* Collected This Month */}
-        <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+        <Card variant="neo" className="p-6 flex flex-col justify-between">
+          <div className="flex items-center justify-between pb-2">
+            <span className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground">
               Collected This Month
-            </CardTitle>
-            <CreditCard className="size-4 text-emerald-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 font-mono">
+            </span>
+            <div className="size-7 rounded-lg bg-emerald-100 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-800 flex items-center justify-center text-emerald-600">
+              <CreditCard className="size-4" />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <div className="font-display text-3xl sm:text-4xl font-black tracking-tight font-mono text-emerald-600 dark:text-emerald-400">
               {formatINR(kpis.collectedThisMonthPaise)}
             </div>
-            <p className="text-xs text-emerald-600 dark:text-emerald-400 mt-1">
-              Settlements reconciled this month
+            <p className="text-xs text-muted-foreground font-mono">
+              Settled in bank / UPI this month
             </p>
-          </CardContent>
+          </div>
         </Card>
       </div>
 
@@ -221,17 +236,19 @@ export default async function DashboardPage() {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Zap className="size-4 text-amber-500" />
-            <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+            <div className="size-6 rounded-lg bg-brand-tint border border-brand/40 flex items-center justify-center text-brand-dark">
+              <Zap className="size-3.5" />
+            </div>
+            <h2 className="font-display text-xl font-bold tracking-tight text-foreground">
               Today: Action Required
             </h2>
             {todayActionItems.length > 0 && (
-              <Badge variant="secondary" className="text-xs font-mono">
+              <Badge variant="brand" className="text-xs font-mono">
                 {todayActionItems.length}
               </Badge>
             )}
           </div>
-          <span className="text-xs text-zinc-400 font-mono">
+          <span className="text-xs text-muted-foreground font-mono">
             {new Date().toLocaleDateString('en-IN', {
               day: '2-digit',
               month: 'short',
@@ -246,76 +263,75 @@ export default async function DashboardPage() {
       {/* Recent Deals & Quick Directory */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Recent Deals */}
-        <Card className="lg:col-span-2 border-zinc-200 dark:border-zinc-800 shadow-xs">
-          <CardHeader className="flex flex-row items-center justify-between pb-3">
+        <Card variant="neo" className="lg:col-span-2 p-6 space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b-2 border-border/80">
             <div>
-              <CardTitle className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+              <h3 className="font-display text-lg font-bold tracking-tight text-foreground">
                 Recent Brand Deals
-              </CardTitle>
-              <CardDescription className="text-xs text-zinc-500 mt-0.5">
-                Active sponsorships, delivery milestones, and settlement status.
-              </CardDescription>
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Active sponsorships, delivery milestones, and settlement progress.
+              </p>
             </div>
             <Link
               href="/deals"
-              className="text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 inline-flex items-center gap-1"
+              className="text-xs font-semibold text-brand-dark hover:underline inline-flex items-center gap-1"
             >
               <span>View all</span>
               <ArrowRight className="size-3" />
             </Link>
-          </CardHeader>
-          <CardContent>
-            <RecentDeals deals={deals} milestones={milestones} />
-          </CardContent>
+          </div>
+          <RecentDeals deals={deals} milestones={milestones} />
         </Card>
 
         {/* Creator Identity & Compliance Snapshot */}
-        <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
-          <CardHeader>
-            <CardTitle className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+        <Card variant="neo" className="p-6 space-y-4">
+          <div className="pb-3 border-b-2 border-border/80">
+            <h3 className="font-display text-lg font-bold tracking-tight text-foreground flex items-center gap-2">
               <ShieldCheck className="size-4 text-emerald-600" />
-              Creator Details & Tax Profile
-            </CardTitle>
-            <CardDescription className="text-xs text-zinc-500">
-              Verified identity for GST & invoices
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4 text-xs">
-            <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800 space-y-1">
-              <span className="text-zinc-400 block uppercase font-mono text-[10px]">
+              Creator Tax Identity
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Verified legal profile for GST invoicing
+            </p>
+          </div>
+
+          <div className="space-y-3 text-xs">
+            <div className="p-3.5 rounded-xl bg-secondary/60 border border-border space-y-1">
+              <span className="text-muted-foreground block uppercase font-mono text-[10px]">
                 Business Legal Name
               </span>
-              <span className="font-medium text-zinc-900 dark:text-zinc-100 block">
+              <span className="font-bold text-foreground block">
                 {profile.business_name}
               </span>
-              <span className="text-zinc-500 block">{profile.full_name}</span>
+              <span className="text-muted-foreground block">{profile.full_name}</span>
             </div>
 
-            <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800 space-y-1">
-              <span className="text-zinc-400 block uppercase font-mono text-[10px]">
+            <div className="p-3.5 rounded-xl bg-secondary/60 border border-border space-y-1">
+              <span className="text-muted-foreground block uppercase font-mono text-[10px]">
                 Tax ID & Primary UPI
               </span>
-              <span className="font-mono text-zinc-800 dark:text-zinc-200 block">
+              <span className="font-mono text-foreground font-semibold block">
                 PAN: {maskedPan}
               </span>
-              <span className="font-mono text-zinc-800 dark:text-zinc-200 block">
+              <span className="font-mono text-foreground font-semibold block">
                 UPI: {profile.upi_id}
               </span>
             </div>
 
             <Link
               href="/brands"
-              className="p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 bg-white dark:bg-zinc-900 flex items-center justify-between transition-colors shadow-2xs group"
+              className="p-3.5 rounded-xl border-2 border-border hover:border-foreground/40 bg-card flex items-center justify-between transition-all shadow-xs group"
             >
               <div className="flex items-center gap-2">
-                <Building2 className="size-3.5 text-zinc-500 group-hover:text-zinc-900 dark:group-hover:text-zinc-100" />
-                <span className="text-xs text-zinc-700 dark:text-zinc-300">
+                <Building2 className="size-3.5 text-muted-foreground group-hover:text-foreground" />
+                <span className="text-xs font-semibold text-foreground">
                   Brand Directory ({brandIds.length})
                 </span>
               </div>
-              <ArrowRight className="size-3 text-zinc-400 group-hover:translate-x-0.5 transition-transform" />
+              <ArrowRight className="size-3 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
             </Link>
-          </CardContent>
+          </div>
         </Card>
       </div>
     </div>

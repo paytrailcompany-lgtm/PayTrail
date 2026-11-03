@@ -1,7 +1,9 @@
+import Image from 'next/image';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { BrandList } from '@/components/brands/brand-list';
 import type { BrandData } from '@/components/brands/brand-card';
+import { Sparkles, ShieldCheck } from 'lucide-react';
 
 export const metadata = {
   title: 'Brands & Contacts | PayTrail',
@@ -57,21 +59,35 @@ export default async function BrandsPage() {
   }));
 
   return (
-    <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-zinc-200 dark:border-zinc-800">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+    <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      {/* Editorial Header Banner */}
+      <div className="rounded-2xl border-2 border-foreground bg-card p-6 shadow-hard flex flex-col md:flex-row items-center justify-between gap-6 overflow-hidden">
+        <div className="space-y-3 flex-1">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-tint border border-brand/30 text-brand-dark text-xs font-mono font-semibold uppercase tracking-wider">
+            <ShieldCheck className="size-3.5" />
+            Brand Reliability Engine
+          </div>
+          <h1 className="font-display text-3xl font-black tracking-tight text-foreground">
             Brand & Contact Directory
           </h1>
-          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-            Maintain accounts, marketing leads, and finance contacts to automate milestone chase reminders.
+          <p className="text-sm text-muted-foreground max-w-xl leading-relaxed">
+            Organize brand accounts, marketing leads, and designated finance contacts. PayTrail ensures follow-ups are routed to the person who actually processes creator payouts.
           </p>
+        </div>
+
+        <div className="relative w-48 h-28 shrink-0 rounded-xl overflow-hidden border-2 border-foreground shadow-xs">
+          <Image
+            src="/images/brand-score.webp"
+            alt="Magnifying glass inspecting brand storefront"
+            fill
+            className="object-cover"
+            loading="lazy"
+          />
         </div>
       </div>
 
       {brandsError ? (
-        <div className="p-4 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 text-xs text-red-600">
+        <div className="p-4 rounded-xl bg-destructive/10 border-2 border-destructive text-xs text-destructive font-medium">
           Failed to load brand directory: {brandsError.message}
         </div>
       ) : (
@@ -80,4 +96,3 @@ export default async function BrandsPage() {
     </div>
   );
 }
-

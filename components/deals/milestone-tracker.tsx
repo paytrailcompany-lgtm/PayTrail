@@ -54,7 +54,7 @@ export function MilestoneTracker({
 
   if (!milestones || milestones.length === 0) {
     return (
-      <div className="py-6 text-center text-xs text-zinc-400">
+      <div className="py-6 text-center text-xs text-muted-foreground">
         No payment milestones configured yet. Use the Milestone Splitter above to create payment stages.
       </div>
     );
@@ -80,53 +80,58 @@ export function MilestoneTracker({
           return (
             <div
               key={m.id}
-              className={`p-4 rounded-lg border transition-all ${
+              className={`p-4 rounded-xl border-2 transition-all ${
                 isDisputed
-                  ? 'border-orange-200 dark:border-orange-900 bg-orange-50/20 dark:bg-orange-950/20'
+                  ? 'border-orange-300 dark:border-orange-900 bg-orange-50/30 dark:bg-orange-950/20'
                   : m.status === 'overdue'
-                  ? 'border-red-200 dark:border-red-900 bg-red-50/20 dark:bg-red-950/20'
+                  ? 'border-red-300 dark:border-red-900 bg-red-50/30 dark:bg-red-950/20'
                   : isFullyPaid
-                  ? 'border-emerald-200 dark:border-emerald-900 bg-emerald-50/10 dark:bg-emerald-950/10'
-                  : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900'
+                  ? 'border-emerald-300 dark:border-emerald-900 bg-emerald-50/20 dark:bg-emerald-950/10'
+                  : 'border-border bg-card'
               }`}
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 {/* Stage Info */}
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-display text-xs font-bold text-foreground">
                       Stage {index + 1}: {stageName}
                     </span>
                     <StatusBadge status={m.status} />
+                    {isFullyPaid && (
+                      <span className="stamp-badge stamp-paid text-[10px] py-0.5 px-2">
+                        PAID
+                      </span>
+                    )}
                   </div>
 
-                  <div className="flex items-center gap-3 text-xs text-zinc-500">
+                  <div className="flex items-center gap-3 text-xs text-muted-foreground">
                     <span className="inline-flex items-center gap-1 font-mono">
-                      <Calendar className="size-3 text-zinc-400" />
+                      <Calendar className="size-3 text-muted-foreground" />
                       Due {formatDate(m.due_date)}
                     </span>
 
                     {m.paid_at && (
-                      <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-mono text-[11px]">
+                      <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-mono text-[11px] font-semibold">
                         <CheckCircle2 className="size-3" />
-                        Settled {formatDate(m.paid_at)}
+                        Settled {formatDate(m.paid_at)} · Your money, on its way
                       </span>
                     )}
                   </div>
                 </div>
 
                 {/* Amount breakdown */}
-                <div className="flex items-center justify-between sm:justify-end gap-6 text-right">
+                <div className="flex items-center justify-between sm:justify-end gap-5 text-right">
                   <div>
-                    <span className="text-[10px] text-zinc-400 uppercase font-mono block">
+                    <span className="text-[10px] text-muted-foreground uppercase font-mono block">
                       Collected / Total
                     </span>
                     <div className="text-xs font-bold font-mono">
-                      <span className={m.paid_amount_paise > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-400'}>
+                      <span className={m.paid_amount_paise > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
                         {formatINR(m.paid_amount_paise)}
                       </span>
-                      <span className="text-zinc-400"> / </span>
-                      <span className="text-zinc-900 dark:text-zinc-100">
+                      <span className="text-muted-foreground"> / </span>
+                      <span className="text-foreground">
                         {formatINR(m.amount_paise)}
                       </span>
                     </div>
@@ -142,21 +147,22 @@ export function MilestoneTracker({
                     {!isFullyPaid && !isDisputed && (
                       <Button
                         type="button"
+                        variant="brand"
                         size="sm"
                         onClick={() => {
                           setSelectedMilestone(m);
                           setPaymentDialogOpen(true);
                         }}
-                        className="h-8 px-2.5 text-xs font-medium bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 shadow-2xs"
+                        className="font-semibold gap-1 text-xs px-2.5"
                       >
-                        <CreditCard className="size-3 mr-1" />
+                        <CreditCard className="size-3 mr-0.5" />
                         Record Payment
                       </Button>
                     )}
 
                     <Link
                       href={`/invoices/new?dealId=${dealId}&milestoneId=${m.id}`}
-                      className="h-8 px-2.5 rounded-md border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 inline-flex items-center gap-1 text-xs shadow-2xs font-medium"
+                      className="h-8 px-2.5 rounded-lg border-2 border-border hover:border-foreground/40 bg-card hover:bg-secondary text-foreground inline-flex items-center gap-1 text-xs font-semibold shadow-xs"
                       title="Generate GST Invoice for this milestone"
                     >
                       <Receipt className="size-3" />
@@ -172,7 +178,7 @@ export function MilestoneTracker({
                           setSelectedMilestone(m);
                           setReminderDialogOpen(true);
                         }}
-                        className="h-8 px-2.5 text-xs font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 border-zinc-200 dark:border-zinc-800 shadow-2xs"
+                        className="text-xs px-2.5 font-semibold"
                         title="Dispatch automated payment reminder email to brand finance contact"
                       >
                         <Send className="size-3 mr-1" />
@@ -203,11 +209,10 @@ export function MilestoneTracker({
                             setSelectedMilestone(m);
                             setDisputeDialogOpen(true);
                           }}
-                          className="h-8 px-2 text-xs text-zinc-400 hover:text-orange-600"
-                          title="Flag dispute to pause automated reminders"
+                          className="h-8 px-2 text-xs text-muted-foreground hover:text-orange-600"
+                          title="Flag this milestone as disputed (stops auto-reminders)"
                         >
-                          <AlertTriangle className="size-3 mr-1" />
-                          Dispute
+                          <AlertTriangle className="size-3" />
                         </Button>
                       )
                     )}
@@ -216,25 +221,13 @@ export function MilestoneTracker({
               </div>
 
               {/* Progress bar */}
-              <div className="mt-3 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
-                <div className="flex items-center justify-between text-[11px] text-zinc-400 mb-1">
-                  <span>Settlement Progress</span>
-                  <span className="font-mono">{percentPaid}% Paid</span>
-                </div>
-                <div className="w-full h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
-                  <div
-                    className={`h-full transition-all duration-300 ${
-                      isFullyPaid
-                        ? 'bg-emerald-600'
-                        : isDisputed
-                        ? 'bg-orange-500'
-                        : m.status === 'overdue'
-                        ? 'bg-red-500'
-                        : 'bg-teal-500'
-                    }`}
-                    style={{ width: `${percentPaid}%` }}
-                  />
-                </div>
+              <div className="mt-3 w-full bg-secondary rounded-full h-1.5 overflow-hidden">
+                <div
+                  className={`h-full transition-all duration-300 ${
+                    isFullyPaid ? 'bg-emerald-500' : percentPaid > 0 ? 'bg-teal-500' : 'bg-transparent'
+                  }`}
+                  style={{ width: `${percentPaid}%` }}
+                />
               </div>
             </div>
           );
@@ -247,7 +240,6 @@ export function MilestoneTracker({
             open={paymentDialogOpen}
             onOpenChange={setPaymentDialogOpen}
             milestone={selectedMilestone}
-            campaignName={campaignName}
           />
 
           <DisputeDialog
@@ -258,8 +250,8 @@ export function MilestoneTracker({
             isDisputed={selectedMilestone.status === 'disputed'}
             stageName={
               selectedMilestone.label === 'custom'
-                ? selectedMilestone.custom_label || 'Custom Stage'
-                : selectedMilestone.label.replace(/_/g, ' ')
+                ? selectedMilestone.custom_label || 'Custom Milestone'
+                : selectedMilestone.label.replace(/_/g, ' ').toUpperCase()
             }
           />
 

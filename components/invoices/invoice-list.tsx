@@ -7,6 +7,8 @@ import { StatusBadge } from '@/components/shared/status-badge';
 import { formatINR, formatDate } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Button } from '@/components/ui/button';
 import {
   Search,
   PlusCircle,
@@ -74,30 +76,20 @@ export function InvoiceList({ invoices }: InvoiceListProps) {
 
   if (invoices.length === 0) {
     return (
-      <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
-        <CardContent className="py-16 text-center space-y-4">
-          <div className="size-12 rounded-xl bg-zinc-100 dark:bg-zinc-800/80 flex items-center justify-center text-zinc-400 mx-auto">
-            <FileText className="size-6" />
-          </div>
-          <div className="space-y-1">
-            <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-              No invoices generated yet
-            </h3>
-            <p className="text-xs text-zinc-500 max-w-sm mx-auto">
-              Generate GST-compliant invoices with embedded UPI payment QR codes for your brand deals.
-            </p>
-          </div>
-          <div className="pt-2">
-            <Link
-              href="/invoices/new"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 transition-colors shadow-2xs"
-            >
+      <EmptyState
+        card
+        preset="invoice"
+        title="No invoices generated yet"
+        description="Generate GST-compliant invoices with embedded UPI payment QR codes and automatic TDS deduction for your brand deals."
+        action={
+          <Link href="/invoices/new">
+            <Button variant="brand" size="sm" className="font-semibold gap-1.5">
               <PlusCircle className="size-3.5" />
               <span>Create First Invoice</span>
-            </Link>
-          </div>
-        </CardContent>
-      </Card>
+            </Button>
+          </Link>
+        }
+      />
     );
   }
 
