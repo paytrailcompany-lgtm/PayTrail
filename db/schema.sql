@@ -1,7 +1,7 @@
 -- ==============================================================================
 -- PayTrail Database & Authentication Schema
--- Project Dashboard: https://supabase.com/dashboard/project/hhoqoefhmfznzmzpirjg
--- SQL Editor: https://supabase.com/dashboard/project/hhoqoefhmfznzmzpirjg/sql/new
+-- Project Dashboard: https://supabase.com/dashboard/project/xfexlwjauryxzxrfsjxp
+-- SQL Editor: https://supabase.com/dashboard/project/xfexlwjauryxzxrfsjxp/sql/new
 --
 -- INSTRUCTIONS:
 -- 1. Open your Supabase Dashboard at the link above.
