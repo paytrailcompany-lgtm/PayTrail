@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import { signOutAction } from '@/app/(auth)/actions';
 import { Button } from '@/components/ui/button';
 import { LogOut, Settings, Palette } from 'lucide-react';
@@ -25,8 +26,15 @@ export function Navbar({ user, profile }: NavbarProps) {
         {/* Left: Brand Logo & Navigation */}
         <div className="flex items-center gap-8">
           <Link href="/dashboard" className="flex items-center gap-2.5 group">
-            <div className="size-9 rounded-xl bg-foreground text-background flex items-center justify-center font-display font-bold text-lg border-2 border-foreground shadow-hard group-hover:-translate-y-0.5 transition-transform">
-              P
+            <div className="size-9 rounded-xl bg-card border-2 border-foreground shadow-hard flex items-center justify-center p-1 group-hover:-translate-y-0.5 transition-transform overflow-hidden">
+              <Image
+                src="/images/logo-mark.webp"
+                alt="PayTrail Logo"
+                width={32}
+                height={32}
+                priority
+                className="w-full h-full object-contain"
+              />
             </div>
             <div className="flex flex-col">
               <span className="font-display text-base font-bold tracking-tight text-foreground leading-none flex items-center gap-1.5">

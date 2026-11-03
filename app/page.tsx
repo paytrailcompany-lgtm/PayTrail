@@ -48,9 +48,16 @@ export default async function HomePage() {
       {/* Editorial Navigation */}
       <header className="border-b-2 border-foreground/15 bg-card/95 backdrop-blur-md sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="size-10 rounded-xl bg-foreground text-background flex items-center justify-center font-display font-black text-xl border-2 border-foreground shadow-hard group-hover:-translate-y-0.5 transition-transform">
-              P
+          <Link href="/" className="flex items-center gap-3 group">
+            <div className="size-10 rounded-xl bg-card border-2 border-foreground shadow-hard flex items-center justify-center p-1 group-hover:-translate-y-0.5 transition-transform overflow-hidden">
+              <Image
+                src="/images/logo-mark.webp"
+                alt="PayTrail Logo"
+                width={36}
+                height={36}
+                priority
+                className="w-full h-full object-contain"
+              />
             </div>
             <div className="flex flex-col">
               <span className="font-display text-lg font-bold tracking-tight text-foreground leading-none flex items-center gap-1.5">
@@ -332,10 +339,16 @@ export default async function HomePage() {
       <footer className="border-t-2 border-foreground/15 py-8 bg-card text-xs text-muted-foreground">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <div className="size-6 rounded-md bg-foreground text-background flex items-center justify-center font-display font-bold text-xs">
-              P
+            <div className="size-7 rounded-lg bg-card border-2 border-foreground shadow-xs flex items-center justify-center p-0.5 overflow-hidden">
+              <Image
+                src="/images/logo-mark.webp"
+                alt="PayTrail"
+                width={24}
+                height={24}
+                className="w-full h-full object-contain"
+              />
             </div>
-            <span className="font-semibold text-foreground">PayTrail</span>
+            <span className="font-semibold text-foreground font-display">PayTrail</span>
             <span>&copy; {new Date().getFullYear()} PayTrail Technologies. Made for Indian Creators.</span>
           </div>
 

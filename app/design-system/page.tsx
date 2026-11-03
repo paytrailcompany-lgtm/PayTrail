@@ -52,10 +52,28 @@ export default function DesignSystemPage() {
       {/* Top Header Bar */}
       <header className="sticky top-0 z-40 w-full border-b-2 border-foreground/15 bg-card/95 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <NextLink href="/" className="flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="size-4" />
-            <span>Back to Home</span>
-          </NextLink>
+          <div className="flex items-center gap-4">
+            <NextLink href="/" className="flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors">
+              <ArrowLeft className="size-4" />
+              <span>Back to Home</span>
+            </NextLink>
+            <div className="h-4 w-px bg-border hidden sm:block" />
+            <div className="hidden sm:flex items-center gap-2.5">
+              <div className="size-8 rounded-xl bg-card border-2 border-foreground shadow-xs p-1 overflow-hidden flex items-center justify-center">
+                <Image
+                  src="/images/logo-mark.webp"
+                  alt="PayTrail Logo"
+                  width={24}
+                  height={24}
+                  priority
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <span className="font-display font-bold text-sm tracking-tight text-foreground">
+                PayTrail
+              </span>
+            </div>
+          </div>
 
           <div className="flex items-center gap-3">
             <Button
@@ -568,12 +586,138 @@ export default function DesignSystemPage() {
           </Card>
         </section>
 
-        {/* 6. AI-Generated Visual Assets */}
+        {/* 6. Brand Logo & Favicon Identity */}
         <section className="space-y-6">
           <div className="flex items-center justify-between border-b pb-3">
             <div className="flex items-center gap-3">
               <div className="size-7 rounded-lg bg-foreground text-background flex items-center justify-center font-display font-bold text-xs shadow-hard">
                 06
+              </div>
+              <div>
+                <h2 className="font-display text-2xl font-bold tracking-tight">
+                  Official Brand Logo & Favicon
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  High-DPI vector-aligned monogram mark and full wordmark with transparent backgrounds.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {/* Full Logo */}
+            <Card variant="neo" className="p-6 flex flex-col justify-between space-y-4">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-display font-bold text-base">Full Product Logo</span>
+                  <Badge variant="brand">Primary Brand</Badge>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Used in marketing hero headers, invoice headers, and welcome screens.
+                </p>
+              </div>
+
+              <div className="p-6 rounded-xl border border-border bg-card flex items-center justify-center min-h-[140px]">
+                <div className="relative w-48 h-20">
+                  <Image
+                    src="/images/logo.webp"
+                    alt="PayTrail Full Logo"
+                    fill
+                    className="object-contain"
+                  />
+                </div>
+              </div>
+
+              <div className="text-[11px] font-mono text-muted-foreground flex justify-between">
+                <span>/images/logo.webp</span>
+                <span>~37 KB</span>
+              </div>
+            </Card>
+
+            {/* Monogram Mark */}
+            <Card variant="neo" className="p-6 flex flex-col justify-between space-y-4">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-display font-bold text-base">Monogram Mark</span>
+                  <Badge variant="outline">App Icon</Badge>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Used in navbars, mobile apps, avatars, and compact buttons.
+                </p>
+              </div>
+
+              <div className="p-6 rounded-xl border border-border bg-card flex items-center justify-center min-h-[140px]">
+                <div className="size-20 rounded-2xl border-2 border-foreground shadow-hard bg-card p-2 flex items-center justify-center overflow-hidden">
+                  <Image
+                    src="/images/logo-mark.webp"
+                    alt="PayTrail Mark"
+                    width={64}
+                    height={64}
+                    className="object-contain"
+                  />
+                </div>
+              </div>
+
+              <div className="text-[11px] font-mono text-muted-foreground flex justify-between">
+                <span>/images/logo-mark.webp</span>
+                <span>~26 KB</span>
+              </div>
+            </Card>
+
+            {/* Favicon & Touch Icon */}
+            <Card variant="neo" className="p-6 flex flex-col justify-between space-y-4">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-display font-bold text-base">Browser Tab Favicon</span>
+                  <Badge variant="secondary">Browser & PWA</Badge>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Multi-res ICO (16x16, 32x32) & 512x512 PNG touch icon for home screens.
+                </p>
+              </div>
+
+              <div className="p-6 rounded-xl border border-border bg-card flex items-center justify-center gap-6 min-h-[140px]">
+                <div className="flex flex-col items-center gap-2">
+                  <div className="size-10 rounded-lg border border-border bg-secondary flex items-center justify-center p-1">
+                    <Image
+                      src="/images/logo-mark.webp"
+                      alt="Favicon 32x32"
+                      width={24}
+                      height={24}
+                      className="object-contain"
+                    />
+                  </div>
+                  <span className="text-[10px] font-mono text-muted-foreground">32x32</span>
+                </div>
+
+                <div className="flex flex-col items-center gap-2">
+                  <div className="size-7 rounded-md border border-border bg-secondary flex items-center justify-center p-0.5">
+                    <Image
+                      src="/images/logo-mark.webp"
+                      alt="Favicon 16x16"
+                      width={16}
+                      height={16}
+                      className="object-contain"
+                    />
+                  </div>
+                  <span className="text-[10px] font-mono text-muted-foreground">16x16</span>
+                </div>
+              </div>
+
+              <div className="text-[11px] font-mono text-muted-foreground flex justify-between">
+                <span>app/favicon.ico</span>
+                <span>Multi-res ICO</span>
+              </div>
+            </Card>
+          </div>
+        </section>
+
+        {/* 7. AI-Generated Visual Assets */}
+        <section className="space-y-6">
+          <div className="flex items-center justify-between border-b pb-3">
+            <div className="flex items-center gap-3">
+              <div className="size-7 rounded-lg bg-foreground text-background flex items-center justify-center font-display font-bold text-xs shadow-hard">
+                07
               </div>
               <div>
                 <h2 className="font-display text-2xl font-bold tracking-tight">
@@ -699,12 +843,12 @@ export default function DesignSystemPage() {
           </div>
         </section>
 
-        {/* 7. Reusable Empty State Demo */}
+        {/* 8. Reusable Empty State Demo */}
         <section className="space-y-6">
           <div className="flex items-center justify-between border-b pb-3">
             <div className="flex items-center gap-3">
               <div className="size-7 rounded-lg bg-foreground text-background flex items-center justify-center font-display font-bold text-xs shadow-hard">
-                07
+                08
               </div>
               <div>
                 <h2 className="font-display text-2xl font-bold tracking-tight">

@@ -26,6 +26,15 @@ export const metadata: Metadata = {
   title: "PayTrail - Get Paid on Time for Every Brand Deal",
   description:
     "GST-ready invoicing, milestone payment tracking, and automated brand follow-ups for Indian creators. Never chase a brand for money again.",
+  icons: {
+    icon: [
+      { url: "/favicon.ico" },
+      { url: "/icon.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/apple-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
 };
 
 export default function RootLayout({

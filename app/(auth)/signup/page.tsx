@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useActionState } from 'react';
 import { signupAction } from '../actions';
 import { Button } from '@/components/ui/button';
@@ -22,14 +23,21 @@ export default function SignupPage() {
     <div className="min-h-screen flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 bg-zinc-50 dark:bg-zinc-950">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         {/* Brand Header */}
-        <div className="flex items-center justify-center gap-2 mb-6">
-          <div className="h-9 w-9 rounded-lg bg-zinc-900 dark:bg-white flex items-center justify-center shadow-xs">
-            <span className="text-white dark:text-zinc-900 font-bold text-lg tracking-tight">P</span>
+        <Link href="/" className="flex flex-col items-center justify-center gap-2 mb-6 group">
+          <div className="size-14 rounded-2xl bg-card border-2 border-foreground shadow-hard flex items-center justify-center p-2 group-hover:-translate-y-0.5 transition-transform overflow-hidden">
+            <Image
+              src="/images/logo-mark.webp"
+              alt="PayTrail Logo"
+              width={48}
+              height={48}
+              priority
+              className="w-full h-full object-contain"
+            />
           </div>
-          <span className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+          <span className="font-display text-2xl font-black tracking-tight text-foreground">
             PayTrail
           </span>
-        </div>
+        </Link>
 
         <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs bg-white dark:bg-zinc-900">
           <CardHeader className="space-y-1 pb-4">

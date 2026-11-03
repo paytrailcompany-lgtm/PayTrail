@@ -1,15 +1,31 @@
 # PayTrail Product Visual Assets
 
-This directory stores the official product illustrations used across the PayTrail SaaS platform.
-All illustrations follow a unified 3D/editorial creator-economy visual identity with deep blacks, warm off-whites, and vibrant orange/gold accents.
+This directory stores the official product illustrations and branding assets used across the PayTrail SaaS platform.
+All assets follow a unified creator-economy visual identity with deep blacks, warm off-whites, and vibrant orange/gold accents.
 
-All assets are converted to WebP format, optimized to stay strictly under 200 KB, and consumed via `next/image` with lazy loading and proper descriptive alt tags.
+All assets are converted to WebP/PNG format, optimized to stay strictly under 200 KB, and consumed via `next/image` with lazy loading and proper descriptive alt tags.
 
 ---
 
-## Asset Catalog
+## Brand Identity & Logomarks
 
-### 1. `hero-creator.webp`
+### 1. `logo.webp` / `logo.png` (Full Brand Logo)
+- **File size**: ~37 KB (WebP) / ~238 KB (PNG)
+- **Primary Usage**: Auth pages, marketing materials, email templates, invoice headers.
+- **Description**: Official PayTrail logotype featuring the bold stylized black "P" with dynamic curved orange trail, accompanied by the bold wordmark ("Pay" in black, "trail" in brand orange #FF5A1F).
+- **Alt text**: *"PayTrail official logo with stylized P monogram and orange brand trail"*
+
+### 2. `logo-mark.webp` / `logo-mark.png` (Monogram Mark)
+- **File size**: ~26 KB (WebP) / ~67 KB (PNG)
+- **Primary Usage**: Application navbar, mobile header, browser tab favicon, touch icons (`app/icon.png`, `app/apple-icon.png`, `app/favicon.ico`).
+- **Description**: Centered, high-DPI square icon of the iconic black "P" sliced by an ascending energetic orange payment trail on transparent background.
+- **Alt text**: *"PayTrail monogram mark"*
+
+---
+
+## 3D Product Illustrations
+
+### 3. `hero-creator.webp`
 - **File size**: ~50 KB (WebP)
 - **Primary Usage**: Marketing Landing Page Hero section (`app/page.tsx`), Onboarding welcome splash (`app/(dashboard)/onboarding/page.tsx`).
 - **Description**: Young creator smiling at a desk with a laptop, ring light, coffee mug ("CREATE EARN GROW"), surrounded by glowing orbital badges displaying paid invoices and INR/USD coins.
@@ -19,7 +35,7 @@ All assets are converted to WebP format, optimized to stay strictly under 200 KB
 
 ---
 
-### 2. `empty-wallet.webp`
+### 4. `empty-wallet.webp`
 - **File size**: ~24 KB (WebP)
 - **Primary Usage**: Dashboard empty state (`components/dashboard/today-action-list.tsx`), Deals list empty state when no deals have been logged yet.
 - **Description**: Sleek open brown leather wallet emitting a small warm amber spark on a dark neo-brutalist grid background with subtle financial chart icons.
@@ -29,7 +45,7 @@ All assets are converted to WebP format, optimized to stay strictly under 200 KB
 
 ---
 
-### 3. `invoice-paid.webp`
+### 5. `invoice-paid.webp`
 - **File size**: ~42 KB (WebP)
 - **Primary Usage**: Deal completed/paid dialog (`components/deals/milestone-tracker.tsx`), Invoice view paid stamp celebration banner (`components/invoices/invoice-view.tsx`).
 - **Description**: Crisp white A4 invoice document stacked on desk, boldly stamped with green/orange "PAID" seal, surrounded by glowing checkmarks, floating gold coins, and green confetti.
@@ -39,7 +55,7 @@ All assets are converted to WebP format, optimized to stay strictly under 200 KB
 
 ---
 
-### 4. `overdue-clock.webp`
+### 6. `overdue-clock.webp`
 - **File size**: ~49 KB (WebP)
 - **Primary Usage**: Overdue reminders section (`components/dashboard/today-action-list.tsx`), Automated Reminder Engine setup modal (`components/reminders/send-reminder-dialog.tsx`).
 - **Description**: Surreal Salvador Dalí-inspired melting gold clock draped over a desktop calendar marked with an overdue red circle on the 24th, glowing warning triangle beside it.
@@ -49,11 +65,10 @@ All assets are converted to WebP format, optimized to stay strictly under 200 KB
 
 ---
 
-### 5. `brand-score.webp`
+### 7. `brand-score.webp`
 - **File size**: ~51 KB (WebP)
 - **Primary Usage**: Brand Directory header (`app/(dashboard)/brands/page.tsx`), Brand Reliability Score preview card (`app/page.tsx` & brand profile).
 - **Description**: Giant brass magnifying glass hovering over a detailed miniature 3D boutique storefront, projecting a holographic HUD with "Brand Score 98", 5 stars, and high performance metrics.
 - **Generation Prompt**:
   > *"3D editorial render of a miniature boutique retail store building under inspection by a large magnifying glass with a brass handle, displaying an illuminated holographic badge showing '98 Brand Score' with 5 star ratings and trend indicators, sleek dark pedestal base."*
 - **Alt text**: *"Magnifying glass inspecting a brand storefront with a 98 reliability score badge"*
-
