@@ -56,3 +56,4 @@ All assets are converted to WebP format, optimized to stay strictly under 200 KB
 - **Generation Prompt**:
   > *"3D editorial render of a miniature boutique retail store building under inspection by a large magnifying glass with a brass handle, displaying an illuminated holographic badge showing '98 Brand Score' with 5 star ratings and trend indicators, sleek dark pedestal base."*
 - **Alt text**: *"Magnifying glass inspecting a brand storefront with a 98 reliability score badge"*
+
