@@ -2,8 +2,18 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { StatusBadge } from '@/components/shared/status-badge';
 import { formatINR } from '@/lib/utils';
+import {
+  calculateDashboardKPIs,
+  deriveTodayActionItems,
+  getStartOfMonthString,
+  type MetricDeal,
+  type MetricMilestone,
+  type MetricPayment,
+  type MetricContact,
+} from '@/lib/dashboard-metrics';
+import { TodayActionList } from '@/components/dashboard/today-action-list';
+import { RecentDeals } from '@/components/dashboard/recent-deals';
 import {
   CheckCircle2,
   Clock,
@@ -11,8 +21,9 @@ import {
   Building2,
   CreditCard,
   PlusCircle,
-  ArrowUpRight,
+  ArrowRight,
   ShieldCheck,
+  Zap,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -32,6 +43,7 @@ export default async function DashboardPage() {
     redirect('/login');
   }
 
+  // 1. Fetch user profile
   const { data: profile } = await supabase
     .from('profiles')
     .select('*')
@@ -42,7 +54,78 @@ export default async function DashboardPage() {
     redirect('/onboarding');
   }
 
-  // Mask PAN for security & privacy compliance (e.g. ABCDE****F)
+  const today = new Date().toISOString().split('T')[0];
+  const startOfMonth = getStartOfMonthString(today);
+
+  // 2. Fetch all user deals
+  const { data: dealsData } = await supabase
+    .from('deals')
+    .select(`
+      id,
+      brand_id,
+      campaign_name,
+      total_amount_paise,
+      currency,
+      payment_terms_days,
+      status,
+      deal_date,
+      brands (
+        id,
+        name,
+        category
+      )
+    `)
+    .eq('user_id', user.id)
+    .order('created_at', { ascending: false });
+
+  const deals = (dealsData || []) as unknown as MetricDeal[];
+  const dealIds = deals.map((d) => d.id);
+
+  // 3. Fetch all milestones for these deals
+  let milestones: MetricMilestone[] = [];
+  let payments: MetricPayment[] = [];
+
+  if (dealIds.length > 0) {
+    const { data: milestonesData } = await supabase
+      .from('milestones')
+      .select('id, deal_id, label, custom_label, amount_paise, due_date, status, paid_amount_paise, paid_at')
+      .in('deal_id', dealIds)
+      .order('due_date', { ascending: true });
+
+    milestones = (milestonesData || []) as MetricMilestone[];
+
+    // 4. Fetch payments recorded this month
+    const milestoneIds = milestones.map((m) => m.id);
+    if (milestoneIds.length > 0) {
+      const { data: paymentsData } = await supabase
+        .from('payments')
+        .select('amount_paise, paid_on')
+        .in('milestone_id', milestoneIds)
+        .gte('paid_on', startOfMonth);
+
+      payments = (paymentsData || []) as MetricPayment[];
+    }
+  }
+
+  // 5. Fetch contacts for brands in user deals
+  const brandIds = Array.from(new Set(deals.map((d) => d.brand_id)));
+  let contacts: MetricContact[] = [];
+
+  if (brandIds.length > 0) {
+    const { data: contactsData } = await supabase
+      .from('contacts')
+      .select('id, brand_id, role, name, email')
+      .in('brand_id', brandIds)
+      .eq('user_id', user.id);
+
+    contacts = (contactsData || []) as MetricContact[];
+  }
+
+  // 6. Compute live KPIs and Today action items
+  const kpis = calculateDashboardKPIs({ milestones, payments, deals, today });
+  const todayActionItems = deriveTodayActionItems({ deals, milestones, contacts, today });
+
+  // Mask PAN for display
   const maskedPan = profile.pan
     ? `${profile.pan.slice(0, 5)}****${profile.pan.slice(9)}`
     : 'Not provided';
@@ -88,29 +171,29 @@ export default async function DashboardPage() {
             <Clock className="size-4 text-zinc-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-              {formatINR(0)}
+            <div className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 font-mono">
+              {formatINR(kpis.totalOutstandingPaise)}
             </div>
             <p className="text-xs text-zinc-400 mt-1">
-              Active milestones across pending brand deals
+              Active milestones across {kpis.activeDealsCount} pending deal{kpis.activeDealsCount === 1 ? '' : 's'}
             </p>
           </CardContent>
         </Card>
 
         {/* Overdue */}
-        <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
+        <Card className={`border-zinc-200 dark:border-zinc-800 shadow-xs ${kpis.overdueCount > 0 ? 'border-red-200 dark:border-red-950/70 bg-red-50/10' : ''}`}>
           <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
             <CardTitle className="text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
               Overdue
             </CardTitle>
-            <AlertCircle className="size-4 text-red-500" />
+            <AlertCircle className={`size-4 ${kpis.overdueCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-zinc-400'}`} />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-              {formatINR(0)}
+            <div className={`text-2xl font-bold tracking-tight font-mono ${kpis.overdueCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-zinc-900 dark:text-zinc-100'}`}>
+              {formatINR(kpis.totalOverduePaise)}
             </div>
             <p className="text-xs text-zinc-400 mt-1">
-              0 invoices requiring automated follow-up
+              {kpis.overdueCount} milestone{kpis.overdueCount === 1 ? '' : 's'} past due date
             </p>
           </CardContent>
         </Card>
@@ -124,118 +207,117 @@ export default async function DashboardPage() {
             <CreditCard className="size-4 text-emerald-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-              {formatINR(0)}
+            <div className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 font-mono">
+              {formatINR(kpis.collectedThisMonthPaise)}
             </div>
             <p className="text-xs text-emerald-600 dark:text-emerald-400 mt-1">
-              Payments reconciled to date
+              Settlements reconciled this month
             </p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Profile & Onboarding Verification Card */}
+      {/* "Today" Action List */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Zap className="size-4 text-amber-500" />
+            <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+              Today: Action Required
+            </h2>
+            {todayActionItems.length > 0 && (
+              <Badge variant="secondary" className="text-xs font-mono">
+                {todayActionItems.length}
+              </Badge>
+            )}
+          </div>
+          <span className="text-xs text-zinc-400 font-mono">
+            {new Date().toLocaleDateString('en-IN', {
+              day: '2-digit',
+              month: 'short',
+              year: 'numeric',
+            })}
+          </span>
+        </div>
+
+        <TodayActionList items={todayActionItems} />
+      </div>
+
+      {/* Recent Deals & Quick Directory */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Recent Deals */}
         <Card className="lg:col-span-2 border-zinc-200 dark:border-zinc-800 shadow-xs">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-                  Step 1 Setup Status: Complete
-                </CardTitle>
-                <CardDescription className="text-xs text-zinc-500 mt-0.5">
-                  Your creator identity, tax settings, and payout endpoints are established.
-                </CardDescription>
-              </div>
-              <StatusBadge status="paid" />
+          <CardHeader className="flex flex-row items-center justify-between pb-3">
+            <div>
+              <CardTitle className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+                Recent Brand Deals
+              </CardTitle>
+              <CardDescription className="text-xs text-zinc-500 mt-0.5">
+                Active sponsorships, delivery milestones, and settlement status.
+              </CardDescription>
             </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800 space-y-1">
-                <span className="text-zinc-400 block uppercase font-mono text-[10px]">
-                  Legal Entity / Name
-                </span>
-                <span className="font-medium text-zinc-800 dark:text-zinc-200 text-sm">
-                  {profile.full_name}
-                </span>
-                <span className="text-zinc-500 block">{profile.business_name}</span>
-              </div>
-
-              <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800 space-y-1">
-                <span className="text-zinc-400 block uppercase font-mono text-[10px]">
-                  Tax Identification (PAN / GST)
-                </span>
-                <span className="font-medium text-zinc-800 dark:text-zinc-200 text-sm font-mono">
-                  {maskedPan}
-                </span>
-                <span className="text-zinc-500 block">
-                  {profile.gstin ? `GSTIN: ${profile.gstin}` : 'Not GST Registered (Exempt)'}
-                </span>
-              </div>
-
-              <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800 space-y-1">
-                <span className="text-zinc-400 block uppercase font-mono text-[10px]">
-                  Primary UPI ID
-                </span>
-                <span className="font-medium text-zinc-800 dark:text-zinc-200 text-sm font-mono">
-                  {profile.upi_id}
-                </span>
-                <span className="text-zinc-500 block">Configured for Invoice QR codes</span>
-              </div>
-
-              <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800 space-y-1">
-                <span className="text-zinc-400 block uppercase font-mono text-[10px]">
-                  Billing Address
-                </span>
-                <span className="font-medium text-zinc-800 dark:text-zinc-200 line-clamp-2">
-                  {profile.address}
-                </span>
-              </div>
-            </div>
-
             <Link
-              href="/brands"
-              className="p-3.5 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 bg-white dark:bg-zinc-900 flex items-center justify-between transition-colors shadow-2xs group"
+              href="/deals"
+              className="text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 inline-flex items-center gap-1"
             >
-              <div className="flex items-center gap-2.5">
-                <Building2 className="size-4 text-zinc-500 group-hover:text-zinc-900 dark:group-hover:text-zinc-100" />
-                <span className="text-xs text-zinc-600 dark:text-zinc-400">
-                  <strong className="text-zinc-900 dark:text-zinc-200">Brand & Contact Directory:</strong> Manage sponsor partners and finance contacts
-                </span>
-              </div>
-              <span className="text-xs font-medium text-zinc-900 dark:text-zinc-100 flex items-center gap-1 group-hover:underline">
-                Open Directory <ArrowUpRight className="size-3.5" />
-              </span>
+              <span>View all</span>
+              <ArrowRight className="size-3" />
             </Link>
+          </CardHeader>
+          <CardContent>
+            <RecentDeals deals={deals} milestones={milestones} />
           </CardContent>
         </Card>
 
-        {/* Security Summary Card */}
+        {/* Creator Identity & Compliance Snapshot */}
         <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
           <CardHeader>
             <CardTitle className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
               <ShieldCheck className="size-4 text-emerald-600" />
-              Security & Privacy
+              Creator Details & Tax Profile
             </CardTitle>
             <CardDescription className="text-xs text-zinc-500">
-              Enterprise data protection
+              Verified identity for GST & invoices
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-            <p>
-              Row-Level Security (RLS) is active on all database tables. Other creators cannot read or access your deals, rates, PAN, or contacts.
-            </p>
-            <p>
-              All currency figures are strictly modeled and stored as 64-bit integer paise to prevent rounding errors.
-            </p>
-            <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 text-[11px] text-zinc-400">
-              Timezone: <span className="font-mono text-zinc-600 dark:text-zinc-300">{profile.timezone}</span>
+          <CardContent className="space-y-4 text-xs">
+            <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800 space-y-1">
+              <span className="text-zinc-400 block uppercase font-mono text-[10px]">
+                Business Legal Name
+              </span>
+              <span className="font-medium text-zinc-900 dark:text-zinc-100 block">
+                {profile.business_name}
+              </span>
+              <span className="text-zinc-500 block">{profile.full_name}</span>
             </div>
+
+            <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800 space-y-1">
+              <span className="text-zinc-400 block uppercase font-mono text-[10px]">
+                Tax ID & Primary UPI
+              </span>
+              <span className="font-mono text-zinc-800 dark:text-zinc-200 block">
+                PAN: {maskedPan}
+              </span>
+              <span className="font-mono text-zinc-800 dark:text-zinc-200 block">
+                UPI: {profile.upi_id}
+              </span>
+            </div>
+
+            <Link
+              href="/brands"
+              className="p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 bg-white dark:bg-zinc-900 flex items-center justify-between transition-colors shadow-2xs group"
+            >
+              <div className="flex items-center gap-2">
+                <Building2 className="size-3.5 text-zinc-500 group-hover:text-zinc-900 dark:group-hover:text-zinc-100" />
+                <span className="text-xs text-zinc-700 dark:text-zinc-300">
+                  Brand Directory ({brandIds.length})
+                </span>
+              </div>
+              <ArrowRight className="size-3 text-zinc-400 group-hover:translate-x-0.5 transition-transform" />
+            </Link>
           </CardContent>
         </Card>
       </div>
     </div>
   );
 }
-
