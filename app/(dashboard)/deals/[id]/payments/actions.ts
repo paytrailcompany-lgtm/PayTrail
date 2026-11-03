@@ -1,0 +1,408 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { createClient } from '@/lib/supabase/server';
+import {
+  recordPaymentSchema,
+  disputeSchema,
+} from '@/lib/validations/payment';
+import { rupeesToPaise } from '@/lib/utils';
+import {
+  deriveMilestoneStatus,
+  deriveDealStatus,
+  getTodayDateString,
+} from '@/lib/status-derivation';
+import type { PaymentMethod } from '@/lib/types/database';
+
+export type PaymentActionResult = {
+  success?: boolean;
+  paymentId?: string;
+  error?: string;
+  fieldErrors?: Record<string, string[]>;
+};
+
+export async function recordPaymentAction(formData: FormData): Promise<PaymentActionResult> {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: 'Your session has expired. Please sign in again.' };
+  }
+
+  const rawData = {
+    milestoneId: formData.get('milestoneId'),
+    dealId: formData.get('dealId'),
+    amountRupees: formData.get('amountRupees'),
+    paidOn: formData.get('paidOn'),
+    method: formData.get('method') || 'bank_transfer',
+    reference: formData.get('reference'),
+    notes: formData.get('notes'),
+  };
+
+  const validation = recordPaymentSchema.safeParse(rawData);
+  if (!validation.success) {
+    return {
+      fieldErrors: validation.error.flatten().fieldErrors,
+      error: 'Please resolve the highlighted validation errors.',
+    };
+  }
+
+  const { milestoneId, dealId, amountRupees, paidOn, method, reference, notes } = validation.data;
+  const paymentAmountPaise = rupeesToPaise(amountRupees);
+
+  // 1. Verify deal ownership and get milestone details
+  const { data: milestone, error: milestoneError } = await supabase
+    .from('milestones')
+    .select(`
+      id,
+      deal_id,
+      amount_paise,
+      paid_amount_paise,
+      due_date,
+      status,
+      deals (
+        id,
+        user_id,
+        status
+      )
+    `)
+    .eq('id', milestoneId)
+    .single();
+
+  if (milestoneError || !milestone || (milestone.deals as unknown as { user_id: string })?.user_id !== user.id) {
+    return { error: 'Milestone not found or you do not have permission to log payments for it.' };
+  }
+
+  // 2. Insert payment record into payments table
+  const { data: paymentRecord, error: paymentInsertError } = await supabase
+    .from('payments')
+    .insert({
+      user_id: user.id,
+      milestone_id: milestoneId,
+      amount_paise: paymentAmountPaise,
+      paid_on: paidOn,
+      method: method as PaymentMethod,
+      reference: reference || null,
+      notes: notes || null,
+    })
+    .select('id')
+    .single();
+
+  if (paymentInsertError) {
+    return { error: `Failed to record payment: ${paymentInsertError.message}` };
+  }
+
+  // 3. Compute new milestone paid amount and auto-derive milestone status
+  const newPaidAmountPaise = milestone.paid_amount_paise + paymentAmountPaise;
+  const isFullyPaid = newPaidAmountPaise >= milestone.amount_paise;
+  const today = getTodayDateString();
+
+  const newMilestoneStatus = deriveMilestoneStatus(
+    {
+      amount_paise: milestone.amount_paise,
+      paid_amount_paise: newPaidAmountPaise,
+      due_date: milestone.due_date,
+      is_disputed: false, // recording payment clears dispute
+    },
+    today
+  );
+
+  const { error: milestoneUpdateError } = await supabase
+    .from('milestones')
+    .update({
+      paid_amount_paise: newPaidAmountPaise,
+      status: newMilestoneStatus,
+      paid_at: isFullyPaid ? new Date().toISOString() : milestone.status === 'paid' ? undefined : null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', milestoneId);
+
+  if (milestoneUpdateError) {
+    return { error: `Failed to update milestone balance: ${milestoneUpdateError.message}` };
+  }
+
+  // 4. Fetch all milestones for this deal and auto-derive parent deal status
+  const { data: allMilestones } = await supabase
+    .from('milestones')
+    .select('id, amount_paise, paid_amount_paise, due_date, status')
+    .eq('deal_id', dealId);
+
+  if (allMilestones) {
+    const parentDeal = milestone.deals as unknown as { status: string };
+    const newDealStatus = deriveDealStatus(
+      {
+        milestones: allMilestones.map((m) =>
+          m.id === milestoneId
+            ? { ...m, paid_amount_paise: newPaidAmountPaise, status: newMilestoneStatus }
+            : m
+        ),
+      },
+      parentDeal.status as unknown as import('@/lib/types/database').DealStatus,
+      today
+    );
+
+    await supabase
+      .from('deals')
+      .update({
+        status: newDealStatus,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', dealId);
+  }
+
+  revalidatePath('/deals');
+  revalidatePath(`/deals/${dealId}`);
+  revalidatePath('/dashboard');
+  return { success: true, paymentId: paymentRecord.id };
+}
+
+export async function markMilestoneDisputedAction(formData: FormData): Promise<PaymentActionResult> {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: 'Your session has expired. Please sign in again.' };
+  }
+
+  const rawData = {
+    milestoneId: formData.get('milestoneId'),
+    dealId: formData.get('dealId'),
+    reason: formData.get('reason'),
+  };
+
+  const validation = disputeSchema.safeParse(rawData);
+  if (!validation.success) {
+    return {
+      fieldErrors: validation.error.flatten().fieldErrors,
+      error: 'Please enter a valid reason for the dispute.',
+    };
+  }
+
+  const { milestoneId, dealId, reason } = validation.data;
+
+  // 1. Verify deal ownership
+  const { data: deal } = await supabase
+    .from('deals')
+    .select('id, user_id')
+    .eq('id', dealId)
+    .eq('user_id', user.id)
+    .single();
+
+  if (!deal) {
+    return { error: 'Deal not found or unauthorized.' };
+  }
+
+  // 2. Update milestone status to 'disputed'
+  const { error: milestoneError } = await supabase
+    .from('milestones')
+    .update({
+      status: 'disputed',
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', milestoneId)
+    .eq('deal_id', dealId);
+
+  if (milestoneError) {
+    return { error: `Failed to flag dispute: ${milestoneError.message}` };
+  }
+
+  // 3. Mark deal status as 'disputed' (which pauses automated follow-ups!)
+  await supabase
+    .from('deals')
+    .update({
+      status: 'disputed',
+      notes: reason ? `[DISPUTE LOGGED]: ${reason}` : undefined,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', dealId);
+
+  revalidatePath('/deals');
+  revalidatePath(`/deals/${dealId}`);
+  revalidatePath('/dashboard');
+  return { success: true };
+}
+
+export async function resolveDisputeAction(
+  milestoneId: string,
+  dealId: string
+): Promise<PaymentActionResult> {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: 'Your session has expired. Please sign in again.' };
+  }
+
+  // 1. Verify ownership & get milestone
+  const { data: milestone } = await supabase
+    .from('milestones')
+    .select('id, amount_paise, paid_amount_paise, due_date, status')
+    .eq('id', milestoneId)
+    .eq('deal_id', dealId)
+    .single();
+
+  if (!milestone) {
+    return { error: 'Milestone not found.' };
+  }
+
+  const today = getTodayDateString();
+  const restoredMilestoneStatus = deriveMilestoneStatus(
+    {
+      amount_paise: milestone.amount_paise,
+      paid_amount_paise: milestone.paid_amount_paise,
+      due_date: milestone.due_date,
+      is_disputed: false,
+    },
+    today
+  );
+
+  await supabase
+    .from('milestones')
+    .update({
+      status: restoredMilestoneStatus,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', milestoneId);
+
+  // 2. Re-derive deal status
+  const { data: allMilestones } = await supabase
+    .from('milestones')
+    .select('id, amount_paise, paid_amount_paise, due_date, status')
+    .eq('deal_id', dealId);
+
+  if (allMilestones) {
+    const newDealStatus = deriveDealStatus(
+      {
+        milestones: allMilestones.map((m) =>
+          m.id === milestoneId ? { ...m, status: restoredMilestoneStatus } : m
+        ),
+      },
+      'pending',
+      today
+    );
+
+    await supabase
+      .from('deals')
+      .update({
+        status: newDealStatus,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', dealId);
+  }
+
+  revalidatePath('/deals');
+  revalidatePath(`/deals/${dealId}`);
+  revalidatePath('/dashboard');
+  return { success: true };
+}
+
+export async function deletePaymentAction(
+  paymentId: string,
+  milestoneId: string,
+  dealId: string
+): Promise<PaymentActionResult> {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: 'Your session has expired. Please sign in again.' };
+  }
+
+  // 1. Delete payment record
+  const { error: deleteError } = await supabase
+    .from('payments')
+    .delete()
+    .eq('id', paymentId)
+    .eq('user_id', user.id);
+
+  if (deleteError) {
+    return { error: `Failed to remove payment: ${deleteError.message}` };
+  }
+
+  // 2. Recalculate remaining payments for this milestone
+  const { data: remainingPayments } = await supabase
+    .from('payments')
+    .select('amount_paise')
+    .eq('milestone_id', milestoneId)
+    .eq('user_id', user.id);
+
+  const newTotalPaidPaise = (remainingPayments || []).reduce(
+    (sum, p) => sum + p.amount_paise,
+    0
+  );
+
+  // 3. Fetch milestone to re-derive status
+  const { data: milestone } = await supabase
+    .from('milestones')
+    .select('amount_paise, due_date, status')
+    .eq('id', milestoneId)
+    .single();
+
+  if (milestone) {
+    const today = getTodayDateString();
+    const newMilestoneStatus = deriveMilestoneStatus(
+      {
+        amount_paise: milestone.amount_paise,
+        paid_amount_paise: newTotalPaidPaise,
+        due_date: milestone.due_date,
+        is_disputed: milestone.status === 'disputed',
+      },
+      today
+    );
+
+    await supabase
+      .from('milestones')
+      .update({
+        paid_amount_paise: newTotalPaidPaise,
+        status: newMilestoneStatus,
+        paid_at: newTotalPaidPaise >= milestone.amount_paise ? new Date().toISOString() : null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', milestoneId);
+
+    // 4. Re-derive parent deal status
+    const { data: allMilestones } = await supabase
+      .from('milestones')
+      .select('id, amount_paise, paid_amount_paise, due_date, status')
+      .eq('deal_id', dealId);
+
+    if (allMilestones) {
+      const newDealStatus = deriveDealStatus(
+        {
+          milestones: allMilestones.map((m) =>
+            m.id === milestoneId
+              ? { ...m, paid_amount_paise: newTotalPaidPaise, status: newMilestoneStatus }
+              : m
+          ),
+        },
+        'pending',
+        today
+      );
+
+      await supabase
+        .from('deals')
+        .update({
+          status: newDealStatus,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', dealId);
+    }
+  }
+
+  revalidatePath('/deals');
+  revalidatePath(`/deals/${dealId}`);
+  revalidatePath('/dashboard');
+  return { success: true };
+}

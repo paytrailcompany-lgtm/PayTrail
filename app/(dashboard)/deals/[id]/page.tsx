@@ -2,6 +2,8 @@ import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { DealDetailHeader } from '@/components/deals/deal-detail-header';
 import { MilestoneSplitter, type MilestoneItemData } from '@/components/deals/milestone-splitter';
+import { MilestoneTracker, type MilestoneTrackerItem } from '@/components/deals/milestone-tracker';
+import { PaymentHistory, type PaymentItemData } from '@/components/payments/payment-history';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ContactCard, type ContactData } from '@/components/brands/contact-card';
 import { formatINR, formatDate } from '@/lib/utils';
@@ -11,6 +13,9 @@ import {
   Calendar,
   ArrowRight,
   Users,
+  Wallet,
+  Layers,
+  Receipt,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -74,6 +79,44 @@ export default async function DealDetailPage({ params }: PageProps) {
     .eq('deal_id', deal.id)
     .order('due_date', { ascending: true });
 
+  const typedMilestones = (milestones || []) as MilestoneTrackerItem[];
+
+  // 4. Fetch payment history for these milestones
+  const milestoneIds = typedMilestones.map((m) => m.id);
+  let payments: PaymentItemData[] = [];
+
+  if (milestoneIds.length > 0) {
+    const { data: paymentsData } = await supabase
+      .from('payments')
+      .select('id, milestone_id, amount_paise, paid_on, method, reference, notes, created_at')
+      .in('milestone_id', milestoneIds)
+      .order('paid_on', { ascending: false });
+
+    if (paymentsData) {
+      const milestoneMap = new Map(typedMilestones.map((m) => [m.id, m]));
+      payments = paymentsData.map((p) => {
+        const m = milestoneMap.get(p.milestone_id);
+        const stageLabel = m
+          ? m.label === 'custom'
+            ? m.custom_label || 'Custom'
+            : m.label.replace(/_/g, ' ').toUpperCase()
+          : undefined;
+
+        return {
+          id: p.id,
+          milestone_id: p.milestone_id,
+          amount_paise: p.amount_paise,
+          paid_on: p.paid_on,
+          method: p.method,
+          reference: p.reference,
+          notes: p.notes,
+          created_at: p.created_at,
+          milestoneLabel: stageLabel,
+        };
+      });
+    }
+  }
+
   const typedDeal = deal as unknown as {
     id: string;
     brand_id: string;
@@ -97,13 +140,23 @@ export default async function DealDetailPage({ params }: PageProps) {
   const formattedAmount = formatINR(typedDeal.total_amount_paise);
   const formattedDate = formatDate(typedDeal.deal_date);
 
+  // Settlement calculations
+  const totalPaidPaise = typedMilestones.reduce((acc, m) => acc + (m.paid_amount_paise || 0), 0);
+  const remainingBalancePaise = Math.max(0, typedDeal.total_amount_paise - totalPaidPaise);
+  const percentSettled =
+    typedDeal.total_amount_paise > 0
+      ? Math.min(100, Math.round((totalPaidPaise / typedDeal.total_amount_paise) * 100))
+      : 0;
+
+  const hasRecordedPayments = payments.length > 0;
+
   return (
     <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Header */}
       <DealDetailHeader deal={typedDeal} />
 
       {/* Commercial Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
         <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
           <CardHeader className="pb-1">
             <CardTitle className="text-xs font-medium text-zinc-400 uppercase tracking-wider">
@@ -120,21 +173,30 @@ export default async function DealDetailPage({ params }: PageProps) {
 
         <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
           <CardHeader className="pb-1">
-            <CardTitle className="text-xs font-medium text-zinc-400 uppercase tracking-wider flex items-center justify-between">
-              <span>Payment Terms</span>
-              <Clock className="size-3.5 text-zinc-400" />
+            <CardTitle className="text-xs font-medium text-zinc-400 uppercase tracking-wider">
+              Total Collected
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-              {typedDeal.payment_terms_days === 0
-                ? 'Immediate'
-                : `Net ${typedDeal.payment_terms_days} Days`}
+            <div className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 font-mono">
+              {formatINR(totalPaidPaise)}
+            </div>
+            <p className="text-[11px] text-zinc-400 mt-1">{percentSettled}% settled</p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
+          <CardHeader className="pb-1">
+            <CardTitle className="text-xs font-medium text-zinc-400 uppercase tracking-wider">
+              Remaining Balance
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 font-mono">
+              {formatINR(remainingBalancePaise)}
             </div>
             <p className="text-[11px] text-zinc-400 mt-1">
-              {typedDeal.payment_terms_days === 0
-                ? '100% advance payout'
-                : `Due ${typedDeal.payment_terms_days} days post invoice`}
+              {remainingBalancePaise === 0 ? 'Fully settled' : 'Outstanding'}
             </p>
           </CardContent>
         </Card>
@@ -142,18 +204,71 @@ export default async function DealDetailPage({ params }: PageProps) {
         <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
           <CardHeader className="pb-1">
             <CardTitle className="text-xs font-medium text-zinc-400 uppercase tracking-wider flex items-center justify-between">
-              <span>Agreement Date</span>
-              <Calendar className="size-3.5 text-zinc-400" />
+              <span>Terms & Date</span>
+              <Clock className="size-3.5 text-zinc-400" />
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-              {formattedDate}
+            <div className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+              {typedDeal.payment_terms_days === 0
+                ? 'Immediate'
+                : `Net ${typedDeal.payment_terms_days} Days`}
             </div>
-            <p className="text-[11px] text-zinc-400 mt-1">Contract recorded date</p>
+            <p className="text-[11px] text-zinc-400 mt-1 flex items-center gap-1">
+              <Calendar className="size-3" />
+              Agreed {formattedDate}
+            </p>
           </CardContent>
         </Card>
       </div>
+
+      {/* Milestone Settlement Tracker & Actions */}
+      <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
+        <CardHeader>
+          <CardTitle className="text-base font-semibold text-zinc-900 dark:text-zinc-100 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Wallet className="size-4 text-zinc-600 dark:text-zinc-400" />
+              <span>Milestone Settlement Tracker</span>
+            </div>
+            <span className="text-xs font-normal text-zinc-500 font-mono">
+              {typedMilestones.filter((m) => m.status === 'paid').length} of {typedMilestones.length} stages settled
+            </span>
+          </CardTitle>
+          <CardDescription className="text-xs text-zinc-500">
+            Track individual payment stages, mark incoming settlements, and handle invoice disputes.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <MilestoneTracker
+            milestones={typedMilestones}
+            dealId={typedDeal.id}
+            campaignName={typedDeal.campaign_name}
+          />
+        </CardContent>
+      </Card>
+
+      {/* Payment History / Reconciliation Ledger */}
+      <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
+        <CardHeader>
+          <CardTitle className="text-base font-semibold text-zinc-900 dark:text-zinc-100 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Receipt className="size-4 text-zinc-600 dark:text-zinc-400" />
+              <span>Payment Ledger ({payments.length})</span>
+            </div>
+            {hasRecordedPayments && (
+              <span className="text-xs font-normal text-emerald-600 dark:text-emerald-400 font-mono">
+                Total received: {formatINR(totalPaidPaise)}
+              </span>
+            )}
+          </CardTitle>
+          <CardDescription className="text-xs text-zinc-500">
+            Audit trail of all recorded milestone settlements and bank/UPI references.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <PaymentHistory payments={payments} dealId={typedDeal.id} />
+        </CardContent>
+      </Card>
 
       {/* Deliverables Card */}
       <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
@@ -184,13 +299,27 @@ export default async function DealDetailPage({ params }: PageProps) {
         </CardContent>
       </Card>
 
-      {/* Milestones Stage */}
-      <MilestoneSplitter
-        dealId={typedDeal.id}
-        dealTotalPaise={typedDeal.total_amount_paise}
-        dealDate={typedDeal.deal_date}
-        existingMilestones={(milestones || []) as MilestoneItemData[]}
-      />
+      {/* Milestones Structure / Re-split Editor */}
+      {!hasRecordedPayments ? (
+        <MilestoneSplitter
+          dealId={typedDeal.id}
+          dealTotalPaise={typedDeal.total_amount_paise}
+          dealDate={typedDeal.deal_date}
+          existingMilestones={typedMilestones as unknown as MilestoneItemData[]}
+        />
+      ) : (
+        <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
+          <CardHeader>
+            <CardTitle className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+              <Layers className="size-4 text-zinc-500" />
+              Milestone Configuration Locked
+            </CardTitle>
+            <CardDescription className="text-xs text-zinc-500">
+              Payments have been recorded against one or more milestones. To reconfigure milestone stages or splits, delete recorded payments in the ledger above first.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      )}
 
       {/* Brand Contacts for this Deal */}
       <div className="space-y-4">
