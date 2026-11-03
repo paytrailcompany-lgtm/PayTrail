@@ -26,7 +26,12 @@ export async function updateSession(request: NextRequest) {
           request,
         });
         cookiesToSet.forEach(({ name, value, options }) =>
-          supabaseResponse.cookies.set(name, value, options)
+          supabaseResponse.cookies.set(name, value, {
+            ...options,
+            sameSite: options?.sameSite || 'lax',
+            secure: process.env.NODE_ENV === 'production',
+            httpOnly: options?.httpOnly ?? true,
+          })
         );
       },
     },
@@ -40,8 +45,8 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  const isAuthPage = path.startsWith('/login') || path.startsWith('/signup');
-  const isCallback = path.startsWith('/callback') || path.startsWith('/auth');
+  const isAuthPage = path.startsWith('/login') || path.startsWith('/signup') || path.startsWith('/auth/confirm-email');
+  const isCallback = path.startsWith('/callback') || path.startsWith('/auth/callback');
   const isPublicAsset = path.startsWith('/_next') || path.startsWith('/favicon.ico') || path.includes('.');
   const isPublicPage = path === '/' || path === '/terms' || path === '/privacy' || path === '/design-system';
 
@@ -49,6 +54,7 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse;
   }
 
+  // 1. Unauthenticated users cannot access dashboard or creator routes
   if (!user && !isAuthPage) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
@@ -58,7 +64,21 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (user && isAuthPage) {
+  // 2. Enforce email confirmation before dashboard access in production
+  if (
+    user &&
+    !user.email_confirmed_at &&
+    process.env.NODE_ENV === 'production' &&
+    !path.startsWith('/auth/confirm-email') &&
+    !path.startsWith('/login')
+  ) {
+    const url = request.nextUrl.clone();
+    url.pathname = '/auth/confirm-email';
+    return NextResponse.redirect(url);
+  }
+
+  // 3. Authenticated and confirmed users on auth pages get redirected to dashboard
+  if (user && isAuthPage && path !== '/auth/confirm-email') {
     const url = request.nextUrl.clone();
     url.pathname = '/dashboard';
     return NextResponse.redirect(url);

@@ -63,4 +63,30 @@ describe('Transactional Reminder Email Templates', () => {
     expect(result.subject).toContain('Upcoming Payment:');
     expect(result.html).toContain('friendly reminder regarding the upcoming payment milestone');
   });
+
+  it('escapes malicious HTML and script tags to prevent XSS injection in email templates', () => {
+    const maliciousParams = {
+      ...baseParams,
+      creator: {
+        ...baseParams.creator,
+        business_name: '<script>alert("xss")</script> Studios',
+      },
+      deal: {
+        ...baseParams.deal,
+        campaign_name: 'Summer Promo <img src=x onerror=alert(1)>',
+      },
+      recipient: {
+        ...baseParams.recipient,
+        name: '<b>Finance Boss</b>',
+      },
+    };
+
+    const result = buildReminderEmailHtml(maliciousParams);
+
+    expect(result.html).not.toContain('<script>');
+    expect(result.html).not.toContain('<img src=x');
+    expect(result.html).not.toContain('<b>Finance Boss</b>');
+    expect(result.html).toContain('&lt;script&gt;alert(&quot;xss&quot;)&lt;&#x2F;script&gt; Studios');
+    expect(result.html).toContain('&lt;b&gt;Finance Boss&lt;&#x2F;b&gt;');
+  });
 });

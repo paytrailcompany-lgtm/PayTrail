@@ -6,7 +6,7 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[];
 
-export type ProfilePlan = 'free' | 'pro';
+export type ProfilePlan = 'free' | 'basic' | 'intermediate' | 'pro';
 export type ContactRole = 'marketing' | 'finance' | 'agency' | 'manager';
 export type DealStatus = 'draft' | 'sent' | 'pending' | 'partially_paid' | 'overdue' | 'paid' | 'disputed';
 export type MilestoneLabel = 'advance' | 'on_posting' | 'on_completion' | 'custom';
@@ -48,7 +48,7 @@ export interface Database {
           gstin: string | null;
           address: string;
           upi_id: string;
-          bank_details: BankDetails | null;
+          bank_details: BankDetails | Json | null;
           plan: ProfilePlan;
           timezone: string;
           onboarding_completed: boolean;
@@ -64,7 +64,7 @@ export interface Database {
           gstin?: string | null;
           address?: string;
           upi_id?: string;
-          bank_details?: BankDetails | null;
+          bank_details?: BankDetails | Json | null;
           plan?: ProfilePlan;
           timezone?: string;
           onboarding_completed?: boolean;
@@ -80,7 +80,7 @@ export interface Database {
           gstin?: string | null;
           address?: string;
           upi_id?: string;
-          bank_details?: BankDetails | null;
+          bank_details?: BankDetails | Json | null;
           plan?: ProfilePlan;
           timezone?: string;
           onboarding_completed?: boolean;
@@ -464,12 +464,125 @@ export interface Database {
         };
         Relationships: [];
       };
+      audit_log: {
+        Row: {
+          id: string;
+          user_id: string | null;
+          action: string;
+          entity_type: string | null;
+          entity_id: string | null;
+          ip_address: string | null;
+          user_agent: string | null;
+          metadata: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string | null;
+          action: string;
+          entity_type?: string | null;
+          entity_id?: string | null;
+          ip_address?: string | null;
+          user_agent?: string | null;
+          metadata?: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string | null;
+          action?: string;
+          entity_type?: string | null;
+          entity_id?: string | null;
+          ip_address?: string | null;
+          user_agent?: string | null;
+          metadata?: Json;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      whatsapp_messages: {
+        Row: {
+          id: string;
+          user_id: string;
+          deal_id: string | null;
+          contact_id: string | null;
+          phone: string;
+          direction: 'outbound' | 'inbound';
+          message_id: string | null;
+          template_name: string | null;
+          status: 'queued' | 'sent' | 'delivered' | 'read' | 'failed';
+          error: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          deal_id?: string | null;
+          contact_id?: string | null;
+          phone: string;
+          direction: 'outbound' | 'inbound';
+          message_id?: string | null;
+          template_name?: string | null;
+          status?: 'queued' | 'sent' | 'delivered' | 'read' | 'failed';
+          error?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          deal_id?: string | null;
+          contact_id?: string | null;
+          phone?: string;
+          direction?: 'outbound' | 'inbound';
+          message_id?: string | null;
+          template_name?: string | null;
+          status?: 'queued' | 'sent' | 'delivered' | 'read' | 'failed';
+          error?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      processed_webhooks: {
+        Row: {
+          id: string;
+          provider: 'razorpay' | 'whatsapp';
+          webhook_id: string;
+          event_type: string;
+          payload_hash: string;
+          processed_at: string;
+        };
+        Insert: {
+          id?: string;
+          provider: 'razorpay' | 'whatsapp';
+          webhook_id: string;
+          event_type: string;
+          payload_hash: string;
+          processed_at?: string;
+        };
+        Update: {
+          id?: string;
+          provider?: 'razorpay' | 'whatsapp';
+          webhook_id?: string;
+          event_type?: string;
+          payload_hash?: string;
+          processed_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      anonymize_and_deactivate_creator_account: {
+        Args: {
+          target_user_id: string;
+        };
+        Returns: void;
+      };
     };
     Enums: {
       [_ in never]: never;

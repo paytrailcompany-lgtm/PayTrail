@@ -3,6 +3,13 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { onboardingSchema } from '@/lib/validations/profile';
+import {
+  encryptPan,
+  encryptGstin,
+  encryptBankDetails,
+} from '@/lib/security/encryption';
+import { logAuditEvent } from '@/lib/audit';
+import type { Json } from '@/lib/types/database';
 
 export type OnboardingActionResult = {
   error?: string;
@@ -59,7 +66,12 @@ export async function completeOnboardingAction(
         }
       : null;
 
-  // 1. Update or upsert profile
+  // 1. Encrypt sensitive financial identifiers before database storage
+  const encryptedPan = encryptPan(data.pan) || '';
+  const encryptedGstin = data.gstin ? encryptGstin(data.gstin) : null;
+  const encryptedBankDetails = encryptBankDetails(bankDetails);
+
+  // 2. Update or upsert profile
   const { error: profileError } = await supabase
     .from('profiles')
     .upsert({
@@ -67,11 +79,11 @@ export async function completeOnboardingAction(
       full_name: data.fullName,
       handle: data.handle,
       business_name: data.businessName,
-      pan: data.pan,
-      gstin: data.gstin || null,
+      pan: encryptedPan,
+      gstin: encryptedGstin,
       address: data.address,
       upi_id: data.upiId,
-      bank_details: bankDetails,
+      bank_details: encryptedBankDetails as unknown as Json,
       plan: 'free',
       timezone: 'Asia/Kolkata',
       onboarding_completed: true,
@@ -113,6 +125,20 @@ export async function completeOnboardingAction(
       is_default: true,
     });
   }
+
+  // Record audit event for onboarding completion
+  await logAuditEvent({
+    userId: user.id,
+    action: 'update_profile',
+    entityType: 'profile',
+    entityId: user.id,
+    metadata: {
+      onboarding: true,
+      hasPan: Boolean(encryptedPan),
+      hasGstin: Boolean(encryptedGstin),
+      hasBank: Boolean(encryptedBankDetails),
+    },
+  });
 
   redirect('/dashboard');
 }

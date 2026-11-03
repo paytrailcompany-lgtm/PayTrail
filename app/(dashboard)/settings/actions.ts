@@ -7,8 +7,19 @@ import {
   profileSettingsSchema,
   taxAndBankSettingsSchema,
   reminderRulesSettingsSchema,
+  MASKED_PAN_REGEX,
+  MASKED_ACCOUNT_REGEX,
   type ReminderStepConfig,
 } from '@/lib/validations/settings';
+import {
+  encryptPan,
+  decryptPan,
+  encryptGstin,
+  decryptGstin,
+  encryptBankDetails,
+  decryptBankDetails,
+} from '@/lib/security/encryption';
+import { logAuditEvent } from '@/lib/audit';
 
 export type SettingsActionResult = {
   success?: boolean;
@@ -132,23 +143,54 @@ export async function updateTaxAndBankSettingsAction(
 
   const data = parsed.data;
 
-  const bankDetails: BankDetails | null =
-    data.accountNumber || data.ifsc
-      ? {
-          account_number: data.accountNumber || '',
-          ifsc_code: data.ifsc || '',
-          bank_name: data.bankName || '',
-          beneficiary_name: data.beneficiaryName || '',
-        }
-      : null;
+  // Fetch current profile to handle preserved masked values
+  const { data: currentProfile } = await supabase
+    .from('profiles')
+    .select('pan, gstin, bank_details')
+    .eq('id', user.id)
+    .single();
+
+  // 1. Resolve PAN (if masked, preserve existing encrypted PAN; otherwise encrypt new PAN)
+  let resolvedPan = currentProfile?.pan || '';
+  if (data.pan && !MASKED_PAN_REGEX.test(data.pan)) {
+    resolvedPan = encryptPan(data.pan) || '';
+  }
+
+  // 2. Resolve GSTIN
+  let resolvedGstin = currentProfile?.gstin || null;
+  if (data.gstin !== undefined) {
+    resolvedGstin = data.gstin ? encryptGstin(data.gstin) : null;
+  }
+
+  // 3. Resolve Bank Details
+  let resolvedBankDetails: BankDetails | null = null;
+  const currentBank = decryptBankDetails(currentProfile?.bank_details);
+
+  const hasBankInput = data.accountNumber || data.ifsc || data.bankName || data.beneficiaryName;
+  if (hasBankInput) {
+    let resolvedAccount = data.accountNumber || '';
+    if (data.accountNumber && MASKED_ACCOUNT_REGEX.test(data.accountNumber)) {
+      // User kept existing masked account number
+      resolvedAccount = currentBank?.account_number || '';
+    }
+
+    resolvedBankDetails = {
+      account_number: resolvedAccount,
+      ifsc_code: data.ifsc || currentBank?.ifsc_code || '',
+      bank_name: data.bankName || currentBank?.bank_name || '',
+      beneficiary_name: data.beneficiaryName || currentBank?.beneficiary_name || '',
+    };
+  }
+
+  const encryptedBank = encryptBankDetails(resolvedBankDetails);
 
   const { error: updateError } = await supabase
     .from('profiles')
     .update({
-      pan: data.pan,
-      gstin: data.gstin ? data.gstin : null,
+      pan: resolvedPan,
+      gstin: resolvedGstin,
       upi_id: data.upiId,
-      bank_details: bankDetails,
+      bank_details: encryptedBank as unknown as Json,
       updated_at: new Date().toISOString(),
     })
     .eq('id', user.id);
@@ -157,11 +199,80 @@ export async function updateTaxAndBankSettingsAction(
     return { error: `Failed to update tax & bank details: ${updateError.message}` };
   }
 
+  // Record audit log for security & compliance
+  await logAuditEvent({
+    userId: user.id,
+    action: 'update_tax_and_bank',
+    entityType: 'profile',
+    entityId: user.id,
+    metadata: {
+      hasPan: Boolean(resolvedPan),
+      hasGstin: Boolean(resolvedGstin),
+      hasBank: Boolean(resolvedBankDetails?.account_number),
+      hasUpi: Boolean(data.upiId),
+    },
+  });
+
   revalidatePath('/settings');
   revalidatePath('/dashboard');
   revalidatePath('/invoices');
 
-  return { success: true, message: 'Tax identification and banking coordinates saved.' };
+  return { success: true, message: 'Tax identification and banking coordinates saved securely.' };
+}
+
+/**
+ * Reveals an encrypted sensitive field (PAN or Bank Account)
+ * and records an immutable audit log entry.
+ */
+export async function revealSensitiveFieldAction(
+  field: 'pan' | 'account_number' | 'gstin'
+): Promise<{ success: boolean; value?: string; error?: string }> {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { success: false, error: 'Authentication required.' };
+  }
+
+  const { data: profile, error } = await supabase
+    .from('profiles')
+    .select('pan, gstin, bank_details')
+    .eq('id', user.id)
+    .single();
+
+  if (error || !profile) {
+    return { success: false, error: 'Creator profile record not found.' };
+  }
+
+  let value = '';
+
+  if (field === 'pan') {
+    value = decryptPan(profile.pan) || '';
+    await logAuditEvent({
+      userId: user.id,
+      action: 'reveal_pan',
+      entityType: 'profile',
+      entityId: user.id,
+      metadata: { field: 'pan' },
+    });
+  } else if (field === 'account_number') {
+    const bank = decryptBankDetails(profile.bank_details);
+    value = bank?.account_number || '';
+    await logAuditEvent({
+      userId: user.id,
+      action: 'reveal_bank_details',
+      entityType: 'profile',
+      entityId: user.id,
+      metadata: { field: 'bank_account_number' },
+    });
+  } else if (field === 'gstin') {
+    value = decryptGstin(profile.gstin) || '';
+  }
+
+  return { success: true, value };
 }
 
 /**

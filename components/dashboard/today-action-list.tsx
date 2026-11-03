@@ -3,9 +3,9 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { type TodayActionItem } from '@/lib/dashboard-metrics';
-import { formatINR } from '@/lib/utils';
+import { formatINR, cn } from '@/lib/utils';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   AlertCircle,
   AlertTriangle,
@@ -28,18 +28,25 @@ export function TodayActionList({ items }: TodayActionListProps) {
         title="All clear for today — your money is safe"
         description="Zero overdue milestones, no pending disputes, and every active sponsor has a designated finance contact."
         action={
-          <Link href="/deals/new">
-            <Button variant="brand" size="sm" className="font-semibold gap-1.5">
-              <Sparkles className="size-3.5" />
-              <span>Log New Brand Deal</span>
-            </Button>
+          <Link
+            href="/deals/new"
+            className={cn(
+              buttonVariants({ variant: 'brand', size: 'sm' }),
+              'font-semibold gap-1.5'
+            )}
+          >
+            <Sparkles className="size-3.5" />
+            <span>Log New Brand Deal</span>
           </Link>
         }
         secondaryAction={
-          <Link href="/invoices">
-            <Button variant="outline" size="sm">
-              <span>View All Invoices</span>
-            </Button>
+          <Link
+            href="/invoices"
+            className={cn(
+              buttonVariants({ variant: 'outline', size: 'sm' })
+            )}
+          >
+            <span>View All Invoices</span>
           </Link>
         }
       />
@@ -105,11 +112,15 @@ export function TodayActionList({ items }: TodayActionListProps) {
             </div>
 
             <div className="shrink-0 flex items-center gap-2">
-              <Link href={item.actionUrl}>
-                <Button variant="neo" size="sm" className="text-xs font-semibold gap-1">
-                  <span>Take action</span>
-                  <ArrowRight className="size-3.5" />
-                </Button>
+              <Link
+                href={item.actionUrl}
+                className={cn(
+                  buttonVariants({ variant: 'neo', size: 'sm' }),
+                  'text-xs font-semibold gap-1'
+                )}
+              >
+                <span>Take action</span>
+                <ArrowRight className="size-3.5" />
               </Link>
             </div>
           </div>

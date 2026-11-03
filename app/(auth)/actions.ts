@@ -1,8 +1,13 @@
 'use server';
 
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { loginSchema, signupSchema } from '@/lib/validations/auth';
+import { sanitizeRedirectUrl } from '@/lib/security/redirect';
+import { rateLimitAuth } from '@/lib/security/ratelimit';
+import { logAuditEvent } from '@/lib/audit';
+import { sendSecurityAlert } from '@/lib/security/alerts';
 
 export type AuthActionResult = {
   error?: string;
@@ -29,6 +34,18 @@ export async function loginAction(
 
   const { email, password } = validation.data;
 
+  // Rate Limiting & Brute-Force Guard
+  const headerList = await headers();
+  const forwardedFor = headerList.get('x-forwarded-for');
+  const clientIp = forwardedFor ? forwardedFor.split(',')[0].trim() : headerList.get('x-real-ip') || 'unknown';
+
+  const rateLimit = await rateLimitAuth(`${clientIp}:${email.toLowerCase()}`);
+  if (!rateLimit.success) {
+    return {
+      error: 'Too many authentication attempts. Please wait 60 seconds before trying again.',
+    };
+  }
+
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!supabaseUrl || supabaseUrl.includes('placeholder')) {
     return {
@@ -45,10 +62,33 @@ export async function loginAction(
   });
 
   if (error) {
+    await sendSecurityAlert({
+      type: 'FAILED_LOGIN_SPIKE',
+      severity: 'MEDIUM',
+      source: 'auth_password_login',
+      details: { emailAttempt: email.replace(/(?<=^.).*(?=@)/, '***') },
+      ip: clientIp,
+    });
     return { error: error.message };
   }
 
   if (data.user) {
+    // Enforce email confirmation before allowing dashboard access (when required)
+    if (!data.user.email_confirmed_at && process.env.NODE_ENV === 'production') {
+      return {
+        error: 'Please verify your email address via the link sent to your inbox before accessing PayTrail.',
+      };
+    }
+
+    // Record login audit event
+    await logAuditEvent({
+      userId: data.user.id,
+      action: 'login',
+      entityType: 'auth',
+      entityId: data.user.id,
+      metadata: { method: 'password' },
+    });
+
     // Check if onboarding is completed
     const { data: profile } = await supabase
       .from('profiles')
@@ -61,8 +101,9 @@ export async function loginAction(
     }
   }
 
-  const redirectTo = (formData.get('redirectTo') as string) || '/dashboard';
-  redirect(redirectTo);
+  const rawRedirect = formData.get('redirectTo') as string;
+  const safeRedirect = sanitizeRedirectUrl(rawRedirect, '/dashboard');
+  redirect(safeRedirect);
 }
 
 export async function signupAction(
@@ -85,6 +126,20 @@ export async function signupAction(
   }
 
   const { fullName, businessName, email, password } = validation.data;
+  const plan = (formData.get('plan') as string) || 'free';
+  const billing = (formData.get('billing') as string) || 'monthly';
+
+  // Rate Limiting on Signups
+  const headerList = await headers();
+  const forwardedFor = headerList.get('x-forwarded-for');
+  const clientIp = forwardedFor ? forwardedFor.split(',')[0].trim() : headerList.get('x-real-ip') || 'unknown';
+
+  const rateLimit = await rateLimitAuth(`signup:${clientIp}`);
+  if (!rateLimit.success) {
+    return {
+      error: 'Account registration limit reached from this network. Please wait a minute before trying again.',
+    };
+  }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!supabaseUrl || supabaseUrl.includes('placeholder')) {
@@ -103,16 +158,31 @@ export async function signupAction(
       data: {
         full_name: fullName,
         business_name: businessName,
+        intended_plan: plan,
+        intended_billing: billing,
       },
     },
   });
 
   if (error) {
+    await sendSecurityAlert({
+      type: 'FAILED_LOGIN_SPIKE',
+      severity: 'MEDIUM',
+      source: 'auth_signup',
+      details: { emailAttempt: email.replace(/(?<=^.).*(?=@)/, '***') },
+      ip: clientIp,
+    });
     return { error: error.message };
   }
 
   // If session is already created (e.g. email confirmations disabled or instant session)
-  if (data.session) {
+  if (data.session && data.user) {
+    if (plan === 'basic' || plan === 'intermediate') {
+      await supabase
+        .from('profiles')
+        .update({ plan })
+        .eq('id', data.user.id);
+    }
     redirect('/onboarding');
   }
 

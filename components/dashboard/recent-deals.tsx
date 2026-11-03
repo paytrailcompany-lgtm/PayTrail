@@ -5,8 +5,8 @@ import Link from 'next/link';
 import { type MetricDeal, type MetricMilestone } from '@/lib/dashboard-metrics';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Button } from '@/components/ui/button';
-import { formatINR, formatDate } from '@/lib/utils';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { formatINR, formatDate, cn } from '@/lib/utils';
 import { ArrowRight, Building2, Calendar, Sparkles } from 'lucide-react';
 
 interface RecentDealsProps {
@@ -22,11 +22,15 @@ export function RecentDeals({ deals, milestones }: RecentDealsProps) {
         title="No brand deals logged yet"
         description="Log your sponsorships and deliverables to start tracking milestone payments, generating invoices, and automating follow-ups."
         action={
-          <Link href="/deals/new">
-            <Button variant="brand" size="sm" className="font-semibold gap-1.5">
-              <Sparkles className="size-3.5" />
-              <span>Create First Deal</span>
-            </Button>
+          <Link
+            href="/deals/new"
+            className={cn(
+              buttonVariants({ variant: 'brand', size: 'sm' }),
+              'font-semibold gap-1.5'
+            )}
+          >
+            <Sparkles className="size-3.5" />
+            <span>Create First Deal</span>
           </Link>
         }
       />

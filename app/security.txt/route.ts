@@ -1,0 +1,27 @@
+import { NextResponse } from 'next/server';
+
+export const dynamic = 'force-static';
+
+export async function GET() {
+  const content = `# PayTrail Security Contact and Responsible Disclosure Policy
+# RFC 9116 Compliant: https://www.rfc-editor.org/rfc/rfc9116
+
+Contact: mailto:security@paytrail.in
+Contact: https://paytrail.in/security
+Encryption: https://paytrail.in/.well-known/pgp-key.txt
+Acknowledgments: https://paytrail.in/security#acknowledgments
+Policy: https://paytrail.in/security
+Preferred-Languages: en, hi
+Canonical: https://paytrail.in/.well-known/security.txt
+Expires: 2027-11-04T00:00:00.000Z
+`;
+
+  return new NextResponse(content, {
+    status: 200,
+    headers: {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'public, max-age=86400',
+    },
+  });
+}
+

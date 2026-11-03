@@ -3,8 +3,11 @@ import { createClient } from '@/lib/supabase/server';
 import { ProfileSettingsForm } from '@/components/settings/profile-settings-form';
 import { TaxBankSettingsForm } from '@/components/settings/tax-bank-settings-form';
 import { ReminderRulesForm } from '@/components/settings/reminder-rules-form';
+import { PrivacySettingsCard } from '@/components/settings/privacy-settings-card';
 import { DEFAULT_REMINDER_STEPS } from '@/lib/reminder-engine';
 import { type ReminderStepConfig } from '@/lib/validations/settings';
+import { decryptPan, decryptGstin, decryptBankDetails } from '@/lib/security/encryption';
+import { maskPAN, maskBankAccount } from '@/lib/logger';
 import { Settings, ShieldCheck, Database, KeyRound } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -34,6 +37,14 @@ export default async function SettingsPage() {
   if (!profile || !profile.onboarding_completed) {
     redirect('/onboarding');
   }
+
+  // Decrypt and mask sensitive identifiers for initial form display
+  const rawPan = decryptPan(profile.pan);
+  const rawGstin = decryptGstin(profile.gstin);
+  const rawBank = decryptBankDetails(profile.bank_details);
+
+  const maskedPan = rawPan ? maskPAN(rawPan) : '';
+  const maskedAccount = rawBank?.account_number ? maskBankAccount(rawBank.account_number) : '';
 
   // 2. Fetch user reminder rules
   const { data: rule } = await supabase
@@ -77,18 +88,26 @@ export default async function SettingsPage() {
             }}
           />
 
-          {/* 2. Tax Identification & Banking */}
+          {/* 2. Tax Identification & Banking (Sensitive Data Encrypted & Masked) */}
           <TaxBankSettingsForm
             initialData={{
-              pan: profile.pan,
-              gstin: profile.gstin,
+              pan: maskedPan,
+              gstin: rawGstin,
               upiId: profile.upi_id,
-              bankDetails: profile.bank_details,
+              bankDetails: rawBank
+                ? {
+                    ...rawBank,
+                    account_number: maskedAccount,
+                  }
+                : null,
             }}
           />
 
           {/* 3. Reminder Cadence Rules */}
           <ReminderRulesForm initialSteps={steps} />
+
+          {/* 4. Privacy, Data Portability & Rights */}
+          <PrivacySettingsCard />
         </div>
 
         {/* Right Column: Security, Account & Plan Information (1 Col) */}

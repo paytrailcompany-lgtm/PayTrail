@@ -24,7 +24,7 @@ export default function LoginPage() {
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         {/* Brand Header */}
         <Link href="/" className="flex flex-col items-center justify-center gap-2 mb-6 group">
-          <div className="size-14 rounded-2xl bg-card border-2 border-foreground shadow-hard flex items-center justify-center p-2 group-hover:-translate-y-0.5 transition-transform overflow-hidden">
+          <div className="size-14 rounded-2xl bg-white border-2 border-foreground shadow-hard flex items-center justify-center p-1 group-hover:-translate-y-0.5 transition-transform overflow-hidden">
             <Image
               src="/images/logo-mark.webp"
               alt="PayTrail Logo"

@@ -3,28 +3,37 @@
 import * as React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useActionState } from 'react';
+import { useActionState, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { signupAction } from '../actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { GoogleSignInButton } from '@/components/auth/google-button';
-import { ArrowRight, CheckCircle2, ShieldCheck, Loader2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ShieldCheck, Loader2, Sparkles } from 'lucide-react';
+import { PRICING_PLANS, type PlanId } from '@/lib/plans';
 
-export default function SignupPage() {
+function SignupForm() {
   const [state, formAction, isPending] = useActionState(signupAction, null);
+  const searchParams = useSearchParams();
+  const rawPlan = searchParams.get('plan') || 'free';
+  const planId: PlanId = rawPlan === 'basic' || rawPlan === 'intermediate' ? rawPlan : 'free';
+  const billing = searchParams.get('billing') === 'yearly' ? 'yearly' : 'monthly';
+  const planInfo = PRICING_PLANS[planId];
+
   const isPlaceholderConfig =
     !process.env.NEXT_PUBLIC_SUPABASE_URL ||
     process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder');
 
   return (
-    <div className="min-h-screen flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 bg-zinc-50 dark:bg-zinc-950">
+    <div className="min-h-screen flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 bg-background text-foreground">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         {/* Brand Header */}
         <Link href="/" className="flex flex-col items-center justify-center gap-2 mb-6 group">
-          <div className="size-14 rounded-2xl bg-card border-2 border-foreground shadow-hard flex items-center justify-center p-2 group-hover:-translate-y-0.5 transition-transform overflow-hidden">
+          <div className="size-14 rounded-2xl bg-white border-2 border-foreground shadow-hard flex items-center justify-center p-1 group-hover:-translate-y-0.5 transition-transform overflow-hidden">
             <Image
               src="/images/logo-mark.webp"
               alt="PayTrail Logo"
@@ -39,20 +48,36 @@ export default function SignupPage() {
           </span>
         </Link>
 
-        <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs bg-white dark:bg-zinc-900">
-          <CardHeader className="space-y-1 pb-4">
-            <CardTitle className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+        {planId !== 'free' && (
+          <div className="mb-4 p-3 rounded-xl border-2 border-brand/50 bg-brand-tint text-brand-dark flex items-center justify-between text-xs font-semibold shadow-xs">
+            <div className="flex items-center gap-2">
+              <Sparkles className="size-4 text-brand-dark" />
+              <span>
+                Selected: <strong>{planInfo.name} Plan</strong> (
+                {billing === 'yearly' ? `${planInfo.priceYearlyFormatted}/yr` : `${planInfo.priceMonthlyFormatted}/mo`}
+                )
+              </span>
+            </div>
+            <Link href="/#pricing" className="text-[11px] underline font-medium">
+              Change
+            </Link>
+          </div>
+        )}
+
+        <Card variant="neo" className="p-6">
+          <CardHeader className="space-y-1 pb-4 p-0">
+            <CardTitle className="text-xl font-bold font-display tracking-tight text-foreground">
               Create your creator account
             </CardTitle>
-            <CardDescription className="text-sm text-zinc-500 dark:text-zinc-400">
+            <CardDescription className="text-sm text-muted-foreground">
               Never chase a brand for money again. Get started in under 2 minutes.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 p-0 pt-4">
             {state?.success ? (
-              <Alert className="border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/50 py-4">
+              <Alert className="border-emerald-300 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/50 py-4">
                 <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                <AlertTitle className="text-sm font-medium text-emerald-900 dark:text-emerald-200">
+                <AlertTitle className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">
                   Confirmation link sent
                 </AlertTitle>
                 <AlertDescription className="text-xs text-emerald-800 dark:text-emerald-300 mt-1">
@@ -79,18 +104,22 @@ export default function SignupPage() {
 
                 <div className="relative">
                   <div className="absolute inset-0 flex items-center">
-                    <span className="w-full border-t border-zinc-200 dark:border-zinc-800" />
+                    <span className="w-full border-t border-border" />
                   </div>
                   <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-white dark:bg-zinc-900 px-2 text-zinc-400">
+                    <span className="bg-card px-2 text-muted-foreground font-mono">
                       Or register with email
                     </span>
                   </div>
                 </div>
 
                 <form action={formAction} className="space-y-4">
+                  {/* Hidden inputs to pass selected plan and billing cycle */}
+                  <input type="hidden" name="plan" value={planId} />
+                  <input type="hidden" name="billing" value={billing} />
+
                   <div className="space-y-1.5">
-                    <Label htmlFor="fullName" className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                    <Label htmlFor="fullName" className="text-xs font-semibold text-foreground">
                       Legal full name
                     </Label>
                     <Input
@@ -103,14 +132,14 @@ export default function SignupPage() {
                       className="h-10 text-sm"
                     />
                     {state?.fieldErrors?.fullName && (
-                      <p className="text-xs text-red-600 dark:text-red-400">
+                      <p className="text-xs text-destructive">
                         {state.fieldErrors.fullName[0]}
                       </p>
                     )}
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="businessName" className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                    <Label htmlFor="businessName" className="text-xs font-semibold text-foreground">
                       Creator / Business display name
                     </Label>
                     <Input
@@ -118,18 +147,18 @@ export default function SignupPage() {
                       name="businessName"
                       type="text"
                       required
-                      placeholder="e.g. Rohan Media & Productions"
+                      placeholder="e.g. Rohan Studio / @rohancreates"
                       className="h-10 text-sm"
                     />
                     {state?.fieldErrors?.businessName && (
-                      <p className="text-xs text-red-600 dark:text-red-400">
+                      <p className="text-xs text-destructive">
                         {state.fieldErrors.businessName[0]}
                       </p>
                     )}
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="email" className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                    <Label htmlFor="email" className="text-xs font-semibold text-foreground">
                       Email address
                     </Label>
                     <Input
@@ -138,19 +167,19 @@ export default function SignupPage() {
                       type="email"
                       autoComplete="email"
                       required
-                      placeholder="rohan@creator.in"
+                      placeholder="creator@gmail.com"
                       className="h-10 text-sm"
                     />
                     {state?.fieldErrors?.email && (
-                      <p className="text-xs text-red-600 dark:text-red-400">
+                      <p className="text-xs text-destructive">
                         {state.fieldErrors.email[0]}
                       </p>
                     )}
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="password" className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                      Password
+                    <Label htmlFor="password" className="text-xs font-semibold text-foreground">
+                      Password (min. 8 chars, 1 uppercase, 1 number)
                     </Label>
                     <Input
                       id="password"
@@ -158,42 +187,31 @@ export default function SignupPage() {
                       type="password"
                       autoComplete="new-password"
                       required
-                      placeholder="Min. 8 characters, 1 uppercase, 1 digit"
+                      placeholder="••••••••••••"
                       className="h-10 text-sm"
                     />
                     {state?.fieldErrors?.password && (
-                      <p className="text-xs text-red-600 dark:text-red-400">
+                      <p className="text-xs text-destructive">
                         {state.fieldErrors.password[0]}
                       </p>
                     )}
                   </div>
 
-                  <p className="text-[11px] text-zinc-500 leading-normal">
-                    By signing up, you agree to PayTrail&apos;s{' '}
-                    <Link href="/terms" className="underline underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-300">
-                      Terms of Service
-                    </Link>{' '}
-                    and{' '}
-                    <Link href="/privacy" className="underline underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-300">
-                      Privacy Policy
-                    </Link>
-                    .
-                  </p>
-
                   <Button
                     type="submit"
+                    variant="brand"
                     disabled={isPending}
-                    className="w-full h-10 font-medium bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 transition-colors"
+                    className="w-full h-11 text-sm font-bold gap-2"
                   >
                     {isPending ? (
                       <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Creating account...
+                        <Loader2 className="size-4 animate-spin" />
+                        <span>Creating account...</span>
                       </>
                     ) : (
                       <>
-                        Get started free
-                        <ArrowRight className="ml-1.5 h-4 w-4" />
+                        <span>{planId === 'free' ? 'Create Free Account' : `Get Started with ${planInfo.name}`}</span>
+                        <ArrowRight className="size-4" />
                       </>
                     )}
                   </Button>
@@ -201,25 +219,35 @@ export default function SignupPage() {
               </>
             )}
 
-            <div className="pt-2 text-center text-xs text-zinc-500 dark:text-zinc-400">
+            <div className="pt-2 text-center text-xs text-muted-foreground border-t border-border">
               Already have an account?{' '}
               <Link
                 href="/login"
-                className="font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-4 hover:text-zinc-700"
+                className="font-semibold text-foreground hover:underline"
               >
-                Sign in
+                Sign in here
               </Link>
             </div>
           </CardContent>
         </Card>
 
-        {/* Security badge note */}
-        <div className="mt-6 flex items-center justify-center gap-1.5 text-xs text-zinc-500">
-          <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-500" />
-          <span>GST-ready & TDS compliant for Indian digital creators</span>
+        <div className="mt-6 flex items-center justify-center gap-4 text-xs text-muted-foreground">
+          <div className="flex items-center gap-1.5">
+            <ShieldCheck className="size-4 text-emerald-600" />
+            <span>Bank-grade 256-bit encryption</span>
+          </div>
+          <span>•</span>
+          <span>Cancel anytime</span>
         </div>
       </div>
     </div>
   );
 }
 
+export default function SignupPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-background" />}>
+      <SignupForm />
+    </Suspense>
+  );
+}

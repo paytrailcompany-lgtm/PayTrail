@@ -5,6 +5,8 @@ import { createClient } from '@/lib/supabase/server';
 import { invoiceFormSchema, type InvoiceFormValues } from '@/lib/validations/invoice';
 import { calculateInvoiceTotals, type InvoiceLineItem } from '@/lib/invoice-math';
 import { rupeesToPaise } from '@/lib/utils';
+import { rateLimitInvoices } from '@/lib/security/ratelimit';
+import { logAuditEvent } from '@/lib/audit';
 import type { InvoiceStatus, Json } from '@/lib/types/database';
 
 export type InvoiceActionResult = {
@@ -28,6 +30,14 @@ export async function createInvoiceAction(
 
   if (!user) {
     return { error: 'Authentication required. Please log in.' };
+  }
+
+  // Rate Limiting on Invoice Generation
+  const rateLimit = await rateLimitInvoices(user.id);
+  if (!rateLimit.success) {
+    return {
+      error: 'Invoice creation limit reached. Please wait a minute before creating additional invoices.',
+    };
   }
 
   // Validate form payload
@@ -131,6 +141,19 @@ export async function createInvoiceAction(
   if (insertError || !newInvoice) {
     return { error: `Failed to generate invoice: ${insertError?.message || 'Database error'}` };
   }
+
+  // Record audit log for invoice issuance
+  await logAuditEvent({
+    userId: user.id,
+    action: 'create_invoice',
+    entityType: 'invoice',
+    entityId: newInvoice.id,
+    metadata: {
+      dealId: validated.deal_id,
+      invoiceNumber: validated.invoice_number,
+      totalPaise: totals.total_paise,
+    },
+  });
 
   // Revalidate relevant dashboard and deals paths
   revalidatePath('/invoices');

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { createServiceClient } from '@/lib/supabase/service';
 import {
   DEFAULT_REMINDER_STEPS,
   shouldTriggerReminder,
@@ -10,6 +10,8 @@ import {
   type SentReminderRecord,
 } from '@/lib/reminder-engine';
 import { sendReminderEmail } from '@/lib/resend';
+import { decryptBankDetails } from '@/lib/security/encryption';
+import { sendSecurityAlert } from '@/lib/security/alerts';
 import type { Database } from '@/lib/types/database';
 
 export const dynamic = 'force-dynamic';
@@ -30,20 +32,24 @@ async function handleCronRun(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
   const authHeader = request.headers.get('Authorization');
 
-  // Verify Bearer token if CRON_SECRET is set
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+  // Verify Bearer token - FAIL CLOSED: reject immediately if CRON_SECRET is not set or token mismatch
+  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
     return NextResponse.json(
-      { error: 'Unauthorized: Invalid cron authentication secret' },
+      { error: 'Unauthorized: Missing or invalid cron authentication secret' },
       { status: 401 }
     );
   }
 
-  // Use service role or standard supabase URL + anon/service key
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseServiceKey =
-    process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-
-  const supabase = createClient<Database>(supabaseUrl, supabaseServiceKey);
+  // Use privileged service role client with server-only protection
+  let supabase: ReturnType<typeof createServiceClient>;
+  try {
+    supabase = createServiceClient();
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Service role client initialization failed' },
+      { status: 500 }
+    );
+  }
 
   const today = new Date().toISOString().split('T')[0];
   let evaluated = 0;
@@ -214,12 +220,7 @@ async function handleCronRun(request: NextRequest) {
             full_name: creator?.full_name || 'Creator',
             business_name: creator?.business_name || 'Creator Studio',
             upi_id: creator?.upi_id || '',
-            bank_details: creator?.bank_details as {
-              account_number?: string;
-              ifsc?: string;
-              bank_name?: string;
-              beneficiary_name?: string;
-            } | null,
+            bank_details: decryptBankDetails(creator?.bank_details),
           },
           deal: {
             id: deal.id,
@@ -269,6 +270,15 @@ async function handleCronRun(request: NextRequest) {
       }
     }
 
+    if (errors.length > 0) {
+      await sendSecurityAlert({
+        type: 'JOB_FAILURE',
+        severity: 'MEDIUM',
+        source: 'reminder_cron_worker',
+        details: { evaluated, sent, errorCount: errors.length, sampleErrors: errors.slice(0, 3) },
+      });
+    }
+
     return NextResponse.json({
       success: true,
       timestamp: new Date().toISOString(),
@@ -280,6 +290,12 @@ async function handleCronRun(request: NextRequest) {
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown cron error';
+    await sendSecurityAlert({
+      type: 'JOB_FAILURE',
+      severity: 'HIGH',
+      source: 'reminder_cron_worker',
+      details: { error: message },
+    });
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

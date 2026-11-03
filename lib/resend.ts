@@ -1,6 +1,7 @@
 import { Resend } from 'resend';
 import { formatINR, formatDate } from './utils';
 import { getReminderContentMeta } from './reminder-engine';
+import { escapeHtml } from './security/sanitize';
 
 export interface EmailReminderParams {
   recipient: {
@@ -100,13 +101,34 @@ export function buildReminderEmailHtml(params: EmailReminderParams): {
     badgeBorder = '#991b1b';
   }
 
+  // HTML Entity Sanitization for XSS Prevention
+  const safeRecipientName = escapeHtml(recipient.name || 'Finance Team');
+  const safeCreatorBusiness = escapeHtml(creator.business_name);
+  const safeCreatorName = escapeHtml(creator.full_name);
+  const safeCampaignName = escapeHtml(deal.campaign_name);
+  const safeStageName = escapeHtml(stageName);
+  const safeDueDate = escapeHtml(formattedDueDate);
+  const safeAmount = escapeHtml(formattedAmount);
+  const safeInvoiceNumber = invoice ? escapeHtml(invoice.invoice_number) : '';
+  const safeUpiId = escapeHtml(creator.upi_id);
+  const safeHeading = escapeHtml(meta.heading);
+  const safeSubject = escapeHtml(meta.subject);
+
+  const safeBank = creator.bank_details
+    ? {
+        account_number: escapeHtml(creator.bank_details.account_number),
+        ifsc: escapeHtml(creator.bank_details.ifsc || '-'),
+        beneficiary_name: escapeHtml(creator.bank_details.beneficiary_name || creator.business_name),
+      }
+    : null;
+
   const html = `
 <!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${meta.subject}</title>
+  <title>${safeSubject}</title>
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 24px 12px; color: #0f172a; line-height: 1.5;">
   <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
@@ -115,26 +137,26 @@ export function buildReminderEmailHtml(params: EmailReminderParams): {
     <div style="padding: 24px 32px; border-bottom: 1px solid #f1f5f9; background-color: #ffffff; display: flex; align-items: center; justify-content: space-between;">
       <div>
         <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; font-family: monospace;">PAYTRAIL SETTLEMENT DISPATCH</div>
-        <div style="font-size: 18px; font-weight: 700; color: #0f172a; margin-top: 2px;">${creator.business_name}</div>
+        <div style="font-size: 18px; font-weight: 700; color: #0f172a; margin-top: 2px;">${safeCreatorBusiness}</div>
       </div>
       <div style="display: inline-block; padding: 4px 12px; border-radius: 9999px; font-size: 11px; font-weight: 600; text-transform: uppercase; background-color: ${badgeBg}; color: ${badgeText}; border: 1px solid ${badgeBorder};">
-        ${meta.heading}
+        ${safeHeading}
       </div>
     </div>
 
     <!-- Main Body -->
     <div style="padding: 32px;">
       <p style="font-size: 14px; color: #334155; margin-top: 0; margin-bottom: 20px;">
-        Dear ${recipient.name || 'Finance Team'},
+        Dear ${safeRecipientName},
       </p>
 
       <p style="font-size: 14px; color: #334155; margin-bottom: 24px; line-height: 1.6;">
         ${
           offsetDays < 0
-            ? `This is a friendly reminder regarding the upcoming payment milestone for the <strong>${deal.campaign_name}</strong> sponsorship agreement with <strong>${creator.business_name}</strong>.`
+            ? `This is a friendly reminder regarding the upcoming payment milestone for the <strong>${safeCampaignName}</strong> sponsorship agreement with <strong>${safeCreatorBusiness}</strong>.`
             : offsetDays === 0
-            ? `This is a reminder that the milestone settlement for <strong>${deal.campaign_name}</strong> is due today (${formattedDueDate}).`
-            : `We are writing to follow up on the overdue payment milestone for <strong>${deal.campaign_name}</strong>, which is currently <strong>${milestone.daysDiff} days past its agreed due date (${formattedDueDate})</strong>.`
+            ? `This is a reminder that the milestone settlement for <strong>${safeCampaignName}</strong> is due today (${safeDueDate}).`
+            : `We are writing to follow up on the overdue payment milestone for <strong>${safeCampaignName}</strong>, which is currently <strong>${milestone.daysDiff} days past its agreed due date (${safeDueDate})</strong>.`
         }
       </p>
 
@@ -142,28 +164,28 @@ export function buildReminderEmailHtml(params: EmailReminderParams): {
       <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin-bottom: 24px;">
         <div style="font-size: 11px; font-family: monospace; text-transform: uppercase; color: #64748b; margin-bottom: 4px;">Milestone Payable</div>
         <div style="font-size: 26px; font-weight: 700; color: #0f172a; font-family: monospace; margin-bottom: 16px;">
-          ${formattedAmount}
+          ${safeAmount}
         </div>
 
         <table style="width: 100%; font-size: 12px; border-collapse: collapse;">
           <tr style="border-top: 1px solid #e2e8f0;">
             <td style="padding: 8px 0; color: #64748b; width: 35%;">Campaign:</td>
-            <td style="padding: 8px 0; font-weight: 600; color: #0f172a;">${deal.campaign_name}</td>
+            <td style="padding: 8px 0; font-weight: 600; color: #0f172a;">${safeCampaignName}</td>
           </tr>
           <tr style="border-top: 1px solid #e2e8f0;">
             <td style="padding: 8px 0; color: #64748b;">Payment Stage:</td>
-            <td style="padding: 8px 0; font-weight: 600; color: #0f172a;">${stageName}</td>
+            <td style="padding: 8px 0; font-weight: 600; color: #0f172a;">${safeStageName}</td>
           </tr>
           <tr style="border-top: 1px solid #e2e8f0;">
             <td style="padding: 8px 0; color: #64748b;">Agreed Due Date:</td>
-            <td style="padding: 8px 0; font-weight: 600; color: #0f172a;">${formattedDueDate}</td>
+            <td style="padding: 8px 0; font-weight: 600; color: #0f172a;">${safeDueDate}</td>
           </tr>
           ${
             invoice
               ? `
           <tr style="border-top: 1px solid #e2e8f0;">
             <td style="padding: 8px 0; color: #64748b;">Tax Invoice Reference:</td>
-            <td style="padding: 8px 0; font-family: monospace; font-weight: 600; color: #0f172a;">${invoice.invoice_number}</td>
+            <td style="padding: 8px 0; font-family: monospace; font-weight: 600; color: #0f172a;">${safeInvoiceNumber}</td>
           </tr>`
               : ''
           }
@@ -177,20 +199,20 @@ export function buildReminderEmailHtml(params: EmailReminderParams): {
         </div>
 
         <div style="font-size: 12px; color: #1e293b; margin-bottom: 8px;">
-          <strong>Primary UPI ID:</strong> <span style="font-family: monospace; background-color: #ffffff; padding: 2px 6px; border: 1px solid #cbd5e1; border-radius: 4px;">${creator.upi_id}</span>
+          <strong>Primary UPI ID:</strong> <span style="font-family: monospace; background-color: #ffffff; padding: 2px 6px; border: 1px solid #cbd5e1; border-radius: 4px;">${safeUpiId}</span>
         </div>
 
         ${
-          creator.bank_details?.account_number
+          safeBank?.account_number
             ? `
         <div style="font-size: 12px; color: #1e293b; margin-bottom: 4px;">
-          <strong>Account Number:</strong> <span style="font-family: monospace;">${creator.bank_details.account_number}</span>
+          <strong>Account Number:</strong> <span style="font-family: monospace;">${safeBank.account_number}</span>
         </div>
         <div style="font-size: 12px; color: #1e293b; margin-bottom: 4px;">
-          <strong>IFSC Code:</strong> <span style="font-family: monospace;">${creator.bank_details.ifsc || '-'}</span>
+          <strong>IFSC Code:</strong> <span style="font-family: monospace;">${safeBank.ifsc}</span>
         </div>
         <div style="font-size: 12px; color: #1e293b;">
-          <strong>Beneficiary:</strong> <span>${creator.bank_details.beneficiary_name || creator.business_name}</span>
+          <strong>Beneficiary:</strong> <span>${safeBank.beneficiary_name}</span>
         </div>`
             : ''
         }
@@ -202,21 +224,21 @@ export function buildReminderEmailHtml(params: EmailReminderParams): {
           ? `
       <div style="text-align: center; margin-bottom: 28px;">
         <a href="${invoiceUrl}" style="display: inline-block; background-color: #0f172a; color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 600; padding: 12px 24px; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
-          View & Download Tax Invoice (${invoice?.invoice_number}) &rarr;
+          View & Download Tax Invoice (${safeInvoiceNumber}) &rarr;
         </a>
       </div>`
           : ''
       }
 
       <p style="font-size: 13px; color: #64748b; line-height: 1.6; margin-bottom: 0;">
-        If this payment has already been initiated, please share the transaction UTR reference with <strong>${creator.full_name}</strong> to reconcile your account.
+        If this payment has already been initiated, please share the transaction UTR reference with <strong>${safeCreatorName}</strong> to reconcile your account.
       </p>
     </div>
 
     <!-- Footer -->
     <div style="padding: 20px 32px; background-color: #f8fafc; border-top: 1px solid #f1f5f9; font-size: 11px; color: #94a3b8; line-height: 1.6;">
       <p style="margin: 0;">
-        This automated payment reminder was dispatched on behalf of <strong>${creator.business_name}</strong> using PayTrail. Reminders stop automatically once settlement is recorded.
+        This automated payment reminder was dispatched on behalf of <strong>${safeCreatorBusiness}</strong> using PayTrail. Reminders stop automatically once settlement is recorded.
       </p>
     </div>
   </div>

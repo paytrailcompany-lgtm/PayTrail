@@ -11,6 +11,11 @@ import {
   generateUpiQrCodeDataUrl,
   type InvoiceLineItem,
 } from '@/lib/invoice-math';
+import {
+  decryptPan,
+  decryptGstin,
+  decryptBankDetails,
+} from '@/lib/security/encryption';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -149,11 +154,11 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
     full_name: profile.full_name,
     business_name: profile.business_name,
     handle: profile.handle,
-    pan: profile.pan,
-    gstin: profile.gstin,
+    pan: decryptPan(profile.pan),
+    gstin: decryptGstin(profile.gstin),
     address: profile.address,
     upi_id: profile.upi_id,
-    bank_details: profile.bank_details as unknown as BankDetailsShape | null,
+    bank_details: decryptBankDetails(profile.bank_details),
   };
 
   const typedDeal: DealDetailsData = {

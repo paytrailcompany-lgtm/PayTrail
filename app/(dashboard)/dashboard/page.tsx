@@ -2,8 +2,8 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { formatINR } from '@/lib/utils';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { formatINR, cn } from '@/lib/utils';
 import {
   calculateDashboardKPIs,
   deriveTodayActionItems,
@@ -151,11 +151,15 @@ export default async function DashboardPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Link href="/deals/new">
-            <Button variant="brand" size="sm" className="font-semibold gap-1.5">
-              <PlusCircle className="size-3.5" />
-              <span>New Brand Deal</span>
-            </Button>
+          <Link
+            href="/deals/new"
+            className={cn(
+              buttonVariants({ variant: 'brand', size: 'sm' }),
+              'font-semibold gap-1.5'
+            )}
+          >
+            <PlusCircle className="size-3.5" />
+            <span>New Brand Deal</span>
           </Link>
         </div>
       </div>

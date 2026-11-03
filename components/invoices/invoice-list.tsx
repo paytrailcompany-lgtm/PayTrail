@@ -4,11 +4,11 @@ import * as React from 'react';
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { StatusBadge } from '@/components/shared/status-badge';
-import { formatINR, formatDate } from '@/lib/utils';
+import { formatINR, formatDate, cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Search,
   PlusCircle,
@@ -82,11 +82,15 @@ export function InvoiceList({ invoices }: InvoiceListProps) {
         title="No invoices generated yet"
         description="Generate GST-compliant invoices with embedded UPI payment QR codes and automatic TDS deduction for your brand deals."
         action={
-          <Link href="/invoices/new">
-            <Button variant="brand" size="sm" className="font-semibold gap-1.5">
-              <PlusCircle className="size-3.5" />
-              <span>Create First Invoice</span>
-            </Button>
+          <Link
+            href="/invoices/new"
+            className={cn(
+              buttonVariants({ variant: 'brand', size: 'sm' }),
+              'font-semibold gap-1.5'
+            )}
+          >
+            <PlusCircle className="size-3.5" />
+            <span>Create First Invoice</span>
           </Link>
         }
       />

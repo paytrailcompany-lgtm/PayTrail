@@ -376,12 +376,74 @@ CREATE TRIGGER set_brand_reports_updated_at
     FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
 
 -- ==============================================================================
--- 13. ROW LEVEL SECURITY (RLS) POLICIES
--- Strict creator data isolation: authenticated creators only see and modify
--- their own rows. Brands table is shared for industry discovery.
+-- 13. AUDIT LOG & WHATSAPP LOGGING TABLES
 -- ==============================================================================
 
--- Enable RLS across all 10 tables
+-- Audit log (append-only ledger for compliance)
+CREATE TABLE IF NOT EXISTS public.audit_log (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+    action TEXT NOT NULL,
+    entity_type TEXT,
+    entity_id TEXT,
+    ip_address TEXT,
+    user_agent TEXT,
+    metadata JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- WhatsApp messages log
+CREATE TABLE IF NOT EXISTS public.whatsapp_messages (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    deal_id UUID REFERENCES public.deals(id) ON DELETE CASCADE,
+    contact_id UUID REFERENCES public.contacts(id) ON DELETE SET NULL,
+    phone TEXT NOT NULL,
+    direction TEXT NOT NULL CHECK (direction IN ('outbound', 'inbound')),
+    message_id TEXT,
+    template_name TEXT,
+    status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'sent', 'delivered', 'read', 'failed')),
+    error TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Indexes for audit_log and whatsapp_messages
+CREATE INDEX IF NOT EXISTS idx_audit_log_user_action ON public.audit_log(user_id, action);
+CREATE INDEX IF NOT EXISTS idx_whatsapp_messages_user_deal ON public.whatsapp_messages(user_id, deal_id);
+
+-- Performance Indexes to accelerate RLS subquery execution
+CREATE INDEX IF NOT EXISTS idx_deals_user_id ON public.deals(user_id);
+CREATE INDEX IF NOT EXISTS idx_milestones_deal_id ON public.milestones(deal_id);
+CREATE INDEX IF NOT EXISTS idx_invoices_user_deal ON public.invoices(user_id, deal_id);
+CREATE INDEX IF NOT EXISTS idx_payments_user_milestone ON public.payments(user_id, milestone_id);
+CREATE INDEX IF NOT EXISTS idx_reminders_user_milestone ON public.reminders(user_id, milestone_id);
+CREATE INDEX IF NOT EXISTS idx_contacts_user_brand ON public.contacts(user_id, brand_id);
+CREATE INDEX IF NOT EXISTS idx_brands_created_by ON public.brands(created_by);
+CREATE INDEX IF NOT EXISTS idx_brand_reports_user_brand ON public.brand_reports(user_id, brand_id);
+
+-- Privilege Escalation Guard on profiles.plan
+CREATE OR REPLACE FUNCTION public.prevent_unauthorized_plan_update()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF (OLD.plan IS DISTINCT FROM NEW.plan) AND (auth.role() = 'authenticated') THEN
+        RAISE EXCEPTION 'Unauthorized: Creator tier plan modifications require verified billing confirmation via service role.';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DROP TRIGGER IF EXISTS trg_prevent_unauthorized_plan_update ON public.profiles;
+CREATE TRIGGER trg_prevent_unauthorized_plan_update
+    BEFORE UPDATE ON public.profiles
+    FOR EACH ROW EXECUTE FUNCTION public.prevent_unauthorized_plan_update();
+
+-- ==============================================================================
+-- 14. ROW LEVEL SECURITY (RLS) POLICIES
+-- Strict creator data isolation with parent deal verification and defense-in-depth.
+-- ==============================================================================
+
+-- Enable RLS across all tables
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.brands ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.contacts ENABLE ROW LEVEL SECURITY;
@@ -392,6 +454,8 @@ ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.reminder_rules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.reminders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.brand_reports ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.audit_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.whatsapp_messages ENABLE ROW LEVEL SECURITY;
 
 -- ------------------------------------------------------------------------------
 -- PROFILES POLICIES
@@ -399,21 +463,24 @@ ALTER TABLE public.brand_reports ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Users can read own profile" ON public.profiles;
 CREATE POLICY "Users can read own profile"
     ON public.profiles FOR SELECT
+    TO authenticated
     USING (auth.uid() = id);
 
 DROP POLICY IF EXISTS "Users can update own profile" ON public.profiles;
 CREATE POLICY "Users can update own profile"
     ON public.profiles FOR UPDATE
+    TO authenticated
     USING (auth.uid() = id)
     WITH CHECK (auth.uid() = id);
 
 DROP POLICY IF EXISTS "Users can insert own profile" ON public.profiles;
 CREATE POLICY "Users can insert own profile"
     ON public.profiles FOR INSERT
+    TO authenticated
     WITH CHECK (auth.uid() = id);
 
 -- ------------------------------------------------------------------------------
--- BRANDS POLICIES (Shared directory)
+-- BRANDS POLICIES
 -- ------------------------------------------------------------------------------
 DROP POLICY IF EXISTS "Authenticated users can read brands" ON public.brands;
 CREATE POLICY "Authenticated users can read brands"
@@ -425,7 +492,7 @@ DROP POLICY IF EXISTS "Authenticated users can insert brands" ON public.brands;
 CREATE POLICY "Authenticated users can insert brands"
     ON public.brands FOR INSERT
     TO authenticated
-    WITH CHECK (auth.uid() = created_by OR created_by IS NULL);
+    WITH CHECK (auth.uid() = created_by);
 
 DROP POLICY IF EXISTS "Creators can update brands they created" ON public.brands;
 CREATE POLICY "Creators can update brands they created"
@@ -434,28 +501,74 @@ CREATE POLICY "Creators can update brands they created"
     USING (auth.uid() = created_by)
     WITH CHECK (auth.uid() = created_by);
 
+DROP POLICY IF EXISTS "Creators can delete brands they created" ON public.brands;
+CREATE POLICY "Creators can delete brands they created"
+    ON public.brands FOR DELETE
+    TO authenticated
+    USING (auth.uid() = created_by);
+
 -- ------------------------------------------------------------------------------
--- CONTACTS POLICIES (Isolated to creator)
+-- CONTACTS POLICIES
 -- ------------------------------------------------------------------------------
 DROP POLICY IF EXISTS "Users can manage own contacts" ON public.contacts;
-CREATE POLICY "Users can manage own contacts"
-    ON public.contacts FOR ALL
+DROP POLICY IF EXISTS "Users can read own contacts" ON public.contacts;
+DROP POLICY IF EXISTS "Users can insert own contacts" ON public.contacts;
+DROP POLICY IF EXISTS "Users can update own contacts" ON public.contacts;
+DROP POLICY IF EXISTS "Users can delete own contacts" ON public.contacts;
+
+CREATE POLICY "Users can read own contacts"
+    ON public.contacts FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can insert own contacts"
+    ON public.contacts FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users can update own contacts"
+    ON public.contacts FOR UPDATE
     TO authenticated
     USING (auth.uid() = user_id)
     WITH CHECK (auth.uid() = user_id);
 
+CREATE POLICY "Users can delete own contacts"
+    ON public.contacts FOR DELETE
+    TO authenticated
+    USING (auth.uid() = user_id);
+
 -- ------------------------------------------------------------------------------
--- DEALS POLICIES (Isolated to creator)
+-- DEALS POLICIES
 -- ------------------------------------------------------------------------------
 DROP POLICY IF EXISTS "Users can manage own deals" ON public.deals;
-CREATE POLICY "Users can manage own deals"
-    ON public.deals FOR ALL
+DROP POLICY IF EXISTS "Users can read own deals" ON public.deals;
+DROP POLICY IF EXISTS "Users can insert own deals" ON public.deals;
+DROP POLICY IF EXISTS "Users can update own deals" ON public.deals;
+DROP POLICY IF EXISTS "Users can delete own deals" ON public.deals;
+
+CREATE POLICY "Users can read own deals"
+    ON public.deals FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can insert own deals"
+    ON public.deals FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users can update own deals"
+    ON public.deals FOR UPDATE
     TO authenticated
     USING (auth.uid() = user_id)
     WITH CHECK (auth.uid() = user_id);
 
+CREATE POLICY "Users can delete own deals"
+    ON public.deals FOR DELETE
+    TO authenticated
+    USING (auth.uid() = user_id);
+
 -- ------------------------------------------------------------------------------
--- MILESTONES POLICIES (Inherited deal ownership)
+-- MILESTONES POLICIES (Parent Deal Ownership Check)
 -- ------------------------------------------------------------------------------
 DROP POLICY IF EXISTS "Users can read own deal milestones" ON public.milestones;
 CREATE POLICY "Users can read own deal milestones"
@@ -513,54 +626,324 @@ CREATE POLICY "Users can delete own deal milestones"
     );
 
 -- ------------------------------------------------------------------------------
--- INVOICES POLICIES (Isolated to creator)
+-- INVOICES POLICIES (Enforces User ID + Parent Deal Ownership)
 -- ------------------------------------------------------------------------------
 DROP POLICY IF EXISTS "Users can manage own invoices" ON public.invoices;
-CREATE POLICY "Users can manage own invoices"
-    ON public.invoices FOR ALL
+DROP POLICY IF EXISTS "Users can read own invoices" ON public.invoices;
+DROP POLICY IF EXISTS "Users can insert own invoices" ON public.invoices;
+DROP POLICY IF EXISTS "Users can update own invoices" ON public.invoices;
+DROP POLICY IF EXISTS "Users can delete own invoices" ON public.invoices;
+
+CREATE POLICY "Users can read own invoices"
+    ON public.invoices FOR SELECT
     TO authenticated
-    USING (auth.uid() = user_id)
-    WITH CHECK (auth.uid() = user_id);
+    USING (
+        auth.uid() = user_id AND
+        EXISTS (
+            SELECT 1 FROM public.deals
+            WHERE deals.id = invoices.deal_id
+            AND deals.user_id = auth.uid()
+        )
+    );
+
+CREATE POLICY "Users can insert own invoices"
+    ON public.invoices FOR INSERT
+    TO authenticated
+    WITH CHECK (
+        auth.uid() = user_id AND
+        EXISTS (
+            SELECT 1 FROM public.deals
+            WHERE deals.id = invoices.deal_id
+            AND deals.user_id = auth.uid()
+        )
+    );
+
+CREATE POLICY "Users can update own invoices"
+    ON public.invoices FOR UPDATE
+    TO authenticated
+    USING (
+        auth.uid() = user_id AND
+        EXISTS (
+            SELECT 1 FROM public.deals
+            WHERE deals.id = invoices.deal_id
+            AND deals.user_id = auth.uid()
+        )
+    )
+    WITH CHECK (
+        auth.uid() = user_id AND
+        EXISTS (
+            SELECT 1 FROM public.deals
+            WHERE deals.id = invoices.deal_id
+            AND deals.user_id = auth.uid()
+        )
+    );
+
+CREATE POLICY "Users can delete own invoices"
+    ON public.invoices FOR DELETE
+    TO authenticated
+    USING (
+        auth.uid() = user_id AND
+        EXISTS (
+            SELECT 1 FROM public.deals
+            WHERE deals.id = invoices.deal_id
+            AND deals.user_id = auth.uid()
+        )
+    );
 
 -- ------------------------------------------------------------------------------
--- PAYMENTS POLICIES (Isolated to creator)
+-- PAYMENTS POLICIES (Enforces User ID + Milestone & Deal Ownership)
 -- ------------------------------------------------------------------------------
 DROP POLICY IF EXISTS "Users can manage own payments" ON public.payments;
-CREATE POLICY "Users can manage own payments"
-    ON public.payments FOR ALL
+DROP POLICY IF EXISTS "Users can read own payments" ON public.payments;
+DROP POLICY IF EXISTS "Users can insert own payments" ON public.payments;
+DROP POLICY IF EXISTS "Users can update own payments" ON public.payments;
+DROP POLICY IF EXISTS "Users can delete own payments" ON public.payments;
+
+CREATE POLICY "Users can read own payments"
+    ON public.payments FOR SELECT
     TO authenticated
-    USING (auth.uid() = user_id)
-    WITH CHECK (auth.uid() = user_id);
+    USING (
+        auth.uid() = user_id AND
+        EXISTS (
+            SELECT 1 FROM public.milestones
+            JOIN public.deals ON deals.id = milestones.deal_id
+            WHERE milestones.id = payments.milestone_id
+            AND deals.user_id = auth.uid()
+        )
+    );
+
+CREATE POLICY "Users can insert own payments"
+    ON public.payments FOR INSERT
+    TO authenticated
+    WITH CHECK (
+        auth.uid() = user_id AND
+        EXISTS (
+            SELECT 1 FROM public.milestones
+            JOIN public.deals ON deals.id = milestones.deal_id
+            WHERE milestones.id = payments.milestone_id
+            AND deals.user_id = auth.uid()
+        )
+    );
+
+CREATE POLICY "Users can update own payments"
+    ON public.payments FOR UPDATE
+    TO authenticated
+    USING (
+        auth.uid() = user_id AND
+        EXISTS (
+            SELECT 1 FROM public.milestones
+            JOIN public.deals ON deals.id = milestones.deal_id
+            WHERE milestones.id = payments.milestone_id
+            AND deals.user_id = auth.uid()
+        )
+    )
+    WITH CHECK (
+        auth.uid() = user_id AND
+        EXISTS (
+            SELECT 1 FROM public.milestones
+            JOIN public.deals ON deals.id = milestones.deal_id
+            WHERE milestones.id = payments.milestone_id
+            AND deals.user_id = auth.uid()
+        )
+    );
+
+CREATE POLICY "Users can delete own payments"
+    ON public.payments FOR DELETE
+    TO authenticated
+    USING (
+        auth.uid() = user_id AND
+        EXISTS (
+            SELECT 1 FROM public.milestones
+            JOIN public.deals ON deals.id = milestones.deal_id
+            WHERE milestones.id = payments.milestone_id
+            AND deals.user_id = auth.uid()
+        )
+    );
 
 -- ------------------------------------------------------------------------------
--- REMINDER RULES POLICIES (Isolated to creator)
--- ------------------------------------------------------------------------------
-DROP POLICY IF EXISTS "Users can manage own reminder rules" ON public.reminder_rules;
-CREATE POLICY "Users can manage own reminder rules"
-    ON public.reminder_rules FOR ALL
-    TO authenticated
-    USING (auth.uid() = user_id)
-    WITH CHECK (auth.uid() = user_id);
-
--- ------------------------------------------------------------------------------
--- REMINDERS POLICIES (Isolated to creator)
+-- REMINDERS POLICIES (Enforces User ID + Milestone & Deal Ownership)
 -- ------------------------------------------------------------------------------
 DROP POLICY IF EXISTS "Users can manage own reminders" ON public.reminders;
-CREATE POLICY "Users can manage own reminders"
-    ON public.reminders FOR ALL
+DROP POLICY IF EXISTS "Users can read own reminders" ON public.reminders;
+DROP POLICY IF EXISTS "Users can insert own reminders" ON public.reminders;
+DROP POLICY IF EXISTS "Users can update own reminders" ON public.reminders;
+DROP POLICY IF EXISTS "Users can delete own reminders" ON public.reminders;
+
+CREATE POLICY "Users can read own reminders"
+    ON public.reminders FOR SELECT
+    TO authenticated
+    USING (
+        auth.uid() = user_id AND
+        EXISTS (
+            SELECT 1 FROM public.milestones
+            JOIN public.deals ON deals.id = milestones.deal_id
+            WHERE milestones.id = reminders.milestone_id
+            AND deals.user_id = auth.uid()
+        )
+    );
+
+CREATE POLICY "Users can insert own reminders"
+    ON public.reminders FOR INSERT
+    TO authenticated
+    WITH CHECK (
+        auth.uid() = user_id AND
+        EXISTS (
+            SELECT 1 FROM public.milestones
+            JOIN public.deals ON deals.id = milestones.deal_id
+            WHERE milestones.id = reminders.milestone_id
+            AND deals.user_id = auth.uid()
+        )
+    );
+
+CREATE POLICY "Users can update own reminders"
+    ON public.reminders FOR UPDATE
+    TO authenticated
+    USING (
+        auth.uid() = user_id AND
+        EXISTS (
+            SELECT 1 FROM public.milestones
+            JOIN public.deals ON deals.id = milestones.deal_id
+            WHERE milestones.id = reminders.milestone_id
+            AND deals.user_id = auth.uid()
+        )
+    )
+    WITH CHECK (
+        auth.uid() = user_id AND
+        EXISTS (
+            SELECT 1 FROM public.milestones
+            JOIN public.deals ON deals.id = milestones.deal_id
+            WHERE milestones.id = reminders.milestone_id
+            AND deals.user_id = auth.uid()
+        )
+    );
+
+CREATE POLICY "Users can delete own reminders"
+    ON public.reminders FOR DELETE
+    TO authenticated
+    USING (
+        auth.uid() = user_id AND
+        EXISTS (
+            SELECT 1 FROM public.milestones
+            JOIN public.deals ON deals.id = milestones.deal_id
+            WHERE milestones.id = reminders.milestone_id
+            AND deals.user_id = auth.uid()
+        )
+    );
+
+-- ------------------------------------------------------------------------------
+-- REMINDER RULES POLICIES
+-- ------------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Users can manage own reminder rules" ON public.reminder_rules;
+DROP POLICY IF EXISTS "Users can read own reminder rules" ON public.reminder_rules;
+DROP POLICY IF EXISTS "Users can insert own reminder rules" ON public.reminder_rules;
+DROP POLICY IF EXISTS "Users can update own reminder rules" ON public.reminder_rules;
+DROP POLICY IF EXISTS "Users can delete own reminder rules" ON public.reminder_rules;
+
+CREATE POLICY "Users can read own reminder rules"
+    ON public.reminder_rules FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can insert own reminder rules"
+    ON public.reminder_rules FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users can update own reminder rules"
+    ON public.reminder_rules FOR UPDATE
     TO authenticated
     USING (auth.uid() = user_id)
     WITH CHECK (auth.uid() = user_id);
 
+CREATE POLICY "Users can delete own reminder rules"
+    ON public.reminder_rules FOR DELETE
+    TO authenticated
+    USING (auth.uid() = user_id);
+
 -- ------------------------------------------------------------------------------
--- BRAND REPORTS POLICIES (Isolated to submitting creator)
+-- BRAND REPORTS POLICIES
 -- ------------------------------------------------------------------------------
 DROP POLICY IF EXISTS "Users can manage own brand reports" ON public.brand_reports;
-CREATE POLICY "Users can manage own brand reports"
-    ON public.brand_reports FOR ALL
+DROP POLICY IF EXISTS "Users can read own brand reports" ON public.brand_reports;
+DROP POLICY IF EXISTS "Users can insert own brand reports" ON public.brand_reports;
+DROP POLICY IF EXISTS "Users can update own brand reports" ON public.brand_reports;
+DROP POLICY IF EXISTS "Users can delete own brand reports" ON public.brand_reports;
+
+CREATE POLICY "Users can read own brand reports"
+    ON public.brand_reports FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can insert own brand reports"
+    ON public.brand_reports FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users can update own brand reports"
+    ON public.brand_reports FOR UPDATE
     TO authenticated
     USING (auth.uid() = user_id)
     WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users can delete own brand reports"
+    ON public.brand_reports FOR DELETE
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+-- ------------------------------------------------------------------------------
+-- WHATSAPP MESSAGES POLICIES
+-- ------------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Users can read own whatsapp messages" ON public.whatsapp_messages;
+CREATE POLICY "Users can read own whatsapp messages"
+    ON public.whatsapp_messages FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can insert own whatsapp messages" ON public.whatsapp_messages;
+CREATE POLICY "Users can insert own whatsapp messages"
+    ON public.whatsapp_messages FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can update own whatsapp messages" ON public.whatsapp_messages;
+CREATE POLICY "Users can update own whatsapp messages"
+    ON public.whatsapp_messages FOR UPDATE
+    TO authenticated
+    USING (auth.uid() = user_id)
+    WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can delete own whatsapp messages" ON public.whatsapp_messages;
+CREATE POLICY "Users can delete own whatsapp messages"
+    ON public.whatsapp_messages FOR DELETE
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+-- ------------------------------------------------------------------------------
+-- AUDIT LOG POLICIES (Append-only by authenticated users, immutable & non-deletable)
+-- ------------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Users can read own audit logs" ON public.audit_log;
+CREATE POLICY "Users can read own audit logs"
+    ON public.audit_log FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can insert own audit logs" ON public.audit_log;
+CREATE POLICY "Users can insert own audit logs"
+    ON public.audit_log FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id OR user_id IS NULL);
+
+-- Explicitly NO UPDATE policy and NO DELETE policy created for audit_log.
+
+-- ==============================================================================
+-- 15. REVOKE UNNECESSARY PRIVILEGES FROM ANON ROLE
+-- ==============================================================================
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM anon;
+
+-- Explicitly allow anon only to view the global brand directory for public discovery
+GRANT SELECT ON public.brands TO anon;
 
 -- ==============================================================================
 -- 14. INITIAL VERIFIED BRAND DATA (INDIAN CREATOR ECOSYSTEM)
@@ -578,3 +961,112 @@ VALUES
     ('Nykaa', 'Beauty & Fashion', 'nykaa.com')
 ON CONFLICT DO NOTHING;
 
+
+-- ==============================================================================
+-- 15. PRIVATE STORAGE BUCKET CONFIGURATION (INVOICE PDFS)
+-- ==============================================================================
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+    'invoices',
+    'invoices',
+    false,
+    10485760, -- 10MB limit
+    ARRAY['application/pdf']::text[]
+)
+ON CONFLICT (id) DO UPDATE SET
+    public = false,
+    file_size_limit = 10485760,
+    allowed_mime_types = ARRAY['application/pdf']::text[];
+
+ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Creator can read own invoice files" ON storage.objects;
+CREATE POLICY "Creator can read own invoice files"
+    ON storage.objects FOR SELECT
+    TO authenticated
+    USING (
+        bucket_id = 'invoices' AND
+        (storage.foldername(name))[1] = auth.uid()::text
+    );
+
+DROP POLICY IF EXISTS "Creator can upload own invoice files" ON storage.objects;
+CREATE POLICY "Creator can upload own invoice files"
+    ON storage.objects FOR INSERT
+    TO authenticated
+    WITH CHECK (
+        bucket_id = 'invoices' AND
+        (storage.foldername(name))[1] = auth.uid()::text
+    );
+
+DROP POLICY IF EXISTS "Creator can update own invoice files" ON storage.objects;
+CREATE POLICY "Creator can update own invoice files"
+    ON storage.objects FOR UPDATE
+    TO authenticated
+    USING (
+        bucket_id = 'invoices' AND
+        (storage.foldername(name))[1] = auth.uid()::text
+    )
+    WITH CHECK (
+        bucket_id = 'invoices' AND
+        (storage.foldername(name))[1] = auth.uid()::text
+    );
+
+DROP POLICY IF EXISTS "Creator can delete own invoice files" ON storage.objects;
+CREATE POLICY "Creator can delete own invoice files"
+    ON storage.objects FOR DELETE
+    TO authenticated
+    USING (
+        bucket_id = 'invoices' AND
+        (storage.foldername(name))[1] = auth.uid()::text
+    );
+
+-- ==============================================================================
+-- 16. PROCESSED WEBHOOKS LEDGER (REPLAY ATTACK PROTECTION)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.processed_webhooks (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    provider TEXT NOT NULL CHECK (provider IN ('razorpay', 'whatsapp')),
+    webhook_id TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    payload_hash TEXT NOT NULL,
+    processed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_webhook_provider_id UNIQUE (provider, webhook_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_processed_webhooks_lookup ON public.processed_webhooks (provider, webhook_id);
+ALTER TABLE public.processed_webhooks ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.processed_webhooks FROM anon;
+REVOKE ALL ON public.processed_webhooks FROM authenticated;
+
+-- ==============================================================================
+-- 17. ACCOUNT DEACTIVATION & STATUTORY ANONYMIZATION FUNCTION (DPDP ACT 2023)
+-- ==============================================================================
+CREATE OR REPLACE FUNCTION public.anonymize_and_deactivate_creator_account(target_user_id UUID)
+RETURNS VOID AS $$
+BEGIN
+    DELETE FROM public.contacts WHERE user_id = target_user_id;
+    DELETE FROM public.reminders WHERE user_id = target_user_id;
+    DELETE FROM public.reminder_rules WHERE user_id = target_user_id;
+    DELETE FROM public.whatsapp_messages WHERE user_id = target_user_id;
+
+    UPDATE public.profiles
+    SET
+        full_name = 'Deactivated Creator',
+        business_name = 'Archived Studio',
+        handle = 'deactivated_' || substr(gen_random_uuid()::text, 1, 8),
+        address = '[REDACTED_PER_DPDP_ACT]',
+        upi_id = '',
+        bank_details = NULL,
+        onboarding_completed = FALSE,
+        plan = 'free',
+        updated_at = now()
+    WHERE id = target_user_id;
+
+    UPDATE public.deals
+    SET
+        status = 'cancelled',
+        notes = '[Account closed by creator]',
+        updated_at = now()
+    WHERE user_id = target_user_id AND status = 'draft';
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;

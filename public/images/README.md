@@ -18,7 +18,7 @@ All assets are converted to WebP/PNG format, optimized to stay strictly under 20
 ### 2. `logo-mark.webp` / `logo-mark.png` (Monogram Mark)
 - **File size**: ~26 KB (WebP) / ~67 KB (PNG)
 - **Primary Usage**: Application navbar, mobile header, browser tab favicon, touch icons (`app/icon.png`, `app/apple-icon.png`, `app/favicon.ico`).
-- **Description**: Centered, high-DPI square icon of the iconic black "P" sliced by an ascending energetic orange payment trail on transparent background.
+- **Description**: Centered, high-DPI square icon of the iconic black "P" sliced by an ascending energetic orange payment trail on solid white background (original design preserved, fitted cleanly for app icon, navbar badge, & favicon).
 - **Alt text**: *"PayTrail monogram mark"*
 
 ---
@@ -72,3 +72,19 @@ All assets are converted to WebP/PNG format, optimized to stay strictly under 20
 - **Generation Prompt**:
   > *"3D editorial render of a miniature boutique retail store building under inspection by a large magnifying glass with a brass handle, displaying an illuminated holographic badge showing '98 Brand Score' with 5 star ratings and trend indicators, sleek dark pedestal base."*
 - **Alt text**: *"Magnifying glass inspecting a brand storefront with a 98 reliability score badge"*
+
+---
+
+### 8. `whatsapp-reminders.webp`
+- **File size**: ~51 KB (WebP)
+- **Primary Usage**: Landing page Roadmap Innovations section (`components/landing/features-grid-section.tsx`).
+- **Description**: 3D isometric illustration of a smartphone running WhatsApp with floating reminder notifications, alarm clocks, calendar due cards, and follow-up checklists.
+- **Alt text**: *"Smartphone displaying WhatsApp payment follow-up reminders and scheduled alerts"*
+
+---
+
+### 9. `ai-dispute.webp`
+- **File size**: ~49 KB (WebP)
+- **Primary Usage**: Landing page Roadmap Innovations section (`components/landing/features-grid-section.tsx`).
+- **Description**: 3D isometric render of an AI dispute negotiation workflow featuring a smartphone with 'Agreement', 'Dispute Solved', legal scales of justice, gavel, and digital handshake circuits.
+- **Alt text**: *"AI agreement negotiation and dispute resolution with legal scales and contract validation"*

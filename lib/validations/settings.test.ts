@@ -62,6 +62,19 @@ describe('Settings Validation Schemas', () => {
     expect(res.success).toBe(true);
   });
 
+  it('accepts masked PAN and masked bank account numbers during update', () => {
+    const masked = {
+      pan: 'ABCDE****F',
+      gstin: '27ABCDE1234F1Z5',
+      upiId: 'tanmay@okhdfcbank',
+      accountNumber: '••••••••6789',
+      ifsc: 'HDFC0001234',
+    };
+
+    const res = taxAndBankSettingsSchema.safeParse(masked);
+    expect(res.success).toBe(true);
+  });
+
   it('rejects malformed PAN numbers', () => {
     const invalid = {
       pan: 'ABC1234F', // only 8 chars

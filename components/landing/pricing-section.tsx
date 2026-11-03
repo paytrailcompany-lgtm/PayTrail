@@ -1,0 +1,296 @@
+'use client';
+
+import { useState, Fragment } from 'react';
+import Link from 'next/link';
+import { Check, X, ArrowRight, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
+import { PRICING_PLANS, COMPARISON_TABLE, BillingCycle, PlanConfig } from '@/lib/plans';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+
+export function PricingSection() {
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
+  const [showComparison, setShowComparison] = useState(false);
+
+  const plans: PlanConfig[] = [
+    PRICING_PLANS.free,
+    PRICING_PLANS.basic,
+    PRICING_PLANS.intermediate,
+  ];
+
+  return (
+    <section id="pricing" className="py-20 md:py-28 border-b-2 border-foreground/15 bg-background">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
+        {/* Section Heading */}
+        <div className="text-center max-w-3xl mx-auto space-y-4">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-tint border border-brand/30 text-brand-dark text-xs font-mono font-bold uppercase tracking-wider">
+            Simple, Transparent Creator Pricing
+          </div>
+          <h2 className="font-display text-3xl sm:text-5xl font-black tracking-tight text-foreground">
+            Invest in Peace of Mind
+          </h2>
+          <p className="text-base text-muted-foreground leading-relaxed">
+            One saved payment or eliminated tax penalty pays for PayTrail for an entire year.
+          </p>
+
+          {/* Monthly / Yearly Billing Toggle */}
+          <div className="pt-4 flex items-center justify-center">
+            <div className="inline-flex items-center gap-2 rounded-xl border-2 border-foreground bg-card p-1 shadow-hard">
+              <button
+                type="button"
+                onClick={() => setBillingCycle('monthly')}
+                className={cn(
+                  'px-4 py-2 rounded-lg text-xs font-bold transition-all',
+                  billingCycle === 'monthly'
+                    ? 'bg-foreground text-background shadow-xs'
+                    : 'text-foreground/70 hover:text-foreground'
+                )}
+              >
+                Monthly billing
+              </button>
+              <button
+                type="button"
+                onClick={() => setBillingCycle('yearly')}
+                className={cn(
+                  'px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5',
+                  billingCycle === 'yearly'
+                    ? 'bg-foreground text-background shadow-xs'
+                    : 'text-foreground/70 hover:text-foreground'
+                )}
+              >
+                <span>Yearly billing</span>
+                <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-brand text-brand-foreground font-black">
+                  ~2 MONTHS FREE
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* 3 Pricing Cards Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch max-w-6xl mx-auto">
+          {plans.map((plan) => {
+            const isMiddlePopular = plan.popular;
+            const price =
+              billingCycle === 'yearly'
+                ? plan.priceYearlyPerMonthFormatted
+                : plan.priceMonthlyFormatted;
+            const periodText = plan.id === 'free' ? 'forever' : '/month';
+
+            const signupUrl =
+              plan.id === 'free'
+                ? '/signup?plan=free'
+                : `/signup?plan=${plan.id}&billing=${billingCycle}`;
+
+            return (
+              <div
+                key={plan.id}
+                className={cn(
+                  'relative rounded-2xl bg-card p-7 flex flex-col justify-between transition-all duration-300',
+                  isMiddlePopular
+                    ? 'border-2 border-brand shadow-hard-orange lg:-translate-y-2'
+                    : 'border-2 border-foreground shadow-hard'
+                )}
+              >
+                {/* Popular Pill for Middle Plan */}
+                {isMiddlePopular && (
+                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-brand text-brand-foreground border-2 border-foreground shadow-xs text-xs font-mono font-black uppercase tracking-wider flex items-center gap-1">
+                    <Sparkles className="size-3" />
+                    Most Popular
+                  </div>
+                )}
+
+                <div className="space-y-6">
+                  {/* Plan Header */}
+                  <div>
+                    <h3 className="font-display text-2xl font-black text-foreground">
+                      {plan.name}
+                    </h3>
+                    <p className="text-xs text-muted-foreground mt-1.5 min-h-[32px] leading-relaxed">
+                      {plan.tagline}
+                    </p>
+                  </div>
+
+                  {/* Price Display */}
+                  <div className="pt-2 pb-4 border-b border-border">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="font-display text-4xl sm:text-5xl font-black text-foreground tracking-tight">
+                        {price}
+                      </span>
+                      <span className="text-xs font-mono text-muted-foreground">
+                        {periodText}
+                      </span>
+                    </div>
+                    {billingCycle === 'yearly' && plan.id !== 'free' && (
+                      <div className="text-[11px] font-mono text-emerald-700 font-bold mt-1">
+                        Billed annually at {plan.priceYearlyFormatted}/yr (Saves ~17%)
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Features List */}
+                  <div className="space-y-3">
+                    <div className="font-mono text-xs uppercase tracking-wider text-muted-foreground font-bold">
+                      What&apos;s Included:
+                    </div>
+                    <ul className="space-y-2.5 text-xs">
+                      {plan.features.map((feature, idx) => (
+                        <li key={idx} className="flex items-start gap-2.5">
+                          {feature.included ? (
+                            <div className="size-4 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-300 flex items-center justify-center shrink-0 mt-0.5">
+                              <Check className="size-2.5 stroke-[3]" />
+                            </div>
+                          ) : (
+                            <div className="size-4 rounded-full bg-muted text-muted-foreground flex items-center justify-center shrink-0 mt-0.5">
+                              <X className="size-2.5 stroke-[2]" />
+                            </div>
+                          )}
+                          <span
+                            className={cn(
+                              feature.included
+                                ? 'text-foreground'
+                                : 'text-muted-foreground/70 line-through'
+                            )}
+                          >
+                            {feature.text}
+                          </span>
+                          {feature.comingSoon && (
+                            <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-brand-tint text-brand-dark border border-brand/20 ml-1">
+                              Soon
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+
+                {/* Plan CTA */}
+                <div className="pt-6 mt-6 border-t border-border">
+                  <Link
+                    href={signupUrl}
+                    className={cn(
+                      buttonVariants({
+                        variant: isMiddlePopular ? 'brand' : 'neo',
+                        size: 'lg',
+                      }),
+                      'w-full font-bold justify-center gap-2'
+                    )}
+                  >
+                    {plan.ctaText}
+                    <ArrowRight className="size-4" />
+                  </Link>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Short Legal & Tax Disclaimer Note */}
+        <div className="text-center space-y-1 text-xs text-muted-foreground font-mono">
+          <p>
+            No hidden fees. Cancel anytime. Prices in INR, exclusive of 18% GST.
+          </p>
+          <p className="text-[11px] text-muted-foreground/80">
+            GST invoices with your business GSTIN are automatically provided for input tax credit.
+          </p>
+        </div>
+
+        {/* Feature Comparison Table Toggle */}
+        <div className="pt-6 max-w-5xl mx-auto">
+          <div className="text-center">
+            <button
+              type="button"
+              onClick={() => setShowComparison(!showComparison)}
+              className={cn(
+                buttonVariants({ variant: 'neo', size: 'default' }),
+                'gap-2 font-mono text-xs font-bold'
+              )}
+            >
+              <span>{showComparison ? 'Hide' : 'View'} Full Feature Comparison Table</span>
+              {showComparison ? (
+                <ChevronUp className="size-4" />
+              ) : (
+                <ChevronDown className="size-4" />
+              )}
+            </button>
+          </div>
+
+          {showComparison && (
+            <div className="mt-8 rounded-2xl border-2 border-foreground bg-card shadow-hard overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b-2 border-foreground bg-secondary/80 font-mono">
+                    <th className="p-4 font-bold text-foreground w-2/5">Feature</th>
+                    <th className="p-4 font-bold text-foreground text-center w-1/5">Free (₹0)</th>
+                    <th className="p-4 font-bold text-brand-dark text-center w-1/5 bg-brand-tint/30">
+                      Basic (₹299/mo)
+                    </th>
+                    <th className="p-4 font-bold text-foreground text-center w-1/5">
+                      Intermediate (₹599/mo)
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {COMPARISON_TABLE.map((category) => (
+                    <Fragment key={category.category}>
+                      <tr className="bg-muted/40 font-mono font-bold text-[11px] uppercase tracking-wider text-muted-foreground">
+                        <td colSpan={4} className="p-3 border-t-2 border-border">
+                          {category.category}
+                        </td>
+                      </tr>
+                      {category.features.map((feature) => (
+                        <tr
+                          key={feature.name}
+                          className="hover:bg-muted/20 transition-colors"
+                        >
+                          <td className="p-4 font-medium text-foreground">
+                            <div>{feature.name}</div>
+                            {feature.description && (
+                              <div className="text-[10px] text-muted-foreground mt-0.5">
+                                {feature.description}
+                              </div>
+                            )}
+                          </td>
+                          <td className="p-4 text-center font-mono">
+                            {renderTableValue(feature.free)}
+                          </td>
+                          <td className="p-4 text-center font-mono bg-brand-tint/10 font-bold">
+                            {renderTableValue(feature.basic)}
+                          </td>
+                          <td className="p-4 text-center font-mono">
+                            {renderTableValue(feature.intermediate)}
+                            {feature.comingSoon && (
+                              <span className="block text-[9px] text-brand-dark font-mono mt-0.5">
+                                Soon
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function renderTableValue(val: string | boolean) {
+  if (typeof val === 'boolean') {
+    return val ? (
+      <span className="inline-flex size-5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-300 items-center justify-center mx-auto">
+        <Check className="size-3 stroke-[3]" />
+      </span>
+    ) : (
+      <span className="inline-flex size-5 rounded-full bg-muted text-muted-foreground items-center justify-center mx-auto">
+        <X className="size-3" />
+      </span>
+    );
+  }
+  return <span className="text-foreground">{val}</span>;
+}
+

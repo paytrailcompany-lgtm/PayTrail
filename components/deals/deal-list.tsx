@@ -5,9 +5,9 @@ import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { DealCard, type DealItemData } from './deal-card';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
-import { formatINR } from '@/lib/utils';
+import { formatINR, cn } from '@/lib/utils';
 import {
   Search,
   Plus,
@@ -68,11 +68,15 @@ export function DealList({ initialDeals }: DealListProps) {
           />
         </div>
 
-        <Link href="/deals/new">
-          <Button variant="brand" size="sm" className="font-semibold gap-1.5 shrink-0">
-            <Plus className="size-3.5" />
-            <span>Log New Deal</span>
-          </Button>
+        <Link
+          href="/deals/new"
+          className={cn(
+            buttonVariants({ variant: 'brand', size: 'sm' }),
+            'font-semibold gap-1.5 shrink-0'
+          )}
+        >
+          <Plus className="size-3.5" />
+          <span>Log New Deal</span>
         </Link>
       </div>
 
@@ -127,11 +131,15 @@ export function DealList({ initialDeals }: DealListProps) {
               : 'Log your brand sponsorships, agreed deliverables, and payment terms to track incoming money and split milestones.'
           }
           action={
-            <Link href="/deals/new">
-              <Button variant="brand" size="sm" className="font-semibold gap-1.5">
-                <Plus className="size-3.5" />
-                Log First Brand Deal
-              </Button>
+            <Link
+              href="/deals/new"
+              className={cn(
+                buttonVariants({ variant: 'brand', size: 'sm' }),
+                'font-semibold gap-1.5'
+              )}
+            >
+              <Plus className="size-3.5" />
+              Log First Brand Deal
             </Link>
           }
         />

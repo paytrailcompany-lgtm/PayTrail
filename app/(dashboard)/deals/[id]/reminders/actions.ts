@@ -8,6 +8,8 @@ import {
   type EngineContact,
 } from '@/lib/reminder-engine';
 import { sendReminderEmail } from '@/lib/resend';
+import { decryptBankDetails } from '@/lib/security/encryption';
+import { rateLimitReminders } from '@/lib/security/ratelimit';
 
 export interface ReminderActionResult {
   success?: boolean;
@@ -30,6 +32,14 @@ export async function sendManualReminderAction(
 
   if (!user) {
     return { error: 'Authentication required. Please log in.' };
+  }
+
+  // Rate Limiting on Follow-up Dispatches
+  const rateLimit = await rateLimitReminders(user.id);
+  if (!rateLimit.success) {
+    return {
+      error: 'Reminder dispatch limit reached. Please wait a minute before triggering more follow-ups.',
+    };
   }
 
   // 1. Fetch milestone and deal verifying ownership
@@ -120,12 +130,7 @@ export async function sendManualReminderAction(
       business_name: profile.business_name,
       email: user.email,
       upi_id: profile.upi_id,
-      bank_details: profile.bank_details as {
-        account_number?: string;
-        ifsc?: string;
-        bank_name?: string;
-        beneficiary_name?: string;
-      } | null,
+      bank_details: decryptBankDetails(profile.bank_details),
     },
     deal: {
       id: deal.id,

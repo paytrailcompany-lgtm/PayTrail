@@ -3,7 +3,11 @@
 import * as React from 'react';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { updateTaxAndBankSettingsAction } from '@/app/(dashboard)/settings/actions';
+import {
+  updateTaxAndBankSettingsAction,
+  revealSensitiveFieldAction,
+} from '@/app/(dashboard)/settings/actions';
+import { maskPAN, maskBankAccount } from '@/lib/logger';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -17,6 +21,14 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
   Loader2,
   CheckCircle2,
   AlertCircle,
@@ -24,6 +36,10 @@ import {
   QrCode,
   ShieldCheck,
   FileCheck,
+  Eye,
+  EyeOff,
+  Lock,
+  AlertTriangle,
 } from 'lucide-react';
 
 interface TaxBankSettingsFormProps {
@@ -59,13 +75,71 @@ export function TaxBankSettingsForm({ initialData }: TaxBankSettingsFormProps) {
     initialData.bankDetails?.beneficiary_name || ''
   );
 
+  const [isPanRevealed, setIsPanRevealed] = useState(false);
+  const [isPanLoading, setIsPanLoading] = useState(false);
+
+  const [isAccountRevealed, setIsAccountRevealed] = useState(false);
+  const [isAccountLoading, setIsAccountLoading] = useState(false);
+
+  const [revealNotice, setRevealNotice] = useState<string | null>(null);
+  const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const handleTogglePanReveal = async () => {
+    if (isPanRevealed) {
+      setPan(maskPAN(pan));
+      setIsPanRevealed(false);
+      return;
+    }
+
+    setIsPanLoading(true);
+    try {
+      const res = await revealSensitiveFieldAction('pan');
+      if (res.success && res.value) {
+        setPan(res.value);
+        setIsPanRevealed(true);
+        setRevealNotice('PAN unmasked • Access recorded in security audit ledger.');
+        setTimeout(() => setRevealNotice(null), 4000);
+      } else if (res.error) {
+        setError(res.error);
+      }
+    } catch {
+      setError('Failed to reveal PAN securely.');
+    } finally {
+      setIsPanLoading(false);
+    }
+  };
+
+  const handleToggleAccountReveal = async () => {
+    if (isAccountRevealed) {
+      setAccountNumber(maskBankAccount(accountNumber));
+      setIsAccountRevealed(false);
+      return;
+    }
+
+    setIsAccountLoading(true);
+    try {
+      const res = await revealSensitiveFieldAction('account_number');
+      if (res.success && res.value) {
+        setAccountNumber(res.value);
+        setIsAccountRevealed(true);
+        setRevealNotice('Bank account unmasked • Access recorded in security audit ledger.');
+        setTimeout(() => setRevealNotice(null), 4000);
+      } else if (res.error) {
+        setError(res.error);
+      }
+    } catch {
+      setError('Failed to reveal bank account securely.');
+    } finally {
+      setIsAccountLoading(false);
+    }
+  };
+
+  const executeSave = async () => {
     setError(null);
     setFieldErrors({});
     setSuccessMessage(null);
@@ -97,6 +171,24 @@ export function TaxBankSettingsForm({ initialData }: TaxBankSettingsFormProps) {
     }
   };
 
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+
+    // High-Risk Action Confirmation: Modifying existing verified bank account
+    const isModifyingExistingBank =
+      Boolean(initialData.bankDetails?.account_number) &&
+      accountNumber !== initialData.bankDetails?.account_number &&
+      !accountNumber.includes('•') &&
+      !accountNumber.includes('*');
+
+    if (isModifyingExistingBank) {
+      setIsConfirmDialogOpen(true);
+      return;
+    }
+
+    await executeSave();
+  };
+
   return (
     <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
       <CardHeader>
@@ -125,6 +217,13 @@ export function TaxBankSettingsForm({ initialData }: TaxBankSettingsFormProps) {
             </Alert>
           )}
 
+          {revealNotice && (
+            <Alert className="border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+              <ShieldCheck className="size-4 text-amber-600 dark:text-amber-400" />
+              <AlertDescription className="text-xs font-medium">{revealNotice}</AlertDescription>
+            </Alert>
+          )}
+
           {/* Section 1: Indian Tax IDs */}
           <div className="space-y-3">
             <div className="flex items-center gap-2 pb-1 border-b border-zinc-100 dark:border-zinc-800">
@@ -137,21 +236,48 @@ export function TaxBankSettingsForm({ initialData }: TaxBankSettingsFormProps) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* PAN */}
               <div className="space-y-1.5">
-                <Label htmlFor="pan" className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Permanent Account Number (PAN) *
-                </Label>
-                <Input
-                  id="pan"
-                  value={pan}
-                  onChange={(e) => setPan(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-                  placeholder="ABCDE1234F"
-                  maxLength={10}
-                  className="text-xs font-mono tracking-wider uppercase"
-                  required
-                />
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="pan" className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                    Permanent Account Number (PAN) *
+                  </Label>
+                  {initialData.pan && (
+                    <button
+                      type="button"
+                      onClick={handleTogglePanReveal}
+                      disabled={isPanLoading}
+                      className="text-[11px] text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 flex items-center gap-1 font-medium transition-colors"
+                    >
+                      {isPanLoading ? (
+                        <Loader2 className="size-3 animate-spin" />
+                      ) : isPanRevealed ? (
+                        <EyeOff className="size-3 text-amber-500" />
+                      ) : (
+                        <Eye className="size-3" />
+                      )}
+                      <span>{isPanRevealed ? 'Hide PAN' : 'Reveal PAN'}</span>
+                    </button>
+                  )}
+                </div>
+                <div className="relative">
+                  <Input
+                    id="pan"
+                    value={pan}
+                    onChange={(e) => {
+                      setPan(e.target.value.toUpperCase().replace(/[^A-Z0-9*]/g, ''));
+                      if (isPanRevealed) setIsPanRevealed(false);
+                    }}
+                    placeholder="ABCDE1234F"
+                    maxLength={10}
+                    className="text-xs font-mono tracking-wider uppercase pr-8"
+                    required
+                  />
+                  <div className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none">
+                    <Lock className="size-3.5" />
+                  </div>
+                </div>
                 {fieldErrors.pan && <p className="text-[11px] text-red-500">{fieldErrors.pan[0]}</p>}
                 <span className="text-[11px] text-zinc-400 block">
-                  Used by brand finance desks to deposit TDS under Sec 194J/194C.
+                  Encrypted at rest with AES-256-GCM. Used for TDS compliance under Sec 194J/194C.
                 </span>
               </div>
 
@@ -235,19 +361,49 @@ export function TaxBankSettingsForm({ initialData }: TaxBankSettingsFormProps) {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label htmlFor="accountNumber" className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Bank Account Number
-                </Label>
-                <Input
-                  id="accountNumber"
-                  value={accountNumber}
-                  onChange={(e) => setAccountNumber(e.target.value.replace(/[^0-9]/g, ''))}
-                  placeholder="e.g. 50100123456789"
-                  className="text-xs font-mono"
-                />
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="accountNumber" className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                    Bank Account Number
+                  </Label>
+                  {initialData.bankDetails?.account_number && (
+                    <button
+                      type="button"
+                      onClick={handleToggleAccountReveal}
+                      disabled={isAccountLoading}
+                      className="text-[11px] text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 flex items-center gap-1 font-medium transition-colors"
+                    >
+                      {isAccountLoading ? (
+                        <Loader2 className="size-3 animate-spin" />
+                      ) : isAccountRevealed ? (
+                        <EyeOff className="size-3 text-amber-500" />
+                      ) : (
+                        <Eye className="size-3" />
+                      )}
+                      <span>{isAccountRevealed ? 'Hide Account' : 'Reveal Account'}</span>
+                    </button>
+                  )}
+                </div>
+                <div className="relative">
+                  <Input
+                    id="accountNumber"
+                    value={accountNumber}
+                    onChange={(e) => {
+                      setAccountNumber(e.target.value.replace(/[^0-9•*]/g, ''));
+                      if (isAccountRevealed) setIsAccountRevealed(false);
+                    }}
+                    placeholder="e.g. 50100123456789"
+                    className="text-xs font-mono pr-8"
+                  />
+                  <div className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none">
+                    <Lock className="size-3.5" />
+                  </div>
+                </div>
                 {fieldErrors.accountNumber && (
                   <p className="text-[11px] text-red-500">{fieldErrors.accountNumber[0]}</p>
                 )}
+                <span className="text-[11px] text-zinc-400 block">
+                  Encrypted at rest with AES-256-GCM. Unmasked access is logged.
+                </span>
               </div>
 
               <div className="space-y-1.5">
@@ -312,6 +468,57 @@ export function TaxBankSettingsForm({ initialData }: TaxBankSettingsFormProps) {
           </Button>
         </CardFooter>
       </form>
+
+      {/* High-Risk Action Confirmation Dialog */}
+      <Dialog open={isConfirmDialogOpen} onOpenChange={setIsConfirmDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <div className="mx-auto size-10 rounded-full bg-amber-100 dark:bg-amber-950/50 flex items-center justify-center text-amber-600 mb-2">
+              <AlertTriangle className="size-5" />
+            </div>
+            <DialogTitle className="text-center text-base font-bold text-zinc-900 dark:text-zinc-100">
+              Confirm Bank Coordinate Modification
+            </DialogTitle>
+            <DialogDescription className="text-center text-xs text-zinc-500">
+              You are modifying your verified payout coordinates. Future brand deal remittances, dynamic UPI invoices, and automated payment reminders will immediately remit to this account.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="rounded-lg bg-zinc-50 dark:bg-zinc-800/50 p-3 text-xs space-y-2 border border-zinc-200 dark:border-zinc-700">
+            <div className="flex justify-between items-center">
+              <span className="text-zinc-500">New Account:</span>
+              <span className="font-mono font-semibold text-zinc-900 dark:text-zinc-100">{accountNumber}</span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-zinc-500">IFSC Code:</span>
+              <span className="font-mono font-semibold text-zinc-900 dark:text-zinc-100">{ifsc || 'Not changed'}</span>
+            </div>
+          </div>
+
+          <DialogFooter className="flex sm:justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsConfirmDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={isSubmitting}
+              className="bg-[#FF5A1F] hover:bg-[#e04810] text-white"
+              onClick={async () => {
+                setIsConfirmDialogOpen(false);
+                await executeSave();
+              }}
+            >
+              {isSubmitting ? <Loader2 className="size-3.5 animate-spin" /> : 'Confirm & Save Changes'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

@@ -35,12 +35,17 @@ export const profileSettingsSchema = z.object({
 
 export type ProfileSettingsFormValues = z.infer<typeof profileSettingsSchema>;
 
+export const MASKED_PAN_REGEX = /^[A-Z]{5}\*{4}[A-Z]$/;
+export const MASKED_ACCOUNT_REGEX = /^[•*]{4,14}[0-9]{4}$/;
+
 export const taxAndBankSettingsSchema = z.object({
   pan: z
     .string()
     .trim()
     .toUpperCase()
-    .regex(PAN_REGEX, { message: 'Enter a valid 10-character Indian PAN (e.g., ABCDE1234F)' }),
+    .refine((val) => PAN_REGEX.test(val) || MASKED_PAN_REGEX.test(val), {
+      message: 'Enter a valid 10-character Indian PAN (e.g., ABCDE1234F)',
+    }),
   gstin: z
     .string()
     .trim()
@@ -60,7 +65,7 @@ export const taxAndBankSettingsSchema = z.object({
     .trim()
     .optional()
     .or(z.literal(''))
-    .refine((val) => !val || /^[0-9]{9,18}$/.test(val), {
+    .refine((val) => !val || /^[0-9]{9,18}$/.test(val) || MASKED_ACCOUNT_REGEX.test(val), {
       message: 'Account number should be 9 to 18 digits',
     }),
   ifsc: z
