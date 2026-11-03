@@ -28,6 +28,15 @@ export async function loginAction(
   }
 
   const { email, password } = validation.data;
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!supabaseUrl || supabaseUrl.includes('placeholder')) {
+    return {
+      error:
+        'Supabase is not configured yet. Please add your real Supabase Project URL and Anon Key in .env.local to sign in.',
+    };
+  }
+
   const supabase = await createClient();
 
   const { data, error } = await supabase.auth.signInWithPassword({
@@ -76,6 +85,15 @@ export async function signupAction(
   }
 
   const { fullName, businessName, email, password } = validation.data;
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!supabaseUrl || supabaseUrl.includes('placeholder')) {
+    return {
+      error:
+        'Supabase is not configured yet. Please add your real Supabase Project URL and Anon Key in .env.local to create an account.',
+    };
+  }
+
   const supabase = await createClient();
 
   const { data, error } = await supabase.auth.signUp({

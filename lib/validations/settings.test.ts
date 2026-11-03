@@ -87,3 +87,4 @@ describe('Settings Validation Schemas', () => {
     expect(res.success).toBe(true);
   });
 });
+

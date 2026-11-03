@@ -14,6 +14,9 @@ import { ArrowRight, ShieldCheck, Loader2 } from 'lucide-react';
 
 export default function LoginPage() {
   const [state, formAction, isPending] = useActionState(loginAction, null);
+  const isPlaceholderConfig =
+    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder');
 
   return (
     <div className="min-h-screen flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 bg-zinc-50 dark:bg-zinc-950">
@@ -38,6 +41,14 @@ export default function LoginPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            {isPlaceholderConfig && (
+              <Alert className="border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300 py-2.5">
+                <AlertDescription className="text-xs leading-relaxed">
+                  <strong>Configuration Required:</strong> Supabase keys are currently set to placeholders in <code className="font-mono text-[11px] bg-amber-100 dark:bg-amber-900 px-1 py-0.5 rounded">.env.local</code>. Connect your Supabase project URL and anon key to enable live creator authentication.
+                </AlertDescription>
+              </Alert>
+            )}
+
             {state?.error && (
               <Alert variant="destructive" className="py-2.5">
                 <AlertDescription className="text-sm">{state.error}</AlertDescription>
