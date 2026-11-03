@@ -57,12 +57,12 @@ export function Navbar({ user, profile }: NavbarProps) {
             >
               Deals
             </Link>
-            <span
-              className="px-3 py-1.5 rounded-md text-xs font-medium text-zinc-400 cursor-not-allowed"
-              title="Available in Step 7"
+            <Link
+              href="/invoices"
+              className="px-3 py-1.5 rounded-md text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
             >
               Invoices
-            </span>
+            </Link>
           </nav>
         </div>
 

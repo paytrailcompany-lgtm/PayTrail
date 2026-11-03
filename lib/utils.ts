@@ -67,3 +67,78 @@ export function sanitizeText(text: string): string {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
 }
+
+/**
+ * Converts paise to Indian Rupee Words (e.g. INR One Lakh Twenty Five Thousand Only)
+ */
+export function amountInWordsINR(paise: number | bigint): string {
+  const rupees = Math.floor(paiseToRupees(paise));
+  if (rupees === 0) return 'INR Zero Only';
+
+  const ones = [
+    '',
+    'One',
+    'Two',
+    'Three',
+    'Four',
+    'Five',
+    'Six',
+    'Seven',
+    'Eight',
+    'Nine',
+    'Ten',
+    'Eleven',
+    'Twelve',
+    'Thirteen',
+    'Fourteen',
+    'Fifteen',
+    'Sixteen',
+    'Seventeen',
+    'Eighteen',
+    'Nineteen',
+  ];
+  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+  function convertTwoDigits(n: number): string {
+    if (n < 20) return ones[n];
+    const unit = n % 10;
+    return `${tens[Math.floor(n / 10)]}${unit ? ' ' + ones[unit] : ''}`;
+  }
+
+  function convertThreeDigits(n: number): string {
+    const hundred = Math.floor(n / 100);
+    const remainder = n % 100;
+    const parts: string[] = [];
+    if (hundred > 0) parts.push(`${ones[hundred]} Hundred`);
+    if (remainder > 0) parts.push(convertTwoDigits(remainder));
+    return parts.join(' ');
+  }
+
+  let num = rupees;
+  const parts: string[] = [];
+
+  const crores = Math.floor(num / 10000000);
+  if (crores > 0) {
+    parts.push(`${convertThreeDigits(crores)} Crore`);
+    num %= 10000000;
+  }
+
+  const lakhs = Math.floor(num / 100000);
+  if (lakhs > 0) {
+    parts.push(`${convertTwoDigits(lakhs)} Lakh`);
+    num %= 100000;
+  }
+
+  const thousands = Math.floor(num / 1000);
+  if (thousands > 0) {
+    parts.push(`${convertTwoDigits(thousands)} Thousand`);
+    num %= 1000;
+  }
+
+  if (num > 0) {
+    parts.push(convertThreeDigits(num));
+  }
+
+  return `INR ${parts.join(' ')} Only`;
+}
+

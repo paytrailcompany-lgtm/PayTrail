@@ -98,3 +98,4 @@ export function RecentDeals({ deals, milestones }: RecentDealsProps) {
     </div>
   );
 }
+

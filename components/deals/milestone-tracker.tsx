@@ -7,11 +7,13 @@ import { RecordPaymentDialog } from '@/components/payments/record-payment-dialog
 import { DisputeDialog } from '@/components/payments/dispute-dialog';
 import { formatINR, formatDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import Link from 'next/link';
 import {
   CreditCard,
   AlertTriangle,
   CheckCircle2,
   Calendar,
+  Receipt,
 } from 'lucide-react';
 
 export interface MilestoneTrackerItem {
@@ -142,6 +144,15 @@ export function MilestoneTracker({
                         Record Payment
                       </Button>
                     )}
+
+                    <Link
+                      href={`/invoices/new?dealId=${dealId}&milestoneId=${m.id}`}
+                      className="h-8 px-2.5 rounded-md border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 inline-flex items-center gap-1 text-xs shadow-2xs font-medium"
+                      title="Generate GST Invoice for this milestone"
+                    >
+                      <Receipt className="size-3" />
+                      <span>Invoice</span>
+                    </Link>
 
                     {isDisputed ? (
                       <Button

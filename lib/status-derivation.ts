@@ -122,3 +122,4 @@ export function deriveDealStatus(
 
   return 'pending';
 }
+

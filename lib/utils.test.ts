@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { paiseToRupees, rupeesToPaise, formatINR, formatDate, sanitizeText } from './utils';
+import { paiseToRupees, rupeesToPaise, formatINR, formatDate, sanitizeText, amountInWordsINR } from './utils';
 import { PAN_REGEX, GSTIN_REGEX, UPI_REGEX, IFSC_REGEX } from './validations/profile';
 
 describe('Financial Money Utilities', () => {
@@ -37,6 +37,13 @@ describe('Financial Money Utilities', () => {
     const clean = sanitizeText(malicious);
     expect(clean).not.toContain('<script>');
     expect(clean).toContain('&lt;script&gt;');
+  });
+
+  it('converts paise to Indian currency words', () => {
+    expect(amountInWordsINR(12500000)).toBe('INR One Lakh Twenty Five Thousand Only');
+    expect(amountInWordsINR(5000000)).toBe('INR Fifty Thousand Only');
+    expect(amountInWordsINR(11800000)).toBe('INR One Lakh Eighteen Thousand Only');
+    expect(amountInWordsINR(0)).toBe('INR Zero Only');
   });
 });
 

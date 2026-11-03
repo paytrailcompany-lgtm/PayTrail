@@ -7,6 +7,7 @@ import { PaymentHistory, type PaymentItemData } from '@/components/payments/paym
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ContactCard, type ContactData } from '@/components/brands/contact-card';
 import { formatINR, formatDate } from '@/lib/utils';
+import { StatusBadge } from '@/components/shared/status-badge';
 import {
   FileText,
   Clock,
@@ -16,6 +17,7 @@ import {
   Wallet,
   Layers,
   Receipt,
+  PlusCircle,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -116,6 +118,13 @@ export default async function DealDetailPage({ params }: PageProps) {
       });
     }
   }
+
+  // 5. Fetch invoices for this deal
+  const { data: dealInvoices } = await supabase
+    .from('invoices')
+    .select('id, invoice_number, issue_date, due_date, status, total_paise')
+    .eq('deal_id', deal.id)
+    .order('created_at', { ascending: false });
 
   const typedDeal = deal as unknown as {
     id: string;
@@ -267,6 +276,80 @@ export default async function DealDetailPage({ params }: PageProps) {
         </CardHeader>
         <CardContent>
           <PaymentHistory payments={payments} dealId={typedDeal.id} />
+        </CardContent>
+      </Card>
+
+      {/* Invoices Generated for this Deal */}
+      <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
+        <CardHeader className="flex flex-row items-center justify-between pb-3">
+          <div>
+            <CardTitle className="text-base font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+              <Receipt className="size-4 text-zinc-600 dark:text-zinc-400" />
+              <span>Invoices ({(dealInvoices || []).length})</span>
+            </CardTitle>
+            <CardDescription className="text-xs text-zinc-500 mt-0.5">
+              GST-compliant invoices, automated TDS advice, and UPI QR codes.
+            </CardDescription>
+          </div>
+
+          <Link
+            href={`/invoices/new?dealId=${typedDeal.id}`}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 transition-colors shadow-2xs"
+          >
+            <PlusCircle className="size-3.5" />
+            <span>Generate Invoice</span>
+          </Link>
+        </CardHeader>
+        <CardContent>
+          {(dealInvoices || []).length > 0 ? (
+            <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+              {dealInvoices?.map((inv) => (
+                <div
+                  key={inv.id}
+                  className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={`/invoices/${inv.id}`}
+                        className="font-mono font-bold text-zinc-900 dark:text-zinc-100 hover:underline hover:text-blue-600 dark:hover:text-blue-400"
+                      >
+                        {inv.invoice_number}
+                      </Link>
+                      <StatusBadge status={inv.status} />
+                    </div>
+                    <div className="flex items-center gap-3 text-zinc-400 text-[11px] font-mono">
+                      <span>Issued {formatDate(inv.issue_date)}</span>
+                      <span>•</span>
+                      <span>Due {formatDate(inv.due_date)}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between sm:justify-end gap-4 text-right">
+                    <span className="font-mono font-bold text-zinc-900 dark:text-zinc-100">
+                      {formatINR(inv.total_paise)}
+                    </span>
+                    <Link
+                      href={`/invoices/${inv.id}`}
+                      className="px-2.5 py-1 rounded text-xs font-medium border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                    >
+                      View / Print
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="py-6 text-center text-xs text-zinc-400">
+              No invoices generated for this deal yet.{' '}
+              <Link
+                href={`/invoices/new?dealId=${typedDeal.id}`}
+                className="underline underline-offset-2 text-zinc-900 dark:text-zinc-100 font-medium"
+              >
+                Create invoice now
+              </Link>
+            </div>
+          )}
         </CardContent>
       </Card>
 
