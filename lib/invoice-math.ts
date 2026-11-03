@@ -132,3 +132,4 @@ export function generateNextInvoiceNumber(
   const padded = nextSeq.toString().padStart(3, '0');
   return `${prefix}${padded}`;
 }
+

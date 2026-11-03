@@ -53,3 +53,4 @@ export const invoiceStatusSchema = z.object({
     message: 'Invalid invoice status',
   }),
 });
+

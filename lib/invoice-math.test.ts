@@ -124,3 +124,4 @@ describe('Invoice Math & Tax Engine', () => {
     expect(qrDataUrl.startsWith('data:image/png;base64,')).toBe(true);
   });
 });
+

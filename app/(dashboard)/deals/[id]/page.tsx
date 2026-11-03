@@ -149,6 +149,12 @@ export default async function DealDetailPage({ params }: PageProps) {
   const formattedAmount = formatINR(typedDeal.total_amount_paise);
   const formattedDate = formatDate(typedDeal.deal_date);
 
+  const billingContact =
+    typedContacts.find((c) => c.role === 'finance') ||
+    typedContacts.find((c) => c.role === 'manager') ||
+    typedContacts.find((c) => c.role === 'agency') ||
+    (typedContacts.length > 0 ? typedContacts[0] : null);
+
   // Settlement calculations
   const totalPaidPaise = typedMilestones.reduce((acc, m) => acc + (m.paid_amount_paise || 0), 0);
   const remainingBalancePaise = Math.max(0, typedDeal.total_amount_paise - totalPaidPaise);
@@ -252,6 +258,7 @@ export default async function DealDetailPage({ params }: PageProps) {
             milestones={typedMilestones}
             dealId={typedDeal.id}
             campaignName={typedDeal.campaign_name}
+            recipientContact={billingContact}
           />
         </CardContent>
       </Card>

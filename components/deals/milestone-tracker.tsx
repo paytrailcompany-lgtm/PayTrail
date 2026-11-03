@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { RecordPaymentDialog } from '@/components/payments/record-payment-dialog';
 import { DisputeDialog } from '@/components/payments/dispute-dialog';
+import { SendReminderDialog } from '@/components/reminders/send-reminder-dialog';
 import { formatINR, formatDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -14,6 +15,7 @@ import {
   CheckCircle2,
   Calendar,
   Receipt,
+  Send,
 } from 'lucide-react';
 
 export interface MilestoneTrackerItem {
@@ -32,16 +34,23 @@ interface MilestoneTrackerProps {
   milestones: MilestoneTrackerItem[];
   dealId: string;
   campaignName: string;
+  recipientContact?: {
+    name: string;
+    email: string;
+    role: string;
+  } | null;
 }
 
 export function MilestoneTracker({
   milestones,
   dealId,
   campaignName,
+  recipientContact,
 }: MilestoneTrackerProps) {
   const [selectedMilestone, setSelectedMilestone] = useState<MilestoneTrackerItem | null>(null);
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [disputeDialogOpen, setDisputeDialogOpen] = useState(false);
+  const [reminderDialogOpen, setReminderDialogOpen] = useState(false);
 
   if (!milestones || milestones.length === 0) {
     return (
@@ -154,6 +163,23 @@ export function MilestoneTracker({
                       <span>Invoice</span>
                     </Link>
 
+                    {!isFullyPaid && !isDisputed && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setSelectedMilestone(m);
+                          setReminderDialogOpen(true);
+                        }}
+                        className="h-8 px-2.5 text-xs font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 border-zinc-200 dark:border-zinc-800 shadow-2xs"
+                        title="Dispatch automated payment reminder email to brand finance contact"
+                      >
+                        <Send className="size-3 mr-1" />
+                        <span>Remind</span>
+                      </Button>
+                    )}
+
                     {isDisputed ? (
                       <Button
                         type="button"
@@ -235,6 +261,14 @@ export function MilestoneTracker({
                 ? selectedMilestone.custom_label || 'Custom Stage'
                 : selectedMilestone.label.replace(/_/g, ' ')
             }
+          />
+
+          <SendReminderDialog
+            open={reminderDialogOpen}
+            onOpenChange={setReminderDialogOpen}
+            milestone={selectedMilestone}
+            campaignName={campaignName}
+            recipientContact={recipientContact}
           />
         </>
       )}
