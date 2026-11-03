@@ -38,3 +38,4 @@ export default async function NewDealPage({ searchParams }: PageProps) {
     </div>
   );
 }
+

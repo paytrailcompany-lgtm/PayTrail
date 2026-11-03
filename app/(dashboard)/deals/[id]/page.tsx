@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { DealDetailHeader } from '@/components/deals/deal-detail-header';
+import { MilestoneSplitter, type MilestoneItemData } from '@/components/deals/milestone-splitter';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ContactCard, type ContactData } from '@/components/brands/contact-card';
 import { formatINR, formatDate } from '@/lib/utils';
@@ -8,7 +9,6 @@ import {
   FileText,
   Clock,
   Calendar,
-  Layers,
   ArrowRight,
   Users,
 } from 'lucide-react';
@@ -67,11 +67,12 @@ export default async function DealDetailPage({ params }: PageProps) {
     .eq('user_id', user.id)
     .order('role', { ascending: true });
 
-  // 3. Fetch milestones count (Step 4 feature)
+  // 3. Fetch milestones for this deal
   const { data: milestones } = await supabase
     .from('milestones')
-    .select('id, label, amount_paise, due_date, status')
-    .eq('deal_id', deal.id);
+    .select('id, deal_id, label, custom_label, amount_paise, due_date, status, paid_amount_paise, paid_at')
+    .eq('deal_id', deal.id)
+    .order('due_date', { ascending: true });
 
   const typedDeal = deal as unknown as {
     id: string;
@@ -183,31 +184,13 @@ export default async function DealDetailPage({ params }: PageProps) {
         </CardContent>
       </Card>
 
-      {/* Milestones Stage (Previewing Step 4) */}
-      <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
-        <CardHeader className="flex flex-row items-center justify-between pb-3">
-          <div>
-            <CardTitle className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-              <Layers className="size-4 text-zinc-500" />
-              Payment Milestones ({milestones?.length || 0})
-            </CardTitle>
-            <CardDescription className="text-xs text-zinc-500 mt-0.5">
-              Split this deal into Advance, On-Posting, and On-Completion tranches.
-            </CardDescription>
-          </div>
-
-          <span className="text-xs font-medium text-zinc-400">
-            Upcoming in Step 4
-          </span>
-        </CardHeader>
-        <CardContent>
-          <div className="p-6 rounded-lg border border-dashed border-zinc-200 dark:border-zinc-800 text-center bg-zinc-50/50 dark:bg-zinc-900/30 space-y-2">
-            <p className="text-xs text-zinc-600 dark:text-zinc-400">
-              Ready for <strong>Step 4: Milestones Engine</strong>. You will be able to split this {formattedAmount} deal into custom payout stages with separate due dates.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+      {/* Milestones Stage */}
+      <MilestoneSplitter
+        dealId={typedDeal.id}
+        dealTotalPaise={typedDeal.total_amount_paise}
+        dealDate={typedDeal.deal_date}
+        existingMilestones={(milestones || []) as MilestoneItemData[]}
+      />
 
       {/* Brand Contacts for this Deal */}
       <div className="space-y-4">

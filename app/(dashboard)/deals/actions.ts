@@ -158,3 +158,4 @@ export async function deleteDealAction(dealId: string): Promise<DealActionResult
   revalidatePath('/dashboard');
   return { success: true };
 }
+

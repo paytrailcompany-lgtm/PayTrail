@@ -47,3 +47,4 @@ export default async function EditDealPage({ params }: PageProps) {
     </div>
   );
 }
+
