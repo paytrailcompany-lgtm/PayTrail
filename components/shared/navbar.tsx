@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { signOutAction } from '@/app/(auth)/actions';
 import { Button } from '@/components/ui/button';
-import { LogOut } from 'lucide-react';
+import { LogOut, Settings } from 'lucide-react';
 
 interface NavbarProps {
   user: {
@@ -63,6 +63,12 @@ export function Navbar({ user, profile }: NavbarProps) {
             >
               Invoices
             </Link>
+            <Link
+              href="/settings"
+              className="px-3 py-1.5 rounded-md text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            >
+              Settings
+            </Link>
           </nav>
         </div>
 
@@ -83,6 +89,14 @@ export function Navbar({ user, profile }: NavbarProps) {
               )}
             </div>
           </div>
+
+          <Link
+            href="/settings"
+            className="size-8 rounded-md flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            title="Settings & Tax Profile"
+          >
+            <Settings className="size-4" />
+          </Link>
 
           <form action={signOutAction}>
             <Button
