@@ -296,3 +296,4 @@ export async function deleteContactAction(
   }
   return { success: true };
 }
+
