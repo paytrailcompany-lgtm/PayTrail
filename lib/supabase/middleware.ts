@@ -43,9 +43,9 @@ export async function updateSession(request: NextRequest) {
   const isAuthPage = path.startsWith('/login') || path.startsWith('/signup');
   const isCallback = path.startsWith('/callback') || path.startsWith('/auth');
   const isPublicAsset = path.startsWith('/_next') || path.startsWith('/favicon.ico') || path.includes('.');
-  const isLegalPage = path === '/terms' || path === '/privacy' || path === '/design-system';
+  const isPublicPage = path === '/' || path === '/terms' || path === '/privacy' || path === '/design-system';
 
-  if (isPublicAsset || isCallback || isLegalPage) {
+  if (isPublicAsset || isCallback || isPublicPage) {
     return supabaseResponse;
   }
 

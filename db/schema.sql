@@ -577,3 +577,4 @@ VALUES
     ('Urban Company', 'Services', 'urbancompany.com'),
     ('Nykaa', 'Beauty & Fashion', 'nykaa.com')
 ON CONFLICT DO NOTHING;
+
