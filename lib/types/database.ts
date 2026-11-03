@@ -1,0 +1,481 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
+
+export type ProfilePlan = 'free' | 'pro';
+export type ContactRole = 'marketing' | 'finance' | 'agency' | 'manager';
+export type DealStatus = 'draft' | 'sent' | 'pending' | 'partially_paid' | 'overdue' | 'paid' | 'disputed';
+export type MilestoneLabel = 'advance' | 'on_posting' | 'on_completion' | 'custom';
+export type MilestoneStatus = 'pending' | 'partially_paid' | 'overdue' | 'paid' | 'disputed';
+export type InvoiceStatus = 'draft' | 'sent' | 'paid' | 'overdue' | 'cancelled';
+export type PaymentMethod = 'upi' | 'bank_transfer' | 'neft' | 'rtgs' | 'imps' | 'cheque' | 'other';
+export type ReminderStatus = 'scheduled' | 'sent' | 'failed' | 'cancelled';
+
+export interface BankDetails {
+  account_number: string;
+  ifsc_code: string;
+  bank_name: string;
+  beneficiary_name: string;
+}
+
+export interface ReminderStep {
+  offset_days: number;
+  channel: 'email';
+  template_id: string;
+}
+
+export interface InvoiceLineItem {
+  description: string;
+  quantity: number;
+  unit_price_paise: number;
+  amount_paise: number;
+}
+
+export interface Database {
+  public: {
+    Tables: {
+      profiles: {
+        Row: {
+          id: string;
+          full_name: string;
+          handle: string;
+          business_name: string;
+          pan: string;
+          gstin: string | null;
+          address: string;
+          upi_id: string;
+          bank_details: BankDetails | null;
+          plan: ProfilePlan;
+          timezone: string;
+          onboarding_completed: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          full_name: string;
+          handle: string;
+          business_name: string;
+          pan?: string;
+          gstin?: string | null;
+          address?: string;
+          upi_id?: string;
+          bank_details?: BankDetails | null;
+          plan?: ProfilePlan;
+          timezone?: string;
+          onboarding_completed?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          full_name?: string;
+          handle?: string;
+          business_name?: string;
+          pan?: string;
+          gstin?: string | null;
+          address?: string;
+          upi_id?: string;
+          bank_details?: BankDetails | null;
+          plan?: ProfilePlan;
+          timezone?: string;
+          onboarding_completed?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      brands: {
+        Row: {
+          id: string;
+          name: string;
+          category: string;
+          website: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          category: string;
+          website?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          category?: string;
+          website?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      contacts: {
+        Row: {
+          id: string;
+          user_id: string;
+          brand_id: string;
+          name: string;
+          role: ContactRole;
+          email: string;
+          phone: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          brand_id: string;
+          name: string;
+          role: ContactRole;
+          email: string;
+          phone?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          brand_id?: string;
+          name?: string;
+          role?: ContactRole;
+          email?: string;
+          phone?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      deals: {
+        Row: {
+          id: string;
+          user_id: string;
+          brand_id: string;
+          campaign_name: string;
+          deliverables: string;
+          total_amount_paise: number;
+          currency: string;
+          payment_terms_days: number;
+          status: DealStatus;
+          notes: string | null;
+          deal_date: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          brand_id: string;
+          campaign_name: string;
+          deliverables: string;
+          total_amount_paise: number;
+          currency?: string;
+          payment_terms_days?: number;
+          status?: DealStatus;
+          notes?: string | null;
+          deal_date?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          brand_id?: string;
+          campaign_name?: string;
+          deliverables?: string;
+          total_amount_paise?: number;
+          currency?: string;
+          payment_terms_days?: number;
+          status?: DealStatus;
+          notes?: string | null;
+          deal_date?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      milestones: {
+        Row: {
+          id: string;
+          deal_id: string;
+          label: MilestoneLabel;
+          custom_label: string | null;
+          amount_paise: number;
+          due_date: string;
+          status: MilestoneStatus;
+          paid_amount_paise: number;
+          paid_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          deal_id: string;
+          label: MilestoneLabel;
+          custom_label?: string | null;
+          amount_paise: number;
+          due_date: string;
+          status?: MilestoneStatus;
+          paid_amount_paise?: number;
+          paid_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          deal_id?: string;
+          label?: MilestoneLabel;
+          custom_label?: string | null;
+          amount_paise?: number;
+          due_date?: string;
+          status?: MilestoneStatus;
+          paid_amount_paise?: number;
+          paid_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      invoices: {
+        Row: {
+          id: string;
+          deal_id: string;
+          milestone_id: string | null;
+          user_id: string;
+          invoice_number: string;
+          issue_date: string;
+          due_date: string;
+          line_items: Json;
+          gst_rate: number;
+          tds_rate: number;
+          subtotal_paise: number;
+          tax_paise: number;
+          total_paise: number;
+          pdf_url: string | null;
+          status: InvoiceStatus;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          deal_id: string;
+          milestone_id?: string | null;
+          user_id: string;
+          invoice_number: string;
+          issue_date?: string;
+          due_date: string;
+          line_items?: Json;
+          gst_rate?: number;
+          tds_rate?: number;
+          subtotal_paise: number;
+          tax_paise?: number;
+          total_paise: number;
+          pdf_url?: string | null;
+          status?: InvoiceStatus;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          deal_id?: string;
+          milestone_id?: string | null;
+          user_id?: string;
+          invoice_number?: string;
+          issue_date?: string;
+          due_date?: string;
+          line_items?: Json;
+          gst_rate?: number;
+          tds_rate?: number;
+          subtotal_paise?: number;
+          tax_paise?: number;
+          total_paise?: number;
+          pdf_url?: string | null;
+          status?: InvoiceStatus;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      payments: {
+        Row: {
+          id: string;
+          user_id: string;
+          milestone_id: string;
+          amount_paise: number;
+          paid_on: string;
+          method: PaymentMethod;
+          reference: string | null;
+          notes: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          milestone_id: string;
+          amount_paise: number;
+          paid_on?: string;
+          method?: PaymentMethod;
+          reference?: string | null;
+          notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          milestone_id?: string;
+          amount_paise?: number;
+          paid_on?: string;
+          method?: PaymentMethod;
+          reference?: string | null;
+          notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      reminder_rules: {
+        Row: {
+          id: string;
+          user_id: string;
+          name: string;
+          steps: Json;
+          is_default: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          name: string;
+          steps?: Json;
+          is_default?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          name?: string;
+          steps?: Json;
+          is_default?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      reminders: {
+        Row: {
+          id: string;
+          user_id: string;
+          milestone_id: string;
+          contact_id: string;
+          channel: 'email';
+          template: string;
+          scheduled_for: string;
+          sent_at: string | null;
+          status: ReminderStatus;
+          error: string | null;
+          idempotency_key: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          milestone_id: string;
+          contact_id: string;
+          channel?: 'email';
+          template: string;
+          scheduled_for: string;
+          sent_at?: string | null;
+          status?: ReminderStatus;
+          error?: string | null;
+          idempotency_key?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          milestone_id?: string;
+          contact_id?: string;
+          channel?: 'email';
+          template?: string;
+          scheduled_for?: string;
+          sent_at?: string | null;
+          status?: ReminderStatus;
+          error?: string | null;
+          idempotency_key?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      brand_reports: {
+        Row: {
+          id: string;
+          deal_id: string;
+          user_id: string;
+          brand_id: string;
+          days_late: number;
+          needed_chasing: boolean;
+          disputed: boolean;
+          rating: number;
+          comment: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          deal_id: string;
+          user_id: string;
+          brand_id: string;
+          days_late?: number;
+          needed_chasing?: boolean;
+          disputed?: boolean;
+          rating: number;
+          comment?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          deal_id?: string;
+          user_id?: string;
+          brand_id?: string;
+          days_late?: number;
+          needed_chasing?: boolean;
+          disputed?: boolean;
+          rating?: number;
+          comment?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+    };
+    Views: {
+      [_ in never]: never;
+    };
+    Functions: {
+      [_ in never]: never;
+    };
+    Enums: {
+      [_ in never]: never;
+    };
+    CompositeTypes: {
+      [_ in never]: never;
+    };
+  };
+}
