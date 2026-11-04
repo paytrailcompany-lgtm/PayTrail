@@ -1,11 +1,29 @@
+'use client';
+
+import * as React from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { usePathname } from 'next/navigation';
 import { signOutAction } from '@/app/(auth)/actions';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
-import { LogOut, Settings, Palette, Sparkles } from 'lucide-react';
+import {
+  LayoutDashboard,
+  Building2,
+  Briefcase,
+  Receipt,
+  Sparkles,
+  Palette,
+  Settings,
+  LogOut,
+  Menu,
+  X,
+  ChevronRight,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
 
-interface NavbarProps {
+export interface NavbarProps {
   user: {
     email?: string;
   };
@@ -17,129 +35,313 @@ interface NavbarProps {
   } | null;
 }
 
+interface NavItem {
+  label: string;
+  href: string;
+  icon: React.ComponentType<{ className?: string }>;
+  isStudio?: boolean;
+  isActive: (pathname: string) => boolean;
+}
+
+const NAV_ITEMS: NavItem[] = [
+  {
+    label: 'Dashboard',
+    href: '/dashboard',
+    icon: LayoutDashboard,
+    isActive: (pathname: string) => pathname === '/dashboard',
+  },
+  {
+    label: 'Brands & Contacts',
+    href: '/brands',
+    icon: Building2,
+    isActive: (pathname: string) => pathname === '/brands' || pathname.startsWith('/brands/'),
+  },
+  {
+    label: 'Deals',
+    href: '/deals',
+    icon: Briefcase,
+    isActive: (pathname: string) => pathname === '/deals' || pathname.startsWith('/deals/'),
+  },
+  {
+    label: 'Invoices',
+    href: '/invoices',
+    icon: Receipt,
+    isActive: (pathname: string) => pathname === '/invoices' || pathname.startsWith('/invoices/'),
+  },
+  {
+    label: 'Viral Studio',
+    href: '/studio',
+    icon: Sparkles,
+    isStudio: true,
+    isActive: (pathname: string) => pathname === '/studio' || pathname.startsWith('/studio/'),
+  },
+  {
+    label: 'Design System',
+    href: '/design-system',
+    icon: Palette,
+    isActive: (pathname: string) => pathname === '/design-system',
+  },
+];
+
 export function Navbar({ user, profile }: NavbarProps) {
-  const displayName = profile?.full_name || user.email?.split('@')[0] || 'Creator';
-  const initial = displayName.charAt(0).toUpperCase();
+  const pathname = usePathname();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Auto-close mobile drawer whenever route changes
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  const displayName =
+    profile?.business_name || profile?.full_name || user.email?.split('@')[0] || 'Creator';
+  const initial = (profile?.full_name || profile?.business_name || displayName)
+    .charAt(0)
+    .toUpperCase();
+  const userHandle = profile?.handle
+    ? `@${profile.handle}`
+    : user.email
+    ? `@${user.email.split('@')[0]}`
+    : '@creator';
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b-2 border-foreground/15 bg-card/95 backdrop-blur-md">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        {/* Left: Brand Logo & Navigation */}
-        <div className="flex items-center gap-8">
-          <Link href="/dashboard" className="flex items-center gap-2.5 group">
-            <div className="size-9 rounded-xl bg-white border-2 border-foreground shadow-hard flex items-center justify-center p-0.5 group-hover:-translate-y-0.5 transition-transform overflow-hidden">
-              <Image
-                src="/images/logo-mark.webp"
-                alt="PayTrail Logo"
-                width={32}
-                height={32}
-                priority
-                className="w-full h-full object-contain"
-              />
-            </div>
-            <div className="flex flex-col">
-              <span className="font-display text-base font-bold tracking-tight text-foreground leading-none flex items-center gap-1.5">
-                PayTrail
-                <span className="size-1.5 rounded-full bg-brand" />
+    <header className="sticky top-0 z-40 w-full border-b border-border/80 dark:border-white/[0.08] bg-card/85 dark:bg-[#0B0B0B]/85 backdrop-blur-xl transition-colors duration-200">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        {/* ========================================================================= */}
+        {/* A. Brand Section (Left)                                                   */}
+        {/* ========================================================================= */}
+        <Link
+          href="/dashboard"
+          className="flex items-center gap-2.5 group transition-opacity hover:opacity-95 shrink-0 select-none"
+        >
+          {/* Refined Monogram Badge */}
+          <div className="size-8 rounded-lg bg-white border border-black/10 dark:border-white/15 shadow-xs flex items-center justify-center p-0.5 transition-transform duration-200 group-hover:scale-105 overflow-hidden">
+            <Image
+              src="/images/logo-mark.webp"
+              alt="PayTrail Logo"
+              width={28}
+              height={28}
+              priority
+              className="w-full h-full object-contain"
+            />
+          </div>
+
+          {/* Brand Typography */}
+          <div className="flex flex-col">
+            <div className="flex items-center gap-1.5">
+              <span className="font-display text-sm font-bold tracking-tight text-foreground leading-none">
+                Pay<span className="text-brand">Trail</span>
               </span>
-              <span className="text-[10px] text-muted-foreground font-mono tracking-wider uppercase mt-0.5">
-                Creator Finance
+              <span className="size-1 rounded-full bg-brand" />
+            </div>
+            <span className="text-[9px] font-mono font-bold tracking-[0.18em] text-muted-foreground uppercase mt-0.5 leading-none">
+              Creator Finance
+            </span>
+          </div>
+        </Link>
+
+        {/* ========================================================================= */}
+        {/* B. Main Navigation (Center Segmented Bar)                                 */}
+        {/* ========================================================================= */}
+        <nav
+          aria-label="Main Navigation"
+          className="hidden md:flex items-center gap-1 p-1 rounded-xl bg-secondary/40 dark:bg-white/[0.03] border border-border/60 dark:border-white/[0.06] shadow-xs"
+        >
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = item.isActive(pathname);
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  'group relative flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150 whitespace-nowrap select-none',
+                  active
+                    ? 'bg-card dark:bg-[#181818] text-foreground font-semibold shadow-xs border border-border/80 dark:border-white/[0.1]'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70 dark:hover:bg-white/[0.04]'
+                )}
+              >
+                <Icon
+                  className={cn(
+                    'size-3.5 transition-colors duration-150',
+                    active
+                      ? 'text-brand'
+                      : 'text-muted-foreground group-hover:text-foreground'
+                  )}
+                />
+                <span>{item.label}</span>
+
+                {/* Studio Pill Indicator */}
+                {item.isStudio && (
+                  <span
+                    className={cn(
+                      'ml-0.5 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-widest leading-none border transition-colors',
+                      active
+                        ? 'bg-brand text-brand-foreground border-transparent shadow-xs'
+                        : 'bg-brand/10 text-brand border-brand/30 dark:bg-brand/15 dark:border-brand/40'
+                    )}
+                  >
+                    Studio
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* ========================================================================= */}
+        {/* C. Right-Side Utility Section                                             */}
+        {/* ========================================================================= */}
+        <div className="flex items-center gap-2 shrink-0">
+          {/* 1. Display / Theme Mode Toggle */}
+          <ThemeToggle variant="dropdown" />
+
+          {/* 2. Vertical Divider */}
+          <div className="hidden sm:block h-5 w-px bg-border/70 dark:bg-white/[0.08] mx-0.5" />
+
+          {/* 3. User Avatar & Identity (Links to Settings) */}
+          <Link
+            href="/settings"
+            className="group flex items-center gap-2.5 px-2 py-1 rounded-lg hover:bg-secondary/70 dark:hover:bg-white/[0.04] transition-colors"
+            title="Account Settings & Tax Profile"
+          >
+            <div className="size-8 rounded-full bg-brand-tint dark:bg-brand/15 border border-brand/30 dark:border-brand/40 text-brand-dark dark:text-brand font-bold text-xs flex items-center justify-center font-display shadow-xs ring-1 ring-border/30 group-hover:scale-105 transition-transform">
+              {initial}
+            </div>
+
+            <div className="hidden lg:flex flex-col text-left">
+              <span className="text-xs font-semibold text-foreground tracking-tight max-w-[120px] truncate leading-tight group-hover:text-brand-dark dark:group-hover:text-foreground transition-colors">
+                {displayName}
+              </span>
+              <span className="text-[10px] text-muted-foreground font-mono leading-none mt-0.5 max-w-[120px] truncate">
+                {userHandle}
               </span>
             </div>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-1.5">
-            <Link
-              href="/dashboard"
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-foreground/80 hover:text-foreground hover:bg-secondary transition-colors"
-            >
-              Dashboard
-            </Link>
-            <Link
-              href="/brands"
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-foreground/80 hover:text-foreground hover:bg-secondary transition-colors"
-            >
-              Brands & Contacts
-            </Link>
-            <Link
-              href="/deals"
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-foreground/80 hover:text-foreground hover:bg-secondary transition-colors"
-            >
-              Deals
-            </Link>
-            <Link
-              href="/invoices"
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-foreground/80 hover:text-foreground hover:bg-secondary transition-colors"
-            >
-              Invoices
-            </Link>
-            <Link
-              href="/studio"
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-foreground/80 hover:text-foreground hover:bg-secondary transition-colors flex items-center gap-1.5"
-            >
-              <Sparkles className="size-3.5 text-brand" />
-              <span>Viral Studio</span>
-              <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-brand text-brand-foreground uppercase tracking-wider leading-none">
-                Studio
-              </span>
-            </Link>
-            <Link
-              href="/settings"
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-foreground/80 hover:text-foreground hover:bg-secondary transition-colors"
-            >
-              Settings
-            </Link>
-            <Link
-              href="/design-system"
-              className="px-2.5 py-1 rounded-md text-[11px] font-mono font-medium text-brand-dark bg-brand-tint border border-brand/30 hover:bg-brand/20 transition-colors flex items-center gap-1"
-            >
-              <Palette className="size-3" />
-              Design System
-            </Link>
-          </nav>
-        </div>
-
-        {/* Right: Profile & Action Controls */}
-        <div className="flex items-center gap-2.5">
-          <ThemeToggle variant="dropdown" />
-
-          <div className="flex items-center gap-2.5 pl-2.5 border-l-2 border-border">
-            <div className="size-8 rounded-full bg-brand-tint border-2 border-foreground/20 flex items-center justify-center text-xs font-bold text-foreground">
-              {initial}
-            </div>
-            <div className="hidden sm:flex flex-col text-left">
-              <span className="text-xs font-bold text-foreground leading-tight">
-                {profile?.business_name || displayName}
-              </span>
-              {profile?.handle && (
-                <span className="text-[10px] text-muted-foreground font-mono leading-none mt-0.5">
-                  @{profile.handle}
-                </span>
-              )}
-            </div>
-          </div>
-
+          {/* 4. Settings Quick Action Button */}
           <Link
             href="/settings"
-            className="size-8 rounded-lg border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
-            title="Settings & Tax Profile"
+            className="size-8 rounded-lg border border-border/60 dark:border-white/[0.08] bg-secondary/30 dark:bg-white/[0.02] hover:bg-secondary dark:hover:bg-white/[0.08] text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors"
+            title="Settings & Automated Reminder Rules"
+            aria-label="Settings"
           >
             <Settings className="size-4" />
           </Link>
 
-          <form action={signOutAction}>
+          {/* 5. Sign Out Action Button */}
+          <form action={signOutAction} className="inline-flex">
             <Button
               type="submit"
               variant="ghost"
               size="sm"
-              className="text-xs text-muted-foreground hover:text-destructive gap-1 px-2.5"
+              className="h-8 px-2.5 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 gap-1.5 font-medium transition-colors"
+              title="Sign out of PayTrail"
             >
               <LogOut className="size-3.5" />
-              <span className="hidden sm:inline">Sign out</span>
+              <span className="hidden xl:inline">Sign out</span>
             </Button>
           </form>
+
+          {/* 6. Mobile Hamburger Button (< md screens) */}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="md:hidden size-8 rounded-lg border border-border/70 dark:border-white/[0.08] bg-secondary/50 dark:bg-white/[0.03] text-foreground flex items-center justify-center hover:bg-secondary transition-colors ml-1"
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileMenuOpen}
+          >
+            {mobileMenuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
+          </button>
         </div>
       </div>
+
+      {/* ========================================================================= */}
+      {/* D. Responsive Mobile Drawer (< md screens)                                 */}
+      {/* ========================================================================= */}
+      {mobileMenuOpen && (
+        <div className="md:hidden border-t border-border/80 dark:border-white/[0.08] bg-card/95 dark:bg-[#0B0B0B]/95 backdrop-blur-xl px-4 py-4 space-y-4 shadow-xl animate-in fade-in slide-in-from-top-2 duration-150">
+          {/* User Account Overview Card */}
+          <div className="p-3 rounded-xl bg-secondary/40 dark:bg-white/[0.03] border border-border/60 dark:border-white/[0.06] flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="size-9 rounded-full bg-brand-tint dark:bg-brand/15 border border-brand/30 dark:border-brand/40 text-brand-dark dark:text-brand font-bold text-xs flex items-center justify-center font-display">
+                {initial}
+              </div>
+              <div className="flex flex-col">
+                <span className="text-xs font-bold text-foreground">
+                  {displayName}
+                </span>
+                <span className="text-[10px] text-muted-foreground font-mono">
+                  {userHandle}
+                </span>
+              </div>
+            </div>
+
+            <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-brand/10 text-brand border border-brand/30">
+              {profile?.plan || 'Free'} Plan
+            </span>
+          </div>
+
+          {/* Mobile Vertical Navigation List */}
+          <nav className="flex flex-col space-y-1">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = item.isActive(pathname);
+
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={cn(
+                    'flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium transition-colors',
+                    active
+                      ? 'bg-secondary dark:bg-white/[0.06] text-foreground font-semibold border-l-2 border-brand'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-secondary/50 dark:hover:bg-white/[0.03]'
+                  )}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Icon className={cn('size-4', active ? 'text-brand' : 'text-muted-foreground')} />
+                    <span>{item.label}</span>
+                  </div>
+
+                  {item.isStudio ? (
+                    <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-widest bg-brand/15 text-brand border border-brand/30">
+                      Studio
+                    </span>
+                  ) : (
+                    <ChevronRight className="size-3.5 text-muted-foreground/60" />
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* Mobile Footer Utilities */}
+          <div className="pt-2 border-t border-border/60 dark:border-white/[0.06] flex items-center justify-between">
+            <Link
+              href="/settings"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <Settings className="size-3.5" />
+              <span>Settings</span>
+            </Link>
+
+            <form action={signOutAction}>
+              <Button
+                type="submit"
+                variant="ghost"
+                size="sm"
+                className="text-xs text-muted-foreground hover:text-destructive gap-1.5 h-8 px-2"
+              >
+                <LogOut className="size-3.5" />
+                <span>Sign out</span>
+              </Button>
+            </form>
+          </div>
+        </div>
+      )}
     </header>
   );
 }
