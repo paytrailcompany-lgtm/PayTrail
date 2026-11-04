@@ -14,7 +14,7 @@ export function PricingSection() {
   const plans: PlanConfig[] = [
     PRICING_PLANS.free,
     PRICING_PLANS.basic,
-    PRICING_PLANS.intermediate,
+    PRICING_PLANS.pro,
   ];
 
   return (
@@ -226,7 +226,7 @@ export function PricingSection() {
                       Basic (₹299/mo)
                     </th>
                     <th className="p-4 font-bold text-foreground text-center w-1/5">
-                      Intermediate (₹599/mo)
+                      Pro (₹599/mo)
                     </th>
                   </tr>
                 </thead>
@@ -258,7 +258,7 @@ export function PricingSection() {
                             {renderTableValue(feature.basic)}
                           </td>
                           <td className="p-4 text-center font-mono">
-                            {renderTableValue(feature.intermediate)}
+                            {renderTableValue(feature.pro)}
                             {feature.comingSoon && (
                               <span className="block text-[9px] text-brand-dark font-mono mt-0.5">
                                 Soon

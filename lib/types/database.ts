@@ -572,6 +572,195 @@ export interface Database {
         };
         Relationships: [];
       };
+      studio_guides: {
+        Row: {
+          id: string;
+          slug: string;
+          title: string;
+          topic: string;
+          summary: string;
+          body: string;
+          read_time_mins: number;
+          tier_required: 'free' | 'basic' | 'pro';
+          sort_order: number;
+          published: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          slug: string;
+          title: string;
+          topic: string;
+          summary: string;
+          body: string;
+          read_time_mins?: number;
+          tier_required?: 'free' | 'basic' | 'pro';
+          sort_order?: number;
+          published?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          slug?: string;
+          title?: string;
+          topic?: string;
+          summary?: string;
+          body?: string;
+          read_time_mins?: number;
+          tier_required?: 'free' | 'basic' | 'pro';
+          sort_order?: number;
+          published?: boolean;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      studio_hooks: {
+        Row: {
+          id: string;
+          text: string;
+          is_template: boolean;
+          niche: string;
+          platform: string;
+          goal: string;
+          style: string;
+          tier_required: 'free' | 'basic' | 'pro';
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          text: string;
+          is_template?: boolean;
+          niche: string;
+          platform: string;
+          goal: string;
+          style: string;
+          tier_required?: 'free' | 'basic' | 'pro';
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          text?: string;
+          is_template?: boolean;
+          niche?: string;
+          platform?: string;
+          goal?: string;
+          style?: string;
+          tier_required?: 'free' | 'basic' | 'pro';
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      studio_folders: {
+        Row: {
+          id: string;
+          user_id: string;
+          name: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          name: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          name?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      studio_saved_items: {
+        Row: {
+          id: string;
+          user_id: string;
+          type: 'hook' | 'idea' | 'caption' | 'hashtag';
+          title: string;
+          content: Json;
+          folder_id: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          type: 'hook' | 'idea' | 'caption' | 'hashtag';
+          title?: string;
+          content: Json;
+          folder_id?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          type?: 'hook' | 'idea' | 'caption' | 'hashtag';
+          title?: string;
+          content?: Json;
+          folder_id?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      studio_generations: {
+        Row: {
+          id: string;
+          user_id: string;
+          tool: 'ideas' | 'captions' | 'hashtags';
+          input: Json;
+          output: Json;
+          prompt_tokens: number;
+          completion_tokens: number;
+          estimated_cost_inr: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          tool: 'ideas' | 'captions' | 'hashtags';
+          input: Json;
+          output: Json;
+          prompt_tokens?: number;
+          completion_tokens?: number;
+          estimated_cost_inr?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          tool?: 'ideas' | 'captions' | 'hashtags';
+          input?: Json;
+          output?: Json;
+          prompt_tokens?: number;
+          completion_tokens?: number;
+          estimated_cost_inr?: number;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      studio_usage_counters: {
+        Row: {
+          id: string;
+          user_id: string;
+          feature: 'captions' | 'hashtags' | 'ideas';
+          period_start: string;
+          count: number;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          feature: 'captions' | 'hashtags' | 'ideas';
+          period_start: string;
+          count?: number;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          feature?: 'captions' | 'hashtags' | 'ideas';
+          period_start?: string;
+          count?: number;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -582,6 +771,15 @@ export interface Database {
           target_user_id: string;
         };
         Returns: void;
+      };
+      increment_studio_usage: {
+        Args: {
+          p_user_id: string;
+          p_feature: string;
+          p_period_start: string;
+          p_max_allowed: number;
+        };
+        Returns: Json;
       };
     };
     Enums: {

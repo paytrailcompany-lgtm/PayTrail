@@ -135,6 +135,47 @@ export function FeaturesGridSection() {
           })}
         </div>
 
+        {/* Viral Studio Spotlight Banner */}
+        <div className="rounded-2xl border-2 border-brand bg-card p-6 md:p-8 shadow-hard-orange relative overflow-hidden">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+            <div className="space-y-3 max-w-2xl">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand text-brand-foreground text-xs font-mono font-bold uppercase tracking-wider">
+                <Sparkles className="size-3.5" />
+                New: Viral Content Studio
+              </div>
+              <h3 className="font-display text-2xl md:text-3xl font-black tracking-tight text-foreground">
+                High-Conversion Content Tools for Creators
+              </h3>
+              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                Step-by-step written playbooks, a filterable library of 60+ tested hooks, plus AI concept, caption, and hashtag generators fine-tuned for Indian creators.
+              </p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-muted text-foreground border border-border">
+                  10 Playbooks
+                </span>
+                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-muted text-foreground border border-border">
+                  60+ Hooks & Templates
+                </span>
+                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-muted text-foreground border border-border">
+                  Hinglish-Aware AI Captions
+                </span>
+                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-muted text-foreground border border-border">
+                  Semantic Hashtag Clusters
+                </span>
+              </div>
+            </div>
+            <div className="shrink-0 w-full md:w-auto">
+              <a
+                href="#pricing"
+                className="inline-flex items-center justify-center w-full md:w-auto px-5 py-3 rounded-xl bg-brand hover:bg-brand-dark text-white font-bold text-xs shadow-hard border-2 border-foreground gap-2 transition-transform hover:-translate-y-0.5"
+              >
+                <span>Explore Studio Tiers</span>
+                <Sparkles className="size-3.5" />
+              </a>
+            </div>
+          </div>
+        </div>
+
         {/* Coming Soon Features Section */}
         <div className="space-y-6 pt-6">
           <div className="flex items-center gap-3">
@@ -189,7 +230,7 @@ export function FeaturesGridSection() {
                   </div>
 
                   <div className="pt-4 mt-4 border-t border-border/80 font-mono text-[11px] text-brand-dark font-semibold">
-                    &bull; Included in Intermediate Plan
+                    &bull; Included in Pro Plan
                   </div>
                 </div>
               );

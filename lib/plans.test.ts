@@ -1,37 +1,119 @@
 import { describe, it, expect } from 'vitest';
-import { PRICING_PLANS, COMPARISON_TABLE } from './plans';
+import {
+  PRICING_PLANS,
+  COMPARISON_TABLE,
+  normalizePlanId,
+  getStudioEntitlements,
+  canAccessStudioTool,
+} from './plans';
 
-describe('Pricing Plans Configuration', () => {
-  it('defines all three core plans (free, basic, intermediate)', () => {
+describe('Pricing Plans & Viral Studio Entitlements', () => {
+  it('defines all core plans (free, basic, pro) and aliases intermediate to pro', () => {
     expect(PRICING_PLANS.free).toBeDefined();
     expect(PRICING_PLANS.basic).toBeDefined();
+    expect(PRICING_PLANS.pro).toBeDefined();
     expect(PRICING_PLANS.intermediate).toBeDefined();
+    expect(PRICING_PLANS.intermediate.id).toBe('pro');
+  });
+
+  it('correctly normalizes plan identifiers including legacy values', () => {
+    expect(normalizePlanId('free')).toBe('free');
+    expect(normalizePlanId('basic')).toBe('basic');
+    expect(normalizePlanId('pro')).toBe('pro');
+    expect(normalizePlanId('intermediate')).toBe('pro');
+    expect(normalizePlanId('INTERMEDIATE')).toBe('pro');
+    expect(normalizePlanId(null)).toBe('free');
+    expect(normalizePlanId(undefined)).toBe('free');
+    expect(normalizePlanId('unknown_tier')).toBe('free');
   });
 
   it('marks basic (middle plan) as the popular plan', () => {
     expect(PRICING_PLANS.basic.popular).toBe(true);
-    expect(PRICING_PLANS.intermediate.popular).toBe(false);
+    expect(PRICING_PLANS.pro.popular).toBe(false);
   });
 
   it('provides approx 2 months free discount on yearly billing', () => {
-    // Basic: 299 * 12 = 3588, yearly = 2990 (saves ~600, ~2 months)
-    const basicYearlySavings = PRICING_PLANS.basic.priceMonthlyINR * 12 - PRICING_PLANS.basic.priceYearlyINR;
+    const basicYearlySavings =
+      PRICING_PLANS.basic.priceMonthlyINR * 12 - PRICING_PLANS.basic.priceYearlyINR;
     expect(basicYearlySavings).toBeGreaterThan(500);
 
-    // Intermediate: 599 * 12 = 7188, yearly = 5990 (saves ~1200, ~2 months)
-    const intermediateSavings = PRICING_PLANS.intermediate.priceMonthlyINR * 12 - PRICING_PLANS.intermediate.priceYearlyINR;
-    expect(intermediateSavings).toBeGreaterThan(1000);
+    const proSavings =
+      PRICING_PLANS.pro.priceMonthlyINR * 12 - PRICING_PLANS.pro.priceYearlyINR;
+    expect(proSavings).toBeGreaterThan(1000);
   });
 
-  it('has valid comparison categories and feature items', () => {
-    expect(COMPARISON_TABLE.length).toBeGreaterThan(2);
+  describe('Viral Studio Entitlement Rules', () => {
+    it('enforces Free tier restrictions (locked tools, sample preview only)', () => {
+      const free = getStudioEntitlements('free');
+      expect(free.guideAccess).toBe('preview');
+      expect(free.hooksAccess).toBe('sample');
+      expect(free.captionsPerMonth).toBe(0);
+      expect(free.hashtagsPerMonth).toBe(0);
+      expect(free.ideasPerMonth).toBe(0);
+      expect(free.maxSavedItems).toBe(0);
+      expect(free.customFolders).toBe(false);
+
+      expect(canAccessStudioTool('free', 'guide')).toBe(true);
+      expect(canAccessStudioTool('free', 'hooks')).toBe(true);
+      expect(canAccessStudioTool('free', 'ideas')).toBe(false);
+      expect(canAccessStudioTool('free', 'captions')).toBe(false);
+      expect(canAccessStudioTool('free', 'hashtags')).toBe(false);
+      expect(canAccessStudioTool('free', 'saved')).toBe(false);
+      expect(canAccessStudioTool('free', 'folders')).toBe(false);
+    });
+
+    it('enforces Basic tier entitlements (core guides, 30 captions, 20 hashtags, 50 saved, ideas locked)', () => {
+      const basic = getStudioEntitlements('basic');
+      expect(basic.guideAccess).toBe('core');
+      expect(basic.hooksAccess).toBe('all');
+      expect(basic.captionsPerMonth).toBe(30);
+      expect(basic.hashtagsPerMonth).toBe(20);
+      expect(basic.ideasPerMonth).toBe(0);
+      expect(basic.maxSavedItems).toBe(50);
+      expect(basic.customFolders).toBe(false);
+
+      expect(canAccessStudioTool('basic', 'captions')).toBe(true);
+      expect(canAccessStudioTool('basic', 'hashtags')).toBe(true);
+      expect(canAccessStudioTool('basic', 'saved')).toBe(true);
+      expect(canAccessStudioTool('basic', 'ideas')).toBe(false); // Locked for basic
+      expect(canAccessStudioTool('basic', 'folders')).toBe(false);
+    });
+
+    it('enforces Pro tier entitlements (full guides, 200 captions, 150 hashtags, 150 ideas, unlimited saves & folders)', () => {
+      const pro = getStudioEntitlements('pro');
+      expect(pro.guideAccess).toBe('all');
+      expect(pro.hooksAccess).toBe('all');
+      expect(pro.captionsPerMonth).toBe(200);
+      expect(pro.hashtagsPerMonth).toBe(150);
+      expect(pro.ideasPerMonth).toBe(150);
+      expect(pro.maxSavedItems).toBe(Infinity);
+      expect(pro.customFolders).toBe(true);
+      expect(pro.earlyAccessTools).toBe(true);
+
+      expect(canAccessStudioTool('pro', 'ideas')).toBe(true);
+      expect(canAccessStudioTool('pro', 'captions')).toBe(true);
+      expect(canAccessStudioTool('pro', 'hashtags')).toBe(true);
+      expect(canAccessStudioTool('pro', 'saved')).toBe(true);
+      expect(canAccessStudioTool('pro', 'folders')).toBe(true);
+
+      // Verify legacy string 'intermediate' yields identical Pro entitlements
+      const intermediate = getStudioEntitlements('intermediate');
+      expect(intermediate).toEqual(pro);
+    });
+  });
+
+  it('has valid comparison categories including Viral Content Studio', () => {
+    expect(COMPARISON_TABLE.length).toBeGreaterThan(3);
+    const studioCat = COMPARISON_TABLE.find((c) => c.category === 'Viral Content Studio');
+    expect(studioCat).toBeDefined();
+    expect(studioCat?.features.length).toBe(6);
+
     for (const cat of COMPARISON_TABLE) {
-      expect(cat.features.length).toBeGreaterThan(0);
       for (const feat of cat.features) {
         expect(feat.name).toBeTruthy();
         expect(feat.free).toBeDefined();
         expect(feat.basic).toBeDefined();
-        expect(feat.intermediate).toBeDefined();
+        expect(feat.pro).toBeDefined();
       }
     }
   });

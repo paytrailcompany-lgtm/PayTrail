@@ -2,7 +2,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { signOutAction } from '@/app/(auth)/actions';
 import { Button } from '@/components/ui/button';
-import { LogOut, Settings, Palette } from 'lucide-react';
+import { LogOut, Settings, Palette, Sparkles } from 'lucide-react';
 
 interface NavbarProps {
   user: {
@@ -71,6 +71,16 @@ export function Navbar({ user, profile }: NavbarProps) {
               className="px-3 py-1.5 rounded-lg text-xs font-semibold text-foreground/80 hover:text-foreground hover:bg-secondary transition-colors"
             >
               Invoices
+            </Link>
+            <Link
+              href="/studio"
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-foreground/80 hover:text-foreground hover:bg-secondary transition-colors flex items-center gap-1.5"
+            >
+              <Sparkles className="size-3.5 text-brand" />
+              <span>Viral Studio</span>
+              <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-brand text-brand-foreground uppercase tracking-wider leading-none">
+                Studio
+              </span>
             </Link>
             <Link
               href="/settings"
