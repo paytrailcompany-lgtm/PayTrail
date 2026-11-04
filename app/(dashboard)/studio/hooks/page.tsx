@@ -20,6 +20,26 @@ export default async function HookLibraryPage() {
 
   const plan = normalizePlanId(profile?.plan);
 
+  // Query database primary source of truth with graceful fallback
+  const { data: dbHooks } = await supabase
+    .from('studio_hooks')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  const hooks =
+    dbHooks && dbHooks.length > 0
+      ? dbHooks.map((h) => ({
+          id: h.id,
+          text: h.text,
+          isTemplate: h.is_template,
+          niche: h.niche as any,
+          platform: h.platform as any,
+          goal: h.goal as any,
+          style: h.style as any,
+          tierRequired: h.tier_required as any,
+        }))
+      : HOOK_LIBRARY;
+
   // Fetch user's saved hooks to show bookmark status
   let savedHookTitles: string[] = [];
   if (user) {
@@ -49,7 +69,7 @@ export default async function HookLibraryPage() {
 
       {/* 2. Client Explorer */}
       <HookLibraryClient
-        allHooks={HOOK_LIBRARY}
+        allHooks={hooks}
         plan={plan}
         savedHookTexts={savedHookTitles}
       />

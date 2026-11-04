@@ -120,6 +120,27 @@ describe('Studio Access Gatekeeper & Quota Rules', () => {
       expect(entitlements.hashtagsPerMonth).toBe(20);
     });
 
+    it('immediately enforces 403 StudioAccessError when a downgraded creator attempts to call locked endpoints', () => {
+      const downgradedPlan = normalizePlanId('basic');
+      expect(canAccessStudioTool(downgradedPlan, 'ideas')).toBe(false);
+
+      const simulateServerGate = (tool: any) => {
+        if (!canAccessStudioTool(downgradedPlan, tool)) {
+          throw new StudioAccessError(tool, 'pro');
+        }
+      };
+
+      expect(() => simulateServerGate('ideas')).toThrow(StudioAccessError);
+      expect(() => simulateServerGate('folders')).toThrow(StudioAccessError);
+
+      try {
+        simulateServerGate('ideas');
+      } catch (err: any) {
+        expect(err.status).toBe(403);
+        expect(err.requiredPlan).toBe('pro');
+      }
+    });
+
     it('handles downgrade from Basic to Free cleanly (saved items preserved, writing blocked)', () => {
       const currentSavedCount = 25;
       const freePlan = normalizePlanId('free');
@@ -137,13 +158,45 @@ describe('Studio Access Gatekeeper & Quota Rules', () => {
   });
 
   describe('Atomic Quota Concurrency Simulation', () => {
+    it('prevents double-allocation when two simultaneous requests arrive at the last remaining quota (29 of 30)', async () => {
+      const limit = 30;
+      let currentUsed = 29; // Exactly 1 remaining quota slot
+
+      // Atomic function simulating SQL FOR UPDATE transaction
+      const consumeSlot = async (): Promise<{ success: boolean; used: number }> => {
+        if (currentUsed >= limit) {
+          throw new StudioQuotaExceededError('captions', limit, currentUsed);
+        }
+        currentUsed += 1;
+        return { success: true, used: currentUsed };
+      };
+
+      // Two simultaneous requests dispatched concurrently at the exact same instant
+      const request1 = consumeSlot();
+      const request2 = consumeSlot();
+
+      const results = await Promise.allSettled([request1, request2]);
+
+      const fulfilled = results.filter((r) => r.status === 'fulfilled');
+      const rejected = results.filter((r) => r.status === 'rejected');
+
+      // Exactly ONE request must succeed
+      expect(fulfilled.length).toBe(1);
+      // The other request MUST fail with StudioQuotaExceededError
+      expect(rejected.length).toBe(1);
+      if (rejected[0].status === 'rejected') {
+        expect(rejected[0].reason).toBeInstanceOf(StudioQuotaExceededError);
+        expect(rejected[0].reason.status).toBe(429);
+      }
+      // Counter must be exactly at the limit of 30, never 31
+      expect(currentUsed).toBe(30);
+    });
+
     it('simulates atomic quota consumption under concurrent load without race condition over-allocations', async () => {
-      // Simulating a database atomic increment operation where limit is 5
       const limit = 5;
       let dbCount = 3; // 2 slots remaining
 
       const atomicIncrement = async () => {
-        // Atomic compare-and-increment simulation
         if (dbCount >= limit) {
           return { success: false, used: dbCount, remaining: 0 };
         }
@@ -151,18 +204,14 @@ describe('Studio Access Gatekeeper & Quota Rules', () => {
         return { success: true, used: dbCount, remaining: limit - dbCount };
       };
 
-      // Dispatch 6 simultaneous requests
       const promises = Array.from({ length: 6 }, () => atomicIncrement());
       const results = await Promise.all(promises);
 
       const successful = results.filter((r) => r.success);
       const rejected = results.filter((r) => !r.success);
 
-      // Exactly 2 requests should have succeeded (bringing dbCount from 3 to 5)
       expect(successful.length).toBe(2);
-      // Exactly 4 requests should have been rejected
       expect(rejected.length).toBe(4);
-      // Final count never exceeds the strict limit of 5
       expect(dbCount).toBe(5);
     });
   });

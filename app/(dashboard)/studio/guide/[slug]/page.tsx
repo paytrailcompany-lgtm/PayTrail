@@ -16,13 +16,32 @@ export default async function GuideReaderPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const guide = VIRAL_GUIDES.find((g) => g.slug === slug);
+  const supabase = await createClient();
+
+  // Query database primary source of truth with graceful fallback
+  const { data: dbGuide } = await supabase
+    .from('studio_guides')
+    .select('*')
+    .eq('slug', slug)
+    .single();
+
+  const guide = dbGuide
+    ? {
+        slug: dbGuide.slug,
+        title: dbGuide.title,
+        topic: dbGuide.topic,
+        summary: dbGuide.summary,
+        readTimeMins: dbGuide.read_time_mins,
+        tierRequired: dbGuide.tier_required as 'free' | 'basic' | 'pro',
+        published: dbGuide.published,
+        body: dbGuide.body,
+      }
+    : VIRAL_GUIDES.find((g) => g.slug === slug);
 
   if (!guide) {
     notFound();
   }
 
-  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

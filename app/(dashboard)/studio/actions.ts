@@ -3,6 +3,8 @@
 import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
 import type { Json } from '@/lib/types/database';
+import { headers } from 'next/headers';
+import { checkRateLimit } from '@/lib/security/ratelimit';
 import {
   checkAndConsumeStudioQuota,
   assertCanSaveStudioItem,
@@ -14,6 +16,7 @@ import {
   generateContentIdeas,
   generateCaptions,
   generateHashtags,
+  AiServiceError,
 } from '@/lib/ai/gemini';
 import {
   ideaInputSchema,
@@ -34,6 +37,29 @@ export interface StudioActionResult<T = unknown> {
 }
 
 /**
+ * Enforces per-IP (15/min) and per-User (10/min) sliding-window rate limits.
+ */
+async function assertStudioRateLimits(userId: string): Promise<void> {
+  const reqHeaders = await headers();
+  const clientIp =
+    reqHeaders.get('x-forwarded-for')?.split(',')[0].trim() ||
+    reqHeaders.get('x-real-ip') ||
+    '127.0.0.1';
+
+  // 1. Per-IP rate limit: 15 requests/minute
+  const ipResult = await checkRateLimit(`studio:ip:${clientIp}`, 15, 60);
+  if (!ipResult.success) {
+    throw new Error('Too many generation requests from your network. Please wait a minute before trying again.');
+  }
+
+  // 2. Per-User rate limit: 10 requests/minute
+  const userResult = await checkRateLimit(`studio:user:${userId}`, 10, 60);
+  if (!userResult.success) {
+    throw new Error('You are generating content too quickly. Please pause for a moment before generating again.');
+  }
+}
+
+/**
  * 1. AI Idea Generation Action (Pro Tier)
  */
 export async function generateIdeasAction(
@@ -49,10 +75,16 @@ export async function generateIdeasAction(
   }
 
   try {
+    // 1. Rate limits check (per-IP & per-User)
+    await assertStudioRateLimits(user.id);
+
+    // 2. Input validation
     const input = ideaInputSchema.parse(rawInput);
-    // 1. Check & consume quota
+
+    // 3. Check & consume quota
     const quota = await checkAndConsumeStudioQuota(user.id, 'ideas');
-    // 2. Generate ideas
+
+    // 4. Generate ideas via Gemini
     const data = await generateContentIdeas(input, user.id);
 
     return { success: true, data, quotaRemaining: quota.remaining };
@@ -63,7 +95,7 @@ export async function generateIdeasAction(
     if (err instanceof StudioQuotaExceededError) {
       return { success: false, error: err.message, quotaRemaining: 0 };
     }
-    if (err instanceof ContentSafetyError) {
+    if (err instanceof ContentSafetyError || err instanceof AiServiceError) {
       return { success: false, error: err.message };
     }
     const message = err instanceof Error ? err.message : 'Failed to generate ideas';
@@ -87,10 +119,16 @@ export async function generateCaptionsAction(
   }
 
   try {
+    // 1. Rate limits check (per-IP & per-User)
+    await assertStudioRateLimits(user.id);
+
+    // 2. Input validation
     const input = captionInputSchema.parse(rawInput);
-    // 1. Check & consume quota
+
+    // 3. Check & consume quota
     const quota = await checkAndConsumeStudioQuota(user.id, 'captions');
-    // 2. Generate captions
+
+    // 4. Generate captions via Gemini
     const data = await generateCaptions(input, user.id);
 
     return { success: true, data, quotaRemaining: quota.remaining };
@@ -101,7 +139,7 @@ export async function generateCaptionsAction(
     if (err instanceof StudioQuotaExceededError) {
       return { success: false, error: err.message, quotaRemaining: 0 };
     }
-    if (err instanceof ContentSafetyError) {
+    if (err instanceof ContentSafetyError || err instanceof AiServiceError) {
       return { success: false, error: err.message };
     }
     const message = err instanceof Error ? err.message : 'Failed to generate captions';
@@ -125,10 +163,16 @@ export async function generateHashtagsAction(
   }
 
   try {
+    // 1. Rate limits check (per-IP & per-User)
+    await assertStudioRateLimits(user.id);
+
+    // 2. Input validation
     const input = hashtagInputSchema.parse(rawInput);
-    // 1. Check & consume quota
+
+    // 3. Check & consume quota
     const quota = await checkAndConsumeStudioQuota(user.id, 'hashtags');
-    // 2. Generate hashtags
+
+    // 4. Generate hashtags via Gemini
     const data = await generateHashtags(input, user.id);
 
     return { success: true, data, quotaRemaining: quota.remaining };
@@ -139,7 +183,7 @@ export async function generateHashtagsAction(
     if (err instanceof StudioQuotaExceededError) {
       return { success: false, error: err.message, quotaRemaining: 0 };
     }
-    if (err instanceof ContentSafetyError) {
+    if (err instanceof ContentSafetyError || err instanceof AiServiceError) {
       return { success: false, error: err.message };
     }
     const message = err instanceof Error ? err.message : 'Failed to generate hashtags';

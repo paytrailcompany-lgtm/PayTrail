@@ -41,10 +41,30 @@ export default async function ViralGuideCatalogPage({
 
   const activeTopic = topic || 'all';
 
-  const filteredGuides = VIRAL_GUIDES.filter((guide) => {
-    if (activeTopic === 'all') return true;
-    return guide.topic === activeTopic;
-  });
+  // Query database primary source of truth with graceful fallback
+  let query = supabase
+    .from('studio_guides')
+    .select('*')
+    .order('sort_order', { ascending: true });
+
+  if (activeTopic !== 'all') {
+    query = query.eq('topic', activeTopic);
+  }
+
+  const { data: dbGuides, error: dbError } = await query;
+  const filteredGuides =
+    !dbError && dbGuides && dbGuides.length > 0
+      ? dbGuides.map((g) => ({
+          slug: g.slug,
+          title: g.title,
+          topic: g.topic,
+          summary: g.summary,
+          readTimeMins: g.read_time_mins,
+          tierRequired: g.tier_required as 'free' | 'basic' | 'pro',
+          published: g.published,
+          body: g.body,
+        }))
+      : VIRAL_GUIDES.filter((guide) => (activeTopic === 'all' ? true : guide.topic === activeTopic));
 
   return (
     <div className="space-y-8">
@@ -58,22 +78,22 @@ export default async function ViralGuideCatalogPage({
           The Viral Guide
         </h1>
         <p className="text-xs sm:text-sm text-muted-foreground max-w-3xl leading-relaxed">
-          Tactical blueprints on hook engineering, pacing curves, Hinglish storytelling, and sponsor integrations. No fluff, no fake virality promises.
+          Operational blueprints, retention mechanics, and Indian creator workflows to build authority and produce high-converting brand deliverables.
         </p>
       </div>
 
-      {/* 2. Topic Filter Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-border pb-3">
+      {/* 2. Topic Filter Chips */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-none">
         {TOPICS.map((t) => {
           const isActive = activeTopic === t.id;
           return (
             <Link
               key={t.id}
               href={t.id === 'all' ? '/studio/guide' : `/studio/guide?topic=${t.id}`}
-              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-medium transition-colors ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
                 isActive
-                  ? 'bg-foreground text-background font-bold shadow-xs'
-                  : 'bg-secondary/60 text-muted-foreground hover:text-foreground hover:bg-secondary'
+                  ? 'bg-brand text-brand-foreground font-semibold shadow-xs'
+                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
               }`}
             >
               {t.label}
@@ -85,73 +105,69 @@ export default async function ViralGuideCatalogPage({
       {/* 3. Guides Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {filteredGuides.map((guide) => {
-          const isLocked =
-            guide.tierRequired === 'pro'
-              ? !isPro
-              : guide.tierRequired === 'basic'
-              ? !isBasicOrPro
-              : false;
+          const isFreeGuide = guide.tierRequired === 'free';
+          const isProOnly = guide.tierRequired === 'pro';
+
+          // Access logic:
+          // Free users: only 'free' guide is accessible
+          // Basic users: 'free' and 'basic' guides accessible
+          // Pro users: all accessible
+          const isUnlocked = isFreeGuide || (isBasicOrPro && !isProOnly) || isPro;
 
           return (
-            <Card
+            <Link
               key={guide.slug}
-              className={`border-2 border-foreground shadow-hard bg-card flex flex-col justify-between transition-all group ${
-                isLocked ? 'opacity-90' : 'hover:-translate-y-0.5'
-              }`}
+              href={`/studio/guide/${guide.slug}`}
+              className="group block"
             >
-              <CardHeader className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="px-2.5 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider bg-brand-tint text-brand-dark border border-brand/30">
-                    {guide.topic.replace('_', ' ')}
-                  </span>
-
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-mono text-muted-foreground flex items-center gap-1">
-                      <Clock className="size-3" />
-                      {guide.readTimeMins} min read
+              <Card className="h-full border-2 border-border group-hover:border-foreground transition-all duration-200 group-hover:-translate-y-0.5 bg-card flex flex-col justify-between">
+                <CardHeader className="space-y-3 pb-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-muted text-muted-foreground">
+                      {guide.topic.replace('_', ' ')}
                     </span>
 
-                    {isLocked && (
-                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider bg-secondary text-foreground/80 flex items-center gap-1">
-                        <Lock className="size-2.5" />
-                        {guide.tierRequired === 'pro' ? 'Pro Tier' : 'Basic Tier'}
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-mono text-muted-foreground flex items-center gap-1">
+                        <Clock className="size-3" />
+                        {guide.readTimeMins} min read
                       </span>
-                    )}
-                  </div>
-                </div>
 
-                <div>
-                  <CardTitle className="text-base sm:text-lg font-bold text-foreground group-hover:text-brand transition-colors">
+                      {!isUnlocked && (
+                        <span className="font-mono text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-brand-tint border border-brand/30 text-brand-dark flex items-center gap-1">
+                          <Lock className="size-2.5 text-brand" />
+                          {isProOnly ? 'Pro' : 'Basic'}
+                        </span>
+                      )}
+
+                      {isUnlocked && isFreeGuide && (
+                        <span className="font-mono text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">
+                          Free Preview
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <CardTitle className="font-display text-base sm:text-lg font-bold group-hover:text-brand transition-colors line-clamp-2">
                     {guide.title}
                   </CardTitle>
-                  <CardDescription className="text-xs text-muted-foreground mt-2 line-clamp-3 leading-relaxed">
+
+                  <CardDescription className="text-xs text-muted-foreground leading-relaxed line-clamp-3">
                     {guide.summary}
                   </CardDescription>
-                </div>
-              </CardHeader>
+                </CardHeader>
 
-              <CardContent className="pt-0 border-t border-border mt-3 py-3 flex items-center justify-between">
-                <span className="text-[11px] font-mono text-muted-foreground">
-                  {guide.tierRequired === 'free'
-                    ? 'Free Sample Playbook'
-                    : guide.tierRequired === 'basic'
-                    ? 'Basic & Pro Playbook'
-                    : 'Pro Exclusive Playbook'}
-                </span>
-
-                <Link
-                  href={`/studio/guide/${guide.slug}`}
-                  className="text-xs font-mono font-bold text-brand hover:underline inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform"
-                >
-                  {isLocked ? 'View Preview' : 'Read Playbook'}
-                  <ArrowRight className="size-3" />
-                </Link>
-              </CardContent>
-            </Card>
+                <CardContent className="pt-0">
+                  <div className="pt-3 border-t border-border flex items-center justify-between text-xs font-semibold text-foreground group-hover:text-brand">
+                    <span>Read playbook</span>
+                    <ArrowRight className="size-3.5 group-hover:translate-x-1 transition-transform" />
+                  </div>
+                </CardContent>
+              </Card>
+            </Link>
           );
         })}
       </div>
     </div>
   );
 }
-

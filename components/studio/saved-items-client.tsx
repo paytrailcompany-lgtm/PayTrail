@@ -28,6 +28,7 @@ import {
   deleteStudioItemAction,
   createStudioFolderAction,
   deleteStudioFolderAction,
+  saveStudioItemAction,
 } from '@/app/(dashboard)/studio/actions';
 import type { NormalizedPlanId } from '@/lib/plans';
 import Link from 'next/link';
@@ -78,6 +79,7 @@ export function SavedItemsClient({
   const [folders, setFolders] = useState<FolderRecord[]>(initialFolders);
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [savedHistoryIds, setSavedHistoryIds] = useState<string[]>([]);
   const [isPending, startTransition] = useTransition();
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -165,6 +167,40 @@ export function SavedItemsClient({
         );
       } else {
         setActionError(res.error || 'Failed to delete folder');
+      }
+    });
+  };
+
+  const handleSaveHistoryItem = (gen: GenerationRecord) => {
+    if (savedHistoryIds.includes(gen.id)) return;
+    setActionError(null);
+    startTransition(async () => {
+      const type: 'idea' | 'caption' | 'hashtag' =
+        gen.tool === 'ideas' ? 'idea' : gen.tool === 'captions' ? 'caption' : 'hashtag';
+      const promptSummary = gen.input.niche || gen.input.topic || 'Generation';
+      const title = `${gen.tool.toUpperCase()}: ${promptSummary}`;
+
+      const res = await saveStudioItemAction({
+        type,
+        title,
+        content: gen.output,
+      });
+
+      if (res.success && res.data) {
+        setSavedHistoryIds((prev) => [...prev, gen.id]);
+        setSavedItems((prev) => [
+          {
+            id: res.data!.id,
+            type,
+            title,
+            content: gen.output,
+            folder_id: null,
+            created_at: new Date().toISOString(),
+          },
+          ...prev,
+        ]);
+      } else {
+        setActionError(res.error || 'Failed to save generation to collection');
       }
     });
   };
@@ -675,15 +711,39 @@ export function SavedItemsClient({
                       </p>
                     </div>
 
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleCopy(gen.id, outputJson)}
-                      className="text-xs h-7 gap-1"
-                    >
-                      {isCopied ? <Check className="size-3 text-emerald-500" /> : <Copy className="size-3" />}
-                      {isCopied ? 'Copied' : 'Copy Output'}
-                    </Button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleCopy(gen.id, outputJson)}
+                        className="text-xs h-7 gap-1"
+                      >
+                        {isCopied ? <Check className="size-3 text-emerald-500" /> : <Copy className="size-3" />}
+                        {isCopied ? 'Copied' : 'Copy Output'}
+                      </Button>
+                      {!isFree && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={isPending || savedHistoryIds.includes(gen.id)}
+                          onClick={() => handleSaveHistoryItem(gen)}
+                          className="text-xs h-7 gap-1 text-muted-foreground hover:text-brand"
+                          title="Save this generation to your collection"
+                        >
+                          {savedHistoryIds.includes(gen.id) ? (
+                            <>
+                              <Check className="size-3 text-emerald-500" />
+                              Saved
+                            </>
+                          ) : (
+                            <>
+                              <Bookmark className="size-3" />
+                              Save
+                            </>
+                          )}
+                        </Button>
+                      )}
+                    </div>
                   </div>
 
                   <div className="bg-muted/40 p-3 rounded-lg border border-border text-xs">
