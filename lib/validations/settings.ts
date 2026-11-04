@@ -98,3 +98,6 @@ export const reminderRulesSettingsSchema = z.object({
 export type ReminderRulesSettingsFormValues = z.infer<typeof reminderRulesSettingsSchema>;
 export type ReminderStepConfig = z.infer<typeof reminderStepConfigSchema>;
 
+export const themePreferenceSchema = z.enum(['system', 'light', 'dark']);
+export type ThemePreferenceValue = z.infer<typeof themePreferenceSchema>;
+

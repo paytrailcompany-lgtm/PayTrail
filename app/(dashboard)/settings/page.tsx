@@ -4,6 +4,7 @@ import { ProfileSettingsForm } from '@/components/settings/profile-settings-form
 import { TaxBankSettingsForm } from '@/components/settings/tax-bank-settings-form';
 import { ReminderRulesForm } from '@/components/settings/reminder-rules-form';
 import { PrivacySettingsCard } from '@/components/settings/privacy-settings-card';
+import { AppearanceSettingsCard } from '@/components/settings/appearance-settings-card';
 import { DEFAULT_REMINDER_STEPS } from '@/lib/reminder-engine';
 import { type ReminderStepConfig } from '@/lib/validations/settings';
 import { decryptPan, decryptGstin, decryptBankDetails } from '@/lib/security/encryption';
@@ -60,16 +61,16 @@ export default async function SettingsPage() {
   return (
     <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-200 dark:border-zinc-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border">
         <div>
           <div className="flex items-center gap-2">
-            <Settings className="size-5 text-zinc-900 dark:text-zinc-100" />
-            <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+            <Settings className="size-5 text-foreground" />
+            <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
               Account & Engine Settings
             </h1>
           </div>
-          <p className="mt-1 text-xs text-zinc-500">
-            Configure your creator business identity, tax credentials, and automated reminder schedules.
+          <p className="mt-1 text-xs text-muted-foreground">
+            Configure your creator business identity, appearance theme, tax credentials, and automated reminder schedules.
           </p>
         </div>
       </div>
@@ -77,7 +78,10 @@ export default async function SettingsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left Column: Forms (2 Cols) */}
         <div className="lg:col-span-2 space-y-8">
-          {/* 1. Identity & Business */}
+          {/* 1. Appearance & Theme (Default / Light / Dark) */}
+          <AppearanceSettingsCard initialTheme={profile.theme_preference || 'system'} />
+
+          {/* 2. Identity & Business */}
           <ProfileSettingsForm
             initialData={{
               fullName: profile.full_name,
@@ -88,7 +92,7 @@ export default async function SettingsPage() {
             }}
           />
 
-          {/* 2. Tax Identification & Banking (Sensitive Data Encrypted & Masked) */}
+          {/* 3. Tax Identification & Banking (Sensitive Data Encrypted & Masked) */}
           <TaxBankSettingsForm
             initialData={{
               pan: maskedPan,
@@ -103,49 +107,49 @@ export default async function SettingsPage() {
             }}
           />
 
-          {/* 3. Reminder Cadence Rules */}
+          {/* 4. Reminder Cadence Rules */}
           <ReminderRulesForm initialSteps={steps} />
 
-          {/* 4. Privacy, Data Portability & Rights */}
+          {/* 5. Privacy, Data Portability & Rights */}
           <PrivacySettingsCard />
         </div>
 
         {/* Right Column: Security, Account & Plan Information (1 Col) */}
         <div className="space-y-6">
           {/* Account Security Card */}
-          <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
+          <Card className="border-border shadow-xs">
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+              <CardTitle className="text-sm font-semibold text-foreground flex items-center gap-2">
                 <ShieldCheck className="size-4 text-emerald-600" />
                 Data Protection & RLS Isolation
               </CardTitle>
-              <CardDescription className="text-xs text-zinc-500">
+              <CardDescription className="text-xs text-muted-foreground">
                 Enterprise security standards
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-3 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-              <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800 space-y-1">
-                <div className="flex items-center gap-1.5 font-semibold text-zinc-900 dark:text-zinc-100">
-                  <Database className="size-3 text-zinc-400" />
+            <CardContent className="space-y-3 text-xs text-muted-foreground leading-relaxed">
+              <div className="p-3 rounded-lg bg-secondary/60 border border-border space-y-1">
+                <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                  <Database className="size-3 text-muted-foreground" />
                   <span>Row-Level Security Active</span>
                 </div>
-                <p className="text-[11px] text-zinc-500">
+                <p className="text-[11px] text-muted-foreground">
                   Your deals, invoices, PAN, bank coordinates, and contacts are isolated to your authenticated account ID (<span className="font-mono">{user.id.slice(0, 8)}...</span>).
                 </p>
               </div>
 
-              <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800 space-y-1">
-                <div className="flex items-center gap-1.5 font-semibold text-zinc-900 dark:text-zinc-100">
-                  <KeyRound className="size-3 text-zinc-400" />
+              <div className="p-3 rounded-lg bg-secondary/60 border border-border space-y-1">
+                <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                  <KeyRound className="size-3 text-muted-foreground" />
                   <span>Authenticated Account</span>
                 </div>
-                <p className="text-[11px] text-zinc-500 font-mono">
+                <p className="text-[11px] text-muted-foreground font-mono">
                   {user.email}
                 </p>
               </div>
 
-              <div className="pt-2 text-[11px] text-zinc-400">
-                Plan tier: <strong className="text-zinc-700 dark:text-zinc-200 uppercase font-mono">{profile.plan} Plan</strong>
+              <div className="pt-2 text-[11px] text-muted-foreground">
+                Plan tier: <strong className="text-foreground uppercase font-mono">{profile.plan} Plan</strong>
               </div>
             </CardContent>
           </Card>

@@ -7,6 +7,7 @@ export type Json =
   | Json[];
 
 export type ProfilePlan = 'free' | 'basic' | 'intermediate' | 'pro';
+export type ThemePreference = 'system' | 'light' | 'dark';
 export type ContactRole = 'marketing' | 'finance' | 'agency' | 'manager';
 export type DealStatus = 'draft' | 'sent' | 'pending' | 'partially_paid' | 'overdue' | 'paid' | 'disputed';
 export type MilestoneLabel = 'advance' | 'on_posting' | 'on_completion' | 'custom';
@@ -50,6 +51,7 @@ export interface Database {
           upi_id: string;
           bank_details: BankDetails | Json | null;
           plan: ProfilePlan;
+          theme_preference: ThemePreference;
           timezone: string;
           onboarding_completed: boolean;
           created_at: string;
@@ -66,6 +68,7 @@ export interface Database {
           upi_id?: string;
           bank_details?: BankDetails | Json | null;
           plan?: ProfilePlan;
+          theme_preference?: ThemePreference;
           timezone?: string;
           onboarding_completed?: boolean;
           created_at?: string;
@@ -82,6 +85,7 @@ export interface Database {
           upi_id?: string;
           bank_details?: BankDetails | Json | null;
           plan?: ProfilePlan;
+          theme_preference?: ThemePreference;
           timezone?: string;
           onboarding_completed?: boolean;
           created_at?: string;

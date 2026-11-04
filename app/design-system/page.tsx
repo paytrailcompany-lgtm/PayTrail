@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/empty-state"
 import { StatusBadge } from "@/components/shared/status-badge"
+import { ThemeToggle } from "@/components/shared/theme-toggle"
 import { useToast } from "@/components/ui/toast"
 import {
   Sparkles,
@@ -25,7 +26,6 @@ import {
 export default function DesignSystemPage() {
   const { toast } = useToast()
   const [copiedHex, setCopiedHex] = React.useState<string | null>(null)
-  const [isDark, setIsDark] = React.useState(false)
 
   const copyToClipboard = (hex: string) => {
     navigator.clipboard.writeText(hex)
@@ -36,15 +36,6 @@ export default function DesignSystemPage() {
       variant: "brand",
     })
     setTimeout(() => setCopiedHex(null), 2000)
-  }
-
-  const toggleDarkMode = () => {
-    setIsDark(!isDark)
-    if (!isDark) {
-      document.documentElement.classList.add("dark")
-    } else {
-      document.documentElement.classList.remove("dark")
-    }
   }
 
   return (
@@ -76,15 +67,7 @@ export default function DesignSystemPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            <Button
-              onClick={toggleDarkMode}
-              variant="neo"
-              size="sm"
-              className="flex items-center gap-2"
-            >
-              {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-              <span>{isDark ? "Light Canvas" : "Dark Canvas"}</span>
-            </Button>
+            <ThemeToggle variant="segmented" />
             <NextLink href="/dashboard">
               <Button variant="brand" size="sm" className="font-semibold">
                 Open App

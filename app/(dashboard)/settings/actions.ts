@@ -7,6 +7,7 @@ import {
   profileSettingsSchema,
   taxAndBankSettingsSchema,
   reminderRulesSettingsSchema,
+  themePreferenceSchema,
   MASKED_PAN_REGEX,
   MASKED_ACCOUNT_REGEX,
   type ReminderStepConfig,
@@ -338,3 +339,41 @@ export async function updateReminderRulesAction(
   revalidatePath('/settings');
   return { success: true, message: 'Automated reminder schedule updated successfully.' };
 }
+
+/**
+ * Updates creator theme preference in profiles table
+ */
+export async function updateThemePreferenceAction(
+  theme: unknown
+): Promise<SettingsActionResult> {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: 'Authentication required.' };
+  }
+
+  const parsed = themePreferenceSchema.safeParse(theme);
+  if (!parsed.success) {
+    return { error: 'Invalid theme preference. Must be system, light, or dark.' };
+  }
+
+  const { error } = await supabase
+    .from('profiles')
+    .update({
+      theme_preference: parsed.data,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', user.id);
+
+  if (error) {
+    return { error: `Failed to save theme preference: ${error.message}` };
+  }
+
+  revalidatePath('/settings');
+  return { success: true, message: `Theme preference updated to ${parsed.data}.` };
+}
+

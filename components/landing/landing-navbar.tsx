@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, Menu, X, Sparkles, LayoutDashboard } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { cn } from '@/lib/utils';
 
 interface LandingNavbarProps {
@@ -67,6 +68,7 @@ export function LandingNavbar({ isAuthenticated = false }: LandingNavbarProps) {
 
         {/* Desktop Auth CTAs */}
         <div className="hidden md:flex items-center gap-3">
+          <ThemeToggle variant="dropdown" />
           {isAuthenticated ? (
             <Link
               href="/dashboard"
@@ -103,6 +105,7 @@ export function LandingNavbar({ isAuthenticated = false }: LandingNavbarProps) {
 
         {/* Mobile Hamburger Toggle */}
         <div className="flex md:hidden items-center gap-2">
+          <ThemeToggle variant="dropdown" />
           {isAuthenticated && (
             <Link
               href="/dashboard"
@@ -140,6 +143,12 @@ export function LandingNavbar({ isAuthenticated = false }: LandingNavbarProps) {
               </a>
             ))}
           </nav>
+
+          {/* Theme selector in mobile drawer */}
+          <div className="pt-2 pb-1 border-t border-border flex items-center justify-between">
+            <span className="text-xs font-semibold text-muted-foreground">Theme</span>
+            <ThemeToggle variant="compact" />
+          </div>
 
           <div className="pt-3 border-t border-border flex flex-col gap-2.5">
             {isAuthenticated ? (

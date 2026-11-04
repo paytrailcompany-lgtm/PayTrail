@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --color-background: var(--background);
@@ -202,12 +202,17 @@
   color: #B91C1C;
   transform: rotate(2deg);
 }
+.dark .stamp-overdue {
+  border-color: #EF4444;
+  background-color: #450A0A;
+  color: #FCA5A5;
+}
 
 /* Receipt Ticket Motif */
 .receipt-ticket {
   position: relative;
-  border: 2px solid #0A0A0A;
-  background-color: #FFFFFF;
+  border: 2px solid var(--foreground);
+  background-color: var(--card);
 }
 .receipt-ticket::before,
 .receipt-ticket::after {
@@ -217,7 +222,7 @@
   height: 16px;
   background-color: var(--background);
   border-radius: 50%;
-  border: 2px solid #0A0A0A;
+  border: 2px solid var(--foreground);
   top: 50%;
   transform: translateY(-50%);
   z-index: 10;
@@ -227,6 +232,29 @@
 }
 .receipt-ticket::after {
   right: -9px;
+}
+
+/* Smooth 150ms theme transition across tokens */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    transition: background-color 150ms ease-in-out, color 150ms ease-in-out;
+  }
+  body,
+  .bg-background,
+  .bg-card,
+  .bg-secondary,
+  .bg-muted,
+  .bg-popover,
+  .border-border,
+  .border-foreground,
+  .text-foreground,
+  .text-muted-foreground,
+  .shadow-hard,
+  .shadow-hard-lg {
+    transition-property: background-color, border-color, color, box-shadow;
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
 }
 
 /* Hand-drawn underline highlight */

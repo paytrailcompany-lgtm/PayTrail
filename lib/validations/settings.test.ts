@@ -3,6 +3,7 @@ import {
   profileSettingsSchema,
   taxAndBankSettingsSchema,
   reminderRulesSettingsSchema,
+  themePreferenceSchema,
 } from './settings';
 
 describe('Settings Validation Schemas', () => {
@@ -98,6 +99,24 @@ describe('Settings Validation Schemas', () => {
 
     const res = reminderRulesSettingsSchema.safeParse(valid);
     expect(res.success).toBe(true);
+  });
+
+  describe('Theme Preference Validation', () => {
+    it('accepts valid theme options (system, light, dark)', () => {
+      expect(themePreferenceSchema.safeParse('system').success).toBe(true);
+      expect(themePreferenceSchema.safeParse('light').success).toBe(true);
+      expect(themePreferenceSchema.safeParse('dark').success).toBe(true);
+    });
+
+    it('rejects forbidden or non-conforming theme values', () => {
+      expect(themePreferenceSchema.safeParse('purple').success).toBe(false);
+      expect(themePreferenceSchema.safeParse('violet').success).toBe(false);
+      expect(themePreferenceSchema.safeParse('auto').success).toBe(false);
+      expect(themePreferenceSchema.safeParse('').success).toBe(false);
+      expect(themePreferenceSchema.safeParse(null).success).toBe(false);
+      expect(themePreferenceSchema.safeParse(undefined).success).toBe(false);
+      expect(themePreferenceSchema.safeParse(123).success).toBe(false);
+    });
   });
 });
 

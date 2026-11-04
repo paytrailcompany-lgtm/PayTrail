@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     upi_id TEXT NOT NULL DEFAULT '',
     bank_details JSONB,
     plan TEXT NOT NULL DEFAULT 'free' CHECK (plan IN ('free', 'pro')),
+    theme_preference TEXT NOT NULL DEFAULT 'system' CHECK (theme_preference IN ('system', 'light', 'dark')),
     timezone TEXT NOT NULL DEFAULT 'Asia/Kolkata',
     onboarding_completed BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),

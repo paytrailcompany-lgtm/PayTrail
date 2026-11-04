@@ -13,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { GoogleSignInButton } from '@/components/auth/google-button';
+import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { ArrowRight, CheckCircle2, ShieldCheck, Loader2, Sparkles } from 'lucide-react';
 import { PRICING_PLANS, type PlanId } from '@/lib/plans';
 
@@ -29,7 +30,10 @@ function SignupForm() {
     process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder');
 
   return (
-    <div className="min-h-screen flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 bg-background text-foreground">
+    <div className="min-h-screen flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 bg-background text-foreground relative">
+      <div className="absolute top-4 right-4">
+        <ThemeToggle variant="dropdown" />
+      </div>
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         {/* Brand Header */}
         <Link href="/" className="flex flex-col items-center justify-center gap-2 mb-6 group">

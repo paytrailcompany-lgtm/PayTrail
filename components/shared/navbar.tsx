@@ -2,6 +2,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { signOutAction } from '@/app/(auth)/actions';
 import { Button } from '@/components/ui/button';
+import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { LogOut, Settings, Palette, Sparkles } from 'lucide-react';
 
 interface NavbarProps {
@@ -99,8 +100,10 @@ export function Navbar({ user, profile }: NavbarProps) {
         </div>
 
         {/* Right: Profile & Action Controls */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2.5 pl-3 border-l-2 border-border">
+        <div className="flex items-center gap-2.5">
+          <ThemeToggle variant="dropdown" />
+
+          <div className="flex items-center gap-2.5 pl-2.5 border-l-2 border-border">
             <div className="size-8 rounded-full bg-brand-tint border-2 border-foreground/20 flex items-center justify-center text-xs font-bold text-foreground">
               {initial}
             </div>
