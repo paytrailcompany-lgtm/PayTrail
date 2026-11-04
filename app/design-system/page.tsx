@@ -12,6 +12,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/empty-state"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { ThemeToggle } from "@/components/shared/theme-toggle"
+import { ErrorStateView, type ErrorType } from "@/components/errors/error-state-view"
+import { FullScreenLoader } from "@/components/ui/full-screen-loader"
 import { useToast } from "@/components/ui/toast"
 import {
   Sparkles,
@@ -26,6 +28,8 @@ import {
 export default function DesignSystemPage() {
   const { toast } = useToast()
   const [copiedHex, setCopiedHex] = React.useState<string | null>(null)
+  const [errorTypePreview, setErrorTypePreview] = React.useState<ErrorType>('404')
+  const [showLoaderPreview, setShowLoaderPreview] = React.useState<boolean>(false)
 
   const copyToClipboard = (hex: string) => {
     navigator.clipboard.writeText(hex)
@@ -861,7 +865,98 @@ export default function DesignSystemPage() {
             }
           />
         </section>
+
+        {/* 09. Error States & Branded Loading System */}
+        <section className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b pb-3 gap-3">
+            <div className="flex items-center gap-3">
+              <div className="size-7 rounded-lg bg-foreground text-background flex items-center justify-center font-display font-bold text-xs shadow-hard">
+                09
+              </div>
+              <div>
+                <h2 className="font-display text-2xl font-bold tracking-tight">
+                  Error Experiences & Branded Loader
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Fintech-grade 404, offline network recovery, 500 server crash, 503 maintenance, and viewport-centered loader.
+                </p>
+              </div>
+            </div>
+
+            <Button
+              type="button"
+              variant="brand"
+              size="sm"
+              onClick={() => {
+                setShowLoaderPreview(true);
+                setTimeout(() => setShowLoaderPreview(false), 5000);
+              }}
+              className="font-semibold shadow-hard"
+            >
+              <Sparkles className="size-3.5 mr-1" />
+              Preview Full-Screen Loader (5s)
+            </Button>
+          </div>
+
+          {/* Interactive State Tabs */}
+          <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-xl bg-secondary/50 border border-border">
+            {(
+              [
+                { id: '404', label: '404 Lost Trail' },
+                { id: 'network', label: 'Network Offline' },
+                { id: '500', label: '500 Server Crash' },
+                { id: '503', label: '503 Unavailable' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setErrorTypePreview(tab.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  errorTypePreview === tab.id
+                    ? 'bg-card text-foreground shadow-xs border border-border'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Live Component Container */}
+          <div className="rounded-2xl border-2 border-foreground/15 bg-card overflow-hidden shadow-hard">
+            <ErrorStateView
+              type={errorTypePreview}
+              showBack={false}
+              showDashboard={true}
+              onRetry={() => {
+                toast({
+                  title: 'Retry Triggered',
+                  description: `Simulated recovery attempt for state: ${errorTypePreview.toUpperCase()}`,
+                  variant: 'brand',
+                });
+              }}
+            />
+          </div>
+        </section>
       </main>
+
+      {/* Interactive Full-Screen Loader Preview */}
+      {showLoaderPreview && (
+        <div className="fixed inset-0 z-50">
+          <FullScreenLoader
+            message="Previewing PayTrail Branded Loader..."
+            subMessage="Click 'Exit Preview' or wait 5s to return"
+          />
+          <button
+            type="button"
+            onClick={() => setShowLoaderPreview(false)}
+            className="fixed top-5 right-5 z-[60] px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-mono font-bold border border-white/20 backdrop-blur-md transition-colors"
+          >
+            ✕ Exit Preview
+          </button>
+        </div>
+      )}
     </div>
   )
 }
