@@ -48,6 +48,9 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     theme_preference TEXT NOT NULL DEFAULT 'system' CHECK (theme_preference IN ('system', 'light', 'dark')),
     timezone TEXT NOT NULL DEFAULT 'Asia/Kolkata',
     onboarding_completed BOOLEAN NOT NULL DEFAULT FALSE,
+    is_frozen BOOLEAN NOT NULL DEFAULT FALSE,
+    frozen_reason TEXT DEFAULT NULL,
+    frozen_at TIMESTAMPTZ DEFAULT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
@@ -1090,6 +1093,54 @@ CREATE POLICY "Service role can insert blocked attempts"
     TO authenticated
     WITH CHECK (TRUE);
 
+-- ------------------------------------------------------------------------------
+-- SUPPORT INQUIRIES & STUDIO CONTENT POLICIES
+-- ------------------------------------------------------------------------------
+ALTER TABLE public.support_inquiries ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Owner can manage all support inquiries" ON public.support_inquiries;
+CREATE POLICY "Owner can manage all support inquiries"
+    ON public.support_inquiries FOR ALL
+    TO authenticated
+    USING (public.is_owner() = TRUE)
+    WITH CHECK (public.is_owner() = TRUE);
+
+DROP POLICY IF EXISTS "Creators can insert own support inquiries" ON public.support_inquiries;
+CREATE POLICY "Creators can insert own support inquiries"
+    ON public.support_inquiries FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id OR user_id IS NULL);
+
+ALTER TABLE public.studio_guides ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Anyone can read published guides" ON public.studio_guides;
+CREATE POLICY "Anyone can read published guides"
+    ON public.studio_guides FOR SELECT
+    TO authenticated
+    USING (status = 'published' OR public.is_owner() = TRUE);
+
+DROP POLICY IF EXISTS "Only owner can mutate guides" ON public.studio_guides;
+CREATE POLICY "Only owner can mutate guides"
+    ON public.studio_guides FOR ALL
+    TO authenticated
+    USING (public.is_owner() = TRUE)
+    WITH CHECK (public.is_owner() = TRUE);
+
+ALTER TABLE public.studio_hooks ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Anyone can read published hooks" ON public.studio_hooks;
+CREATE POLICY "Anyone can read published hooks"
+    ON public.studio_hooks FOR SELECT
+    TO authenticated
+    USING (status = 'published' OR public.is_owner() = TRUE);
+
+DROP POLICY IF EXISTS "Only owner can mutate hooks" ON public.studio_hooks;
+CREATE POLICY "Only owner can mutate hooks"
+    ON public.studio_hooks FOR ALL
+    TO authenticated
+    USING (public.is_owner() = TRUE)
+    WITH CHECK (public.is_owner() = TRUE);
+
 -- ==============================================================================
 -- 15. REVOKE UNNECESSARY PRIVILEGES FROM ANON ROLE
 -- ==============================================================================
@@ -1235,32 +1286,37 @@ CREATE TABLE IF NOT EXISTS public.studio_guides (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     slug TEXT UNIQUE NOT NULL,
     title TEXT NOT NULL,
-    topic TEXT NOT NULL,
+    topic TEXT NOT NULL DEFAULT 'hooks',
     summary TEXT NOT NULL,
     body TEXT NOT NULL,
-    read_time_mins INT NOT NULL DEFAULT 4,
-    tier_required TEXT NOT NULL DEFAULT 'basic' CHECK (tier_required IN ('free', 'basic', 'pro')),
+    read_time_mins INT NOT NULL DEFAULT 5,
+    tier_required TEXT NOT NULL DEFAULT 'free' CHECK (tier_required IN ('free', 'basic', 'pro')),
     sort_order INT NOT NULL DEFAULT 0,
-    published BOOLEAN NOT NULL DEFAULT true,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+    status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('draft', 'published', 'archived')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
 
 CREATE INDEX IF NOT EXISTS idx_studio_guides_slug ON public.studio_guides(slug);
 CREATE INDEX IF NOT EXISTS idx_studio_guides_topic ON public.studio_guides(topic);
+CREATE INDEX IF NOT EXISTS idx_studio_guides_status ON public.studio_guides(status);
 CREATE INDEX IF NOT EXISTS idx_studio_guides_tier ON public.studio_guides(tier_required);
 CREATE INDEX IF NOT EXISTS idx_studio_guides_fts ON public.studio_guides 
     USING gin(to_tsvector('english', title || ' ' || summary));
 
 CREATE TABLE IF NOT EXISTS public.studio_hooks (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    hook_key TEXT UNIQUE,
     text TEXT NOT NULL,
     is_template BOOLEAN NOT NULL DEFAULT false,
-    niche TEXT NOT NULL,
-    platform TEXT NOT NULL,
-    goal TEXT NOT NULL,
-    style TEXT NOT NULL,
-    tier_required TEXT NOT NULL DEFAULT 'basic' CHECK (tier_required IN ('free', 'basic', 'pro')),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+    niche TEXT NOT NULL DEFAULT 'general' CHECK (niche IN ('tech', 'finance', 'lifestyle', 'career', 'fitness', 'general')),
+    platform TEXT NOT NULL DEFAULT 'all' CHECK (platform IN ('reels', 'shorts', 'youtube', 'x', 'all')),
+    goal TEXT NOT NULL DEFAULT 'views' CHECK (goal IN ('views', 'followers', 'sales', 'engagement')),
+    style TEXT NOT NULL DEFAULT 'bold_claim' CHECK (style IN ('question', 'bold_claim', 'story', 'curiosity_gap', 'contrarian')),
+    tier_required TEXT NOT NULL DEFAULT 'free' CHECK (tier_required IN ('free', 'basic', 'pro')),
+    status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('draft', 'published', 'archived')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
 
 CREATE INDEX IF NOT EXISTS idx_studio_hooks_niche ON public.studio_hooks(niche);
@@ -1268,8 +1324,30 @@ CREATE INDEX IF NOT EXISTS idx_studio_hooks_platform ON public.studio_hooks(plat
 CREATE INDEX IF NOT EXISTS idx_studio_hooks_goal ON public.studio_hooks(goal);
 CREATE INDEX IF NOT EXISTS idx_studio_hooks_style ON public.studio_hooks(style);
 CREATE INDEX IF NOT EXISTS idx_studio_hooks_tier ON public.studio_hooks(tier_required);
+CREATE INDEX IF NOT EXISTS idx_studio_hooks_status ON public.studio_hooks(status);
 CREATE INDEX IF NOT EXISTS idx_studio_hooks_fts ON public.studio_hooks 
     USING gin(to_tsvector('english', text));
+
+-- ==============================================================================
+-- 18.1 SUPPORT INQUIRIES (PHASE 4 ADMIN REDESIGN)
+-- Read-only customer inquiries with owner email reply dispatch.
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.support_inquiries (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    message TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'replied', 'closed')),
+    reply_notes TEXT,
+    replied_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_support_inquiries_status ON public.support_inquiries(status);
+CREATE INDEX IF NOT EXISTS idx_support_inquiries_email ON public.support_inquiries(email);
 
 CREATE TABLE IF NOT EXISTS public.studio_folders (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -1401,6 +1479,9 @@ CREATE TABLE IF NOT EXISTS public.creator_link_pages (
     noindex BOOLEAN NOT NULL DEFAULT FALSE,
     hide_branding BOOLEAN NOT NULL DEFAULT FALSE,
     view_count INTEGER NOT NULL DEFAULT 0,
+    moderation_flagged BOOLEAN NOT NULL DEFAULT FALSE,
+    moderation_reason TEXT DEFAULT NULL,
+    moderated_at TIMESTAMPTZ DEFAULT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
