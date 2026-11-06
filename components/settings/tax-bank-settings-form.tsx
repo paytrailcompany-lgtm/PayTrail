@@ -455,7 +455,7 @@ export function TaxBankSettingsForm({ initialData }: TaxBankSettingsFormProps) {
             type="submit"
             disabled={isSubmitting}
             size="sm"
-            className="text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 shadow-xs"
+            className="w-full sm:w-auto min-h-[44px] sm:min-h-9 text-sm sm:text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 shadow-xs touch-manipulation"
           >
             {isSubmitting ? (
               <>
@@ -501,6 +501,7 @@ export function TaxBankSettingsForm({ initialData }: TaxBankSettingsFormProps) {
               variant="outline"
               size="sm"
               onClick={() => setIsConfirmDialogOpen(false)}
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-medium touch-manipulation"
             >
               Cancel
             </Button>
@@ -508,7 +509,7 @@ export function TaxBankSettingsForm({ initialData }: TaxBankSettingsFormProps) {
               type="button"
               size="sm"
               disabled={isSubmitting}
-              className="bg-[#FF5A1F] hover:bg-[#e04810] text-white"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-semibold bg-[#FF5A1F] hover:bg-[#e04810] text-white touch-manipulation"
               onClick={async () => {
                 setIsConfirmDialogOpen(false);
                 await executeSave();

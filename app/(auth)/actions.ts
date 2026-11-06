@@ -62,14 +62,33 @@ export async function loginAction(
   });
 
   if (error) {
-    await sendSecurityAlert({
-      type: 'FAILED_LOGIN_SPIKE',
-      severity: 'MEDIUM',
-      source: 'auth_password_login',
-      details: { emailAttempt: email.replace(/(?<=^.).*(?=@)/, '***') },
-      ip: clientIp,
-    });
-    return { error: error.message };
+    const isOwnerTarget = Boolean(
+      process.env.OWNER_EMAIL &&
+      email.trim().toLowerCase() === process.env.OWNER_EMAIL.trim().toLowerCase()
+    );
+
+    if (isOwnerTarget) {
+      await sendSecurityAlert({
+        type: 'FAILED_LOGIN_SPIKE',
+        severity: 'HIGH',
+        source: 'auth_owner_password_attempt',
+        details: { target: 'owner_account' },
+        ip: clientIp,
+      });
+      // Progressive delay to choke automated brute-force attacks against owner credentials
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+    } else {
+      await sendSecurityAlert({
+        type: 'FAILED_LOGIN_SPIKE',
+        severity: 'MEDIUM',
+        source: 'auth_password_login',
+        details: { emailAttempt: email.replace(/(?<=^.).*(?=@)/, '***') },
+        ip: clientIp,
+      });
+    }
+
+    // Generic error response: prevents account and email enumeration
+    return { error: 'Invalid email or password. Please check your credentials.' };
   }
 
   if (data.user) {
@@ -155,6 +174,7 @@ export async function signupAction(
     email,
     password,
     options: {
+      emailRedirectTo: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/auth/callback`,
       data: {
         full_name: fullName,
         business_name: businessName,
@@ -165,6 +185,23 @@ export async function signupAction(
   });
 
   if (error) {
+    const isOwnerTarget = Boolean(
+      process.env.OWNER_EMAIL &&
+      email.trim().toLowerCase() === process.env.OWNER_EMAIL.trim().toLowerCase()
+    );
+
+    if (isOwnerTarget) {
+      await sendSecurityAlert({
+        type: 'FAILED_LOGIN_SPIKE',
+        severity: 'HIGH',
+        source: 'auth_signup_owner_impersonation',
+        details: { target: 'owner_account_signup_attempt' },
+        ip: clientIp,
+      });
+      // Anti-enumeration: Return success response so attacker cannot deduce whether the owner account exists
+      return { success: true };
+    }
+
     await sendSecurityAlert({
       type: 'FAILED_LOGIN_SPIKE',
       severity: 'MEDIUM',

@@ -121,7 +121,7 @@ export function DealForm({ brands, deal, defaultBrandId }: DealFormProps) {
 
       <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs bg-white dark:bg-zinc-900">
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <CardTitle className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">
                 {isEditing ? 'Edit Brand Deal' : 'Log New Brand Deal'}
@@ -131,9 +131,9 @@ export function DealForm({ brands, deal, defaultBrandId }: DealFormProps) {
               </CardDescription>
             </div>
             {previewAmountFormatted && (
-              <div className="text-right">
+              <div className="sm:text-right">
                 <span className="text-[10px] text-zinc-400 uppercase font-mono block">Total Value</span>
-                <span className="text-base font-bold text-zinc-900 dark:text-zinc-100 font-mono">
+                <span className="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 font-mono">
                   {previewAmountFormatted}
                 </span>
               </div>
@@ -182,7 +182,7 @@ export function DealForm({ brands, deal, defaultBrandId }: DealFormProps) {
                     value={brandId}
                     onChange={(e) => setBrandId(e.target.value)}
                     required
-                    className="w-full h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-1 text-xs text-zinc-900 dark:text-zinc-100 shadow-xs focus:outline-hidden focus:ring-1 focus:ring-zinc-400"
+                    className="w-full h-11 md:h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-1 text-base md:text-xs text-zinc-900 dark:text-zinc-100 shadow-xs focus:outline-hidden focus:ring-1 focus:ring-zinc-400 touch-manipulation"
                   >
                     {brands.map((b) => (
                       <option key={b.id} value={b.id}>
@@ -205,7 +205,7 @@ export function DealForm({ brands, deal, defaultBrandId }: DealFormProps) {
                     onChange={(e) => setCampaignName(e.target.value)}
                     placeholder="e.g. Festive Launch Q4 / Summer Glow"
                     required
-                    className="h-9 text-xs"
+                    className="h-11 md:h-9 text-base md:text-xs touch-manipulation"
                   />
                   {fieldErrors.campaignName && (
                     <p className="text-xs text-red-600">{fieldErrors.campaignName[0]}</p>
@@ -226,13 +226,14 @@ export function DealForm({ brands, deal, defaultBrandId }: DealFormProps) {
                     <Input
                       id="deal-amount"
                       type="number"
+                      inputMode="numeric"
                       min="1"
                       step="1"
                       value={amountRupees}
                       onChange={(e) => setAmountRupees(e.target.value)}
                       placeholder="150000"
                       required
-                      className="h-9 text-xs pl-7 font-mono"
+                      className="h-11 md:h-9 text-base md:text-xs pl-7 font-mono touch-manipulation"
                     />
                   </div>
                   {previewAmountFormatted && (
@@ -253,7 +254,7 @@ export function DealForm({ brands, deal, defaultBrandId }: DealFormProps) {
                     id="deal-terms"
                     value={paymentTermsDays}
                     onChange={(e) => setPaymentTermsDays(e.target.value)}
-                    className="w-full h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-1 text-xs text-zinc-900 dark:text-zinc-100 shadow-xs focus:outline-hidden"
+                    className="w-full h-11 md:h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-1 text-base md:text-xs text-zinc-900 dark:text-zinc-100 shadow-xs focus:outline-hidden touch-manipulation"
                   >
                     {PAYMENT_TERMS_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -273,7 +274,7 @@ export function DealForm({ brands, deal, defaultBrandId }: DealFormProps) {
                     value={dealDate}
                     onChange={(e) => setDealDate(e.target.value)}
                     required
-                    className="h-9 text-xs font-mono"
+                    className="h-11 md:h-9 text-base md:text-xs font-mono touch-manipulation"
                   />
                 </div>
               </div>
@@ -290,7 +291,7 @@ export function DealForm({ brands, deal, defaultBrandId }: DealFormProps) {
                   onChange={(e) => setDeliverables(e.target.value)}
                   placeholder="e.g. 1 Dedicated YouTube Video (10-12 mins) + 2 Instagram 60-second Reels with bio link + 3 Story frames with swipe-up/sticker link."
                   required
-                  className="text-xs leading-relaxed"
+                  className="text-base md:text-xs leading-relaxed min-h-[100px] touch-manipulation"
                 />
                 <p className="text-[11px] text-zinc-500">
                   Detailed deliverables will automatically populate invoice line items in Step 7.
@@ -313,7 +314,7 @@ export function DealForm({ brands, deal, defaultBrandId }: DealFormProps) {
                     id="deal-status"
                     value={status}
                     onChange={(e) => setStatus(e.target.value)}
-                    className="w-full h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-1 text-xs text-zinc-900 dark:text-zinc-100 shadow-xs focus:outline-hidden"
+                    className="w-full h-11 md:h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-1 text-base md:text-xs text-zinc-900 dark:text-zinc-100 shadow-xs focus:outline-hidden touch-manipulation"
                   >
                     {DEAL_STATUSES.map((s) => (
                       <option key={s} value={s}>
@@ -332,19 +333,19 @@ export function DealForm({ brands, deal, defaultBrandId }: DealFormProps) {
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="e.g. PO #8492, Agency POC: Rahul, approval via Drive link"
-                    className="h-9 text-xs"
+                    className="h-11 md:h-9 text-base md:text-xs touch-manipulation"
                   />
                 </div>
               </div>
 
               {/* Submit Buttons */}
-              <div className="pt-4 flex items-center justify-end gap-3 border-t border-zinc-100 dark:border-zinc-800">
+              <div className="pt-4 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3 border-t border-zinc-100 dark:border-zinc-800">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => router.back()}
-                  className="h-9 text-xs font-medium"
+                  className="w-full sm:w-auto h-11 sm:h-9 text-sm sm:text-xs font-medium touch-manipulation"
                 >
                   Cancel
                 </Button>
@@ -352,7 +353,7 @@ export function DealForm({ brands, deal, defaultBrandId }: DealFormProps) {
                   type="submit"
                   size="sm"
                   disabled={isSubmitting}
-                  className="h-9 px-4 text-xs font-medium bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 shadow-xs"
+                  className="w-full sm:w-auto h-11 sm:h-9 px-4 text-sm sm:text-xs font-medium bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 shadow-xs touch-manipulation"
                 >
                   {isSubmitting ? (
                     <>

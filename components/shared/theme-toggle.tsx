@@ -86,7 +86,7 @@ export function ThemeToggle({
     }
     return (
       <div
-        className={cn('size-9 rounded-xl border border-border bg-card/60 opacity-50', className)}
+        className={cn('size-11 sm:size-9 rounded-xl border border-border bg-card/60 opacity-50', className)}
         aria-hidden="true"
       />
     );
@@ -181,7 +181,7 @@ export function ThemeToggle({
         aria-expanded={isOpen}
         aria-label={`Current theme: ${currentTheme}. Click to change theme.`}
         onClick={() => setIsOpen((prev) => !prev)}
-        className="size-9 rounded-xl border border-border bg-card hover:bg-secondary/80 text-foreground flex items-center justify-center transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        className="size-11 sm:size-9 rounded-xl border border-border bg-card hover:bg-secondary/80 text-foreground flex items-center justify-center transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring touch-manipulation"
       >
         <ActiveIcon className="size-4 text-foreground transition-transform duration-150" />
         {showLabels && (
@@ -211,7 +211,7 @@ export function ThemeToggle({
                 aria-checked={isSelected}
                 onClick={() => handleSelectTheme(opt.value)}
                 className={cn(
-                  'w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors text-left',
+                  'w-full min-h-[40px] sm:min-h-0 flex items-center justify-between px-3 py-2 sm:px-2.5 sm:py-1.5 rounded-lg text-sm sm:text-xs font-medium transition-colors text-left touch-manipulation',
                   isSelected
                     ? 'bg-brand/15 text-brand-dark font-bold'
                     : 'text-foreground hover:bg-secondary'

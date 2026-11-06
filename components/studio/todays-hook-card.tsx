@@ -23,7 +23,7 @@ export function TodaysHookCard({ hook }: TodaysHookCardProps) {
   };
 
   return (
-    <div className="rounded-2xl border-2 border-foreground bg-card p-5 sm:p-6 shadow-hard flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <div className="rounded-2xl border-2 border-foreground bg-card p-4 sm:p-6 shadow-hard flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
       <div className="space-y-2 max-w-3xl">
         <div className="flex flex-wrap items-center gap-2">
           <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider bg-brand-tint text-brand-dark border border-brand/30">
@@ -56,7 +56,7 @@ export function TodaysHookCard({ hook }: TodaysHookCardProps) {
         onClick={handleCopy}
         variant="outline"
         size="sm"
-        className="shrink-0 border-2 border-foreground font-mono text-xs font-bold gap-1.5 hover:bg-brand hover:text-brand-foreground hover:border-foreground transition-colors shadow-xs"
+        className="w-full sm:w-auto shrink-0 border-2 border-foreground font-mono text-xs font-bold gap-1.5 hover:bg-brand hover:text-brand-foreground hover:border-foreground transition-colors shadow-xs min-h-[44px] sm:min-h-9 touch-manipulation"
       >
         {copied ? (
           <>

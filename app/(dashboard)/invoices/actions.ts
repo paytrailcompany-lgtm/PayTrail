@@ -7,6 +7,7 @@ import { calculateInvoiceTotals, type InvoiceLineItem } from '@/lib/invoice-math
 import { rupeesToPaise } from '@/lib/utils';
 import { rateLimitInvoices } from '@/lib/security/ratelimit';
 import { logAuditEvent } from '@/lib/audit';
+import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import type { InvoiceStatus, Json } from '@/lib/types/database';
 
 export type InvoiceActionResult = {
@@ -22,6 +23,7 @@ export type InvoiceActionResult = {
 export async function createInvoiceAction(
   data: InvoiceFormValues
 ): Promise<InvoiceActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {
@@ -171,6 +173,7 @@ export async function updateInvoiceStatusAction(
   invoiceId: string,
   newStatus: InvoiceStatus
 ): Promise<InvoiceActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {
@@ -214,6 +217,7 @@ export async function updateInvoiceStatusAction(
  * Deletes an invoice (only permitted for draft or cancelled invoices)
  */
 export async function deleteInvoiceAction(invoiceId: string): Promise<InvoiceActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {
@@ -252,6 +256,213 @@ export async function deleteInvoiceAction(invoiceId: string): Promise<InvoiceAct
   revalidatePath('/invoices');
   revalidatePath(`/deals/${invoice.deal_id}`);
   revalidatePath('/dashboard');
+
+  return { success: true };
+}
+
+/**
+ * Generates a fresh 32-byte cryptographically secure brand approval portal link
+ */
+export async function generateInvoicePortalLinkAction(invoiceId: string): Promise<{
+  success?: boolean;
+  portalUrl?: string;
+  expiresAt?: string;
+  error?: string;
+}> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { error: 'Authentication required.' };
+
+  // Verify ownership
+  const { data: invoice } = await supabase
+    .from('invoices')
+    .select('id, user_id')
+    .eq('id', invoiceId)
+    .eq('user_id', user.id)
+    .single();
+
+  if (!invoice) return { error: 'Invoice not found or unauthorized.' };
+
+  const { generatePortalToken } = await import('@/lib/security/portal-token');
+  const { rawToken, tokenHash } = generatePortalToken();
+
+  // Revoke any prior active tokens for this invoice
+  await supabase
+    .from('invoice_portal_tokens')
+    .update({ is_revoked: true })
+    .eq('invoice_id', invoiceId)
+    .eq('user_id', user.id);
+
+  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+
+  // Insert new token hash
+  const { error } = await supabase.from('invoice_portal_tokens').insert({
+    invoice_id: invoiceId,
+    user_id: user.id,
+    token_hash: tokenHash,
+    expires_at: expiresAt,
+  });
+
+  if (error) {
+    return { error: `Failed to create portal link: ${error.message}` };
+  }
+
+  revalidatePath(`/invoices/${invoiceId}`);
+
+  return {
+    success: true,
+    portalUrl: `https://paytrail.today/portal/${rawToken}`,
+    expiresAt,
+  };
+}
+
+/**
+ * Revokes all brand approval portal links for an invoice
+ */
+export async function revokeInvoicePortalLinkAction(invoiceId: string): Promise<{
+  success?: boolean;
+  error?: string;
+}> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { error: 'Authentication required.' };
+
+  const { error } = await supabase
+    .from('invoice_portal_tokens')
+    .update({ is_revoked: true })
+    .eq('invoice_id', invoiceId)
+    .eq('user_id', user.id);
+
+  if (error) return { error: error.message };
+
+  revalidatePath(`/invoices/${invoiceId}`);
+  return { success: true };
+}
+
+/**
+ * Creator verifies bank account and confirms payment claimed by brand
+ */
+export async function confirmClaimedPaymentAction(invoiceId: string): Promise<{
+  success?: boolean;
+  error?: string;
+}> {
+  await assertNotViewAsReadOnly();
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { error: 'Authentication required.' };
+
+  const { data: invoice } = await supabase
+    .from('invoices')
+    .select('id, deal_id, milestone_id, total_paise')
+    .eq('id', invoiceId)
+    .eq('user_id', user.id)
+    .single();
+
+  if (!invoice) return { error: 'Invoice not found.' };
+
+  const now = new Date().toISOString();
+
+  // Update invoice
+  await supabase
+    .from('invoices')
+    .update({
+      status: 'paid',
+      brand_approval_status: 'paid',
+    })
+    .eq('id', invoiceId);
+
+  // Update milestone
+  if (invoice.milestone_id) {
+    await supabase
+      .from('milestones')
+      .update({
+        status: 'paid',
+        paid_amount_paise: invoice.total_paise,
+        paid_at: now,
+      })
+      .eq('id', invoice.milestone_id);
+  }
+
+  // Update deal if all milestones are paid
+  const { data: remainingMilestones } = await supabase
+    .from('milestones')
+    .select('id')
+    .eq('deal_id', invoice.deal_id)
+    .neq('status', 'paid');
+
+  if (!remainingMilestones || remainingMilestones.length === 0) {
+    await supabase.from('deals').update({ status: 'paid' }).eq('id', invoice.deal_id);
+  }
+
+  // Record activity
+  await supabase.from('invoice_portal_activities').insert({
+    invoice_id: invoiceId,
+    activity_type: 'payment_confirmed',
+    details: { confirmed_at: now },
+  });
+
+  revalidatePath('/invoices');
+  revalidatePath(`/invoices/${invoiceId}`);
+  revalidatePath(`/deals/${invoice.deal_id}`);
+  revalidatePath('/dashboard');
+
+  return { success: true };
+}
+
+/**
+ * Creator rejects an unreceived/false payment claim
+ */
+export async function rejectClaimedPaymentAction(
+  invoiceId: string,
+  reason?: string
+): Promise<{
+  success?: boolean;
+  error?: string;
+}> {
+  await assertNotViewAsReadOnly();
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { error: 'Authentication required.' };
+
+  const { data: invoice } = await supabase
+    .from('invoices')
+    .select('id, deal_id')
+    .eq('id', invoiceId)
+    .eq('user_id', user.id)
+    .single();
+
+  if (!invoice) return { error: 'Invoice not found.' };
+
+  // Reset approval status and clear payment claim
+  await supabase
+    .from('invoices')
+    .update({
+      brand_approval_status: 'pending',
+      payment_claim: null,
+    })
+    .eq('id', invoiceId);
+
+  // Record activity
+  await supabase.from('invoice_portal_activities').insert({
+    invoice_id: invoiceId,
+    activity_type: 'payment_rejected',
+    details: { rejected_at: new Date().toISOString(), reason: reason || 'Not received in bank account' },
+  });
+
+  revalidatePath(`/invoices/${invoiceId}`);
+  revalidatePath(`/deals/${invoice.deal_id}`);
 
   return { success: true };
 }

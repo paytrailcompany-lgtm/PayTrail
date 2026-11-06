@@ -21,10 +21,10 @@ export function HowItWorksSection() {
     },
     {
       number: '03',
-      title: 'Automatic follow-ups',
+      title: 'Reminders go out automatically on WhatsApp and email',
       description:
-        'PayTrail sends courteous, professional email reminders to the brand&apos;s finance team 3 days before due, on the due date, and overdue—without you lifting a finger.',
-      tag: 'Auto-Chaser',
+        'PayTrail sends courteous, professional reminders on WhatsApp and email 3 days before due, on the due date, and overdue—without you lifting a finger.',
+      tag: 'Auto-Reminders',
       visualType: 'timeline',
     },
     {
@@ -87,9 +87,9 @@ export function HowItWorksSection() {
                     </div>
                   </div>
                 ) : step.visualType === 'deal-snippet' ? (
-                  <div className="aspect-[16/11] w-full rounded-xl border border-border bg-[#FAF7F2] p-3 flex flex-col justify-between font-mono text-[11px]">
+                  <div className="aspect-[16/11] w-full rounded-xl border border-border bg-secondary/40 dark:bg-card/60 p-3 flex flex-col justify-between font-mono text-[11px]">
                     <div className="space-y-1">
-                      <div className="text-foreground font-bold font-sans">Mamaearth Q4 Reel</div>
+                      <div className="text-foreground font-bold font-sans">Nova Skincare Reel</div>
                       <div className="text-muted-foreground text-[10px]">Deliverable: 1x 60s Reel</div>
                     </div>
                     <div className="bg-card p-2 rounded border border-border space-y-1">
@@ -108,10 +108,10 @@ export function HowItWorksSection() {
                     </div>
                   </div>
                 ) : step.visualType === 'tax-invoice' ? (
-                  <div className="aspect-[16/11] w-full rounded-xl border border-border bg-[#FAF7F2] p-3 flex flex-col justify-between font-mono text-[10px]">
+                  <div className="aspect-[16/11] w-full rounded-xl border border-border bg-secondary/40 dark:bg-card/60 p-3 flex flex-col justify-between font-mono text-[10px]">
                     <div className="flex items-center justify-between">
                       <span className="font-bold uppercase text-foreground">TAX INVOICE</span>
-                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">
+                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 font-bold">
                         GSTIN Verified
                       </span>
                     </div>
@@ -129,21 +129,21 @@ export function HowItWorksSection() {
                         <span>Dynamic BHIM</span>
                       </div>
                     </div>
-                    <div className="flex items-center justify-between text-emerald-700 font-bold">
+                    <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400 font-bold">
                       <span>One-click PDF</span>
                       <span>Ready to Send</span>
                     </div>
                   </div>
                 ) : (
-                  <div className="aspect-[16/11] w-full rounded-xl border border-border bg-[#FAF7F2] p-3 flex flex-col justify-between font-mono text-[10px]">
+                  <div className="aspect-[16/11] w-full rounded-xl border border-border bg-secondary/40 dark:bg-card/60 p-3 flex flex-col justify-between font-mono text-[10px]">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold uppercase text-foreground">Reminder Cadence</span>
-                      <span className="text-brand-dark font-bold">Resend API</span>
+                      <span className="font-bold uppercase text-foreground">Dual-Channel Cadence</span>
+                      <span className="text-brand-dark font-bold">WhatsApp + Email</span>
                     </div>
                     <div className="space-y-1.5 py-1">
                       <div className="flex items-center gap-1.5 text-muted-foreground">
                         <CheckCircle2 className="size-3 text-emerald-600 shrink-0" />
-                        <span>-3 Days: Gentle heads-up</span>
+                        <span>-3 Days: Friendly heads-up</span>
                       </div>
                       <div className="flex items-center gap-1.5 text-muted-foreground">
                         <CheckCircle2 className="size-3 text-emerald-600 shrink-0" />
@@ -151,11 +151,11 @@ export function HowItWorksSection() {
                       </div>
                       <div className="flex items-center gap-1.5 text-brand-dark font-bold">
                         <ArrowRight className="size-3 text-brand shrink-0" />
-                        <span>+3 Days: Overdue notification</span>
+                        <span>+3 Days: Overdue follow-up</span>
                       </div>
                     </div>
                     <div className="text-[9px] text-muted-foreground">
-                      Sent directly to Brand Accounts Payable
+                      Sent directly to brand finance desks
                     </div>
                   </div>
                 )}

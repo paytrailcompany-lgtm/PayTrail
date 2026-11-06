@@ -1,6 +1,16 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import type { Database } from '@/lib/types/database';
+import {
+  getAdminSessionCookieName,
+  unsealAdminSession,
+  validateAdminSession,
+  touchAdminSession,
+  sealAdminSession,
+  getAdminSessionCookieOptions,
+} from '@/lib/security/admin-session';
+import { rateLimitAdmin } from '@/lib/security/ratelimit';
+import { sendAdminSecurityAlert } from '@/lib/security/admin-alerts';
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -51,6 +61,90 @@ export async function updateSession(request: NextRequest) {
   const isPublicPage = path === '/' || path === '/terms' || path === '/privacy' || path === '/design-system';
 
   if (isPublicAsset || isCallback || isPublicPage) {
+    return supabaseResponse;
+  }
+
+  // ----------------------------------------------------------------------------
+  // ADMIN AREA STEALTH 404 & SINGLE-OWNER GATE
+  // All non-owner requests (logged-out, customers, forged tokens) to /admin/*
+  // and /api/admin/* return an identical plain 404. Never 403, never redirect to login.
+  // ----------------------------------------------------------------------------
+  const isAdminRoute = path.startsWith('/admin') || path.startsWith('/api/admin');
+  if (isAdminRoute) {
+    const headerList = request.headers;
+    const forwardedFor = headerList.get('x-forwarded-for');
+    const clientIp = forwardedFor ? forwardedFor.split(',')[0].trim() : headerList.get('x-real-ip') || 'unknown';
+
+    // 1. IP Allowlist (optional via ADMIN_ALLOWED_IPS, off by default)
+    const allowedIpsRaw = process.env.ADMIN_ALLOWED_IPS?.trim();
+    if (allowedIpsRaw) {
+      const allowedIps = allowedIpsRaw.split(',').map((ip) => ip.trim()).filter(Boolean);
+      if (allowedIps.length > 0 && !allowedIps.includes(clientIp)) {
+        return NextResponse.rewrite(new URL('/not-found', request.url), { status: 404 });
+      }
+    }
+
+    // 2. Strict rate-limiting for admin scanning / attempts
+    const rateLimit = await rateLimitAdmin(clientIp);
+    if (!rateLimit.success) {
+      return NextResponse.rewrite(new URL('/not-found', request.url), { status: 404 });
+    }
+
+    // 3. Same-origin & strict method check for /api/admin/*
+    if (path.startsWith('/api/admin')) {
+      if (request.method !== 'GET' && request.method !== 'POST') {
+        return NextResponse.rewrite(new URL('/not-found', request.url), { status: 404 });
+      }
+      if (request.method === 'POST') {
+        const origin = headerList.get('origin');
+        const expectedOrigin = request.nextUrl.origin;
+        if (origin && origin !== expectedOrigin) {
+          return NextResponse.rewrite(new URL('/not-found', request.url), { status: 404 });
+        }
+      }
+    }
+
+    // 4. Fail-closed ownership check
+    const configuredOwnerId = process.env.OWNER_USER_ID?.trim();
+    if (!user || !configuredOwnerId || user.id !== configuredOwnerId) {
+      // Summarized alert for unauthorized scanning (non-blocking)
+      sendAdminSecurityAlert({
+        type: 'ADMIN_UNAUTHORIZED_ACCESS',
+        severity: 'HIGH',
+        title: 'Unauthorized Request to Admin Area',
+        ip: clientIp,
+        userAgent: headerList.get('user-agent') || undefined,
+        details: { path, method: request.method, target_user: user?.id || null },
+      }).catch(() => {});
+
+      return NextResponse.rewrite(new URL('/not-found', request.url), { status: 404 });
+    }
+
+    // 5. Verified Owner: Check AAL2 MFA & Admin Session Limits
+    if (path === '/admin/verify-mfa') {
+      return supabaseResponse;
+    }
+
+    const cookieName = getAdminSessionCookieName();
+    const rawCookie = request.cookies.get(cookieName)?.value;
+    const payload = unsealAdminSession(rawCookie);
+    const sessionValidation = validateAdminSession(payload);
+
+    if (!sessionValidation.valid || !sessionValidation.session) {
+      if (path.startsWith('/api/admin')) {
+        return NextResponse.rewrite(new URL('/not-found', request.url), { status: 404 });
+      }
+      const mfaUrl = request.nextUrl.clone();
+      mfaUrl.pathname = '/admin/verify-mfa';
+      return NextResponse.redirect(mfaUrl);
+    }
+
+    // Refresh sliding idle timeout (as long as under 4h cap)
+    const refreshedPayload = touchAdminSession(sessionValidation.session);
+    const refreshedCiphertext = sealAdminSession(refreshedPayload);
+    const cookieOptions = getAdminSessionCookieOptions();
+
+    supabaseResponse.cookies.set(cookieName, refreshedCiphertext, cookieOptions);
     return supabaseResponse;
   }
 

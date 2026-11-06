@@ -1,8 +1,12 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import { Space_Grotesk, Geist, Geist_Mono } from "next/font/google";
 import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/components/providers/theme-provider";
+import { LocaleProvider } from "@/components/providers/locale-provider";
+import { PwaRegister } from "@/components/providers/pwa-register";
 import { NetworkStatusBanner } from "@/components/errors/network-status-banner";
+import { isValidLocale, DEFAULT_LOCALE, type Locale } from "@/lib/i18n";
 import "./globals.css";
 
 const spaceGrotesk = Space_Grotesk({
@@ -28,9 +32,16 @@ export const metadata: Metadata = {
   title: "PayTrail - Get Paid on Time for Every Brand Deal",
   description:
     "GST-ready invoicing, milestone payment tracking, and automated brand follow-ups for Indian creators. Never chase a brand for money again.",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "PayTrail",
+  },
   icons: {
     icon: [
       { url: "/favicon.ico" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icon.png", sizes: "512x512", type: "image/png" },
     ],
     apple: [
@@ -39,28 +50,45 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FAF7F2" },
+    { media: "(prefers-color-scheme: dark)", color: "#0A0A0A" },
+  ],
+};
+
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const cookieStore = await cookies();
+  const rawLocale = cookieStore.get("paytrail_locale")?.value;
+  const initialLocale: Locale = isValidLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
+
   return (
     <html
-      lang="en"
+      lang={initialLocale === "hi-en" ? "en" : initialLocale}
       suppressHydrationWarning
       className={`${spaceGrotesk.variable} ${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col font-sans bg-background text-foreground selection:bg-brand selection:text-brand-foreground">
+      <body className="min-h-full w-full max-w-full overflow-x-hidden flex flex-col font-sans bg-background text-foreground selection:bg-brand selection:text-brand-foreground">
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
           enableSystem
           disableTransitionOnChange={false}
         >
-          <ToastProvider>
-            {children}
-            <NetworkStatusBanner />
-          </ToastProvider>
+          <LocaleProvider initialLocale={initialLocale}>
+            <ToastProvider>
+              {children}
+              <NetworkStatusBanner />
+              <PwaRegister />
+            </ToastProvider>
+          </LocaleProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -61,7 +61,7 @@ export default async function ViralGuideCatalogPage({
           summary: g.summary,
           readTimeMins: g.read_time_mins,
           tierRequired: g.tier_required as 'free' | 'basic' | 'pro',
-          published: g.published,
+          published: g.status === 'published',
           body: g.body,
         }))
       : VIRAL_GUIDES.filter((guide) => (activeTopic === 'all' ? true : guide.topic === activeTopic));
@@ -83,14 +83,14 @@ export default async function ViralGuideCatalogPage({
       </div>
 
       {/* 2. Topic Filter Chips */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-none">
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 py-1">
         {TOPICS.map((t) => {
           const isActive = activeTopic === t.id;
           return (
             <Link
               key={t.id}
               href={t.id === 'all' ? '/studio/guide' : `/studio/guide?topic=${t.id}`}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
+              className={`px-3.5 py-2 sm:px-3 sm:py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors min-h-[38px] sm:min-h-0 flex items-center touch-manipulation ${
                 isActive
                   ? 'bg-brand text-brand-foreground font-semibold shadow-xs'
                   : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'

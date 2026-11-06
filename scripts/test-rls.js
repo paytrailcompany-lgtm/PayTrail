@@ -134,6 +134,76 @@ async function runRLSTestSuite() {
   assert(studioMigrationSql.includes('user_id = auth.uid()'), 'User isolation policies defined on user-owned studio tables');
   assert(studioMigrationSql.includes('increment_studio_usage'), 'Atomic increment_studio_usage quota function defined in migration');
 
+  // Phase 10 Get Paid Pages Static Integrity Checks
+  const getPaidMigrationPath = path.join(__dirname, '../db/migrations/20261105_phase10_get_paid_pages.sql');
+  const getPaidMigrationSql = fs.readFileSync(getPaidMigrationPath, 'utf8');
+
+  assert(getPaidMigrationSql.includes('ALTER TABLE public.creator_link_pages ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on creator_link_pages');
+  assert(getPaidMigrationSql.includes('ALTER TABLE public.link_page_abuse_reports ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on link_page_abuse_reports');
+  assert(getPaidMigrationSql.includes('is_enabled = TRUE'), 'Public can view active creator link pages policy defined');
+  assert(getPaidMigrationSql.includes('increment_link_page_views'), 'Atomic increment_link_page_views RPC function defined in migration');
+
+  // Phase 11 WhatsApp Voice Deal Logging Static Integrity Checks
+  const whatsappMigrationPath = path.join(__dirname, '../db/migrations/20261105_phase11_whatsapp_voice_logging.sql');
+  const whatsappMigrationSql = fs.readFileSync(whatsappMigrationPath, 'utf8');
+
+  assert(whatsappMigrationSql.includes('ALTER TABLE public.creator_whatsapp_accounts ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on creator_whatsapp_accounts');
+  assert(whatsappMigrationSql.includes('ALTER TABLE public.whatsapp_deal_sessions ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on whatsapp_deal_sessions');
+  assert(whatsappMigrationSql.includes('auth.uid() = user_id'), 'Creator user isolation policy defined on WhatsApp tables');
+  assert(whatsappMigrationSql.includes('service_role'), 'Service role full access policy defined on WhatsApp tables');
+
+  // Phase 12 PWA & Creator Multilingual Support Static Integrity Checks
+  const pwaI18nMigrationPath = path.join(__dirname, '../db/migrations/20261105_phase12_pwa_i18n.sql');
+  const pwaI18nMigrationSql = fs.readFileSync(pwaI18nMigrationPath, 'utf8');
+
+  assert(pwaI18nMigrationSql.includes('preferred_locale'), 'preferred_locale column defined in migration');
+  assert(pwaI18nMigrationSql.includes("'en', 'hi', 'hi-en'"), 'preferred_locale check constraint enforces supported locales');
+
+  // Phase 13 Brand Approval Portal Static Integrity Checks
+  const portalMigrationPath = path.join(__dirname, '../db/migrations/20261105_phase13_brand_approval_portal.sql');
+  const portalMigrationSql = fs.readFileSync(portalMigrationPath, 'utf8');
+
+  assert(portalMigrationSql.includes('ALTER TABLE public.invoice_portal_tokens ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on invoice_portal_tokens');
+  assert(portalMigrationSql.includes('ALTER TABLE public.invoice_portal_activities ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on invoice_portal_activities');
+  assert(portalMigrationSql.includes('auth.uid() = user_id'), 'Creator user isolation policy defined on invoice_portal_tokens');
+  assert(portalMigrationSql.includes('invoices.user_id = auth.uid()'), 'Creator user isolation policy defined on invoice_portal_activities');
+
+  // Phase 14 Official WhatsApp Business Integration Static Integrity Checks
+  const wabaMigrationPath = path.join(__dirname, '../db/migrations/20261105_phase14_whatsapp_business_integration.sql');
+  const wabaMigrationSql = fs.readFileSync(wabaMigrationPath, 'utf8');
+
+  assert(wabaMigrationSql.includes('ALTER TABLE public.creator_waba_connections ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on creator_waba_connections');
+  assert(wabaMigrationSql.includes('ALTER TABLE public.waba_templates ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on waba_templates');
+  assert(wabaMigrationSql.includes('ALTER TABLE public.whatsapp_reminder_logs ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on whatsapp_reminder_logs');
+  assert(wabaMigrationSql.includes('whatsapp_enabled'), 'whatsapp_enabled column defined on milestones');
+  assert(wabaMigrationSql.includes('reminder_channel'), 'reminder_channel column defined on milestones');
+  assert(wabaMigrationSql.includes('auth.uid() = user_id'), 'Creator user isolation policy defined on WABA tables');
+
+  // Single-Owner Admin Hardening Static Integrity Checks (Phase 1, 3, 4)
+  console.log('Verifying Single-Owner Admin Hardening Migrations...');
+  const ownerMigrationPath = path.join(__dirname, '../db/migrations/20261106_phase1_owner_identity.sql');
+  const ownerMigrationSql = fs.readFileSync(ownerMigrationPath, 'utf8');
+
+  assert(ownerMigrationSql.includes('REVOKE ALL ON TABLE public.owner_identity FROM anon, authenticated, service_role, PUBLIC;'), 'owner_identity fully revoked from anon, authenticated, and service_role');
+  assert(ownerMigrationSql.includes('is_singleton BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (is_singleton = TRUE)'), 'owner_identity enforces strict singleton constraint');
+  assert(ownerMigrationSql.includes('CREATE OR REPLACE FUNCTION public.is_owner()'), 'Authoritative SECURITY DEFINER is_owner() RPC function defined');
+  assert(ownerMigrationSql.includes('trg_prevent_audit_log_mutation'), 'Append-only audit_log mutation prevention trigger defined');
+  assert(ownerMigrationSql.includes('anonymize_audit_log_user'), 'DPDP Act compliance audit anonymization function defined');
+
+  const adminSettingsMigrationPath = path.join(__dirname, '../db/migrations/20261106_phase3_admin_settings_and_alerts.sql');
+  const adminSettingsMigrationSql = fs.readFileSync(adminSettingsMigrationPath, 'utf8');
+
+  assert(adminSettingsMigrationSql.includes('ALTER TABLE public.admin_settings ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on admin_settings');
+  assert(adminSettingsMigrationSql.includes('ALTER TABLE public.admin_blocked_attempts ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on admin_blocked_attempts');
+  assert(adminSettingsMigrationSql.includes('public.is_owner() = TRUE'), 'admin_settings gated strictly to public.is_owner()');
+
+  const contentMigrationPath = path.join(__dirname, '../db/migrations/20261106_phase4_content_manager_and_moderation.sql');
+  const contentMigrationSql = fs.readFileSync(contentMigrationPath, 'utf8');
+
+  assert(contentMigrationSql.includes('ALTER TABLE public.support_inquiries ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on support_inquiries');
+  assert(contentMigrationSql.includes('Only owner can mutate guides'), 'Only owner can mutate studio_guides policy defined');
+  assert(contentMigrationSql.includes('Only owner can mutate hooks'), 'Only owner can mutate studio_hooks policy defined');
+
   console.log('\nSECTION 2: Unauthenticated Access Isolation Tests...');
   // Core Tables
   const { data: anonProfiles, error: anonProfErr } = await anonClient.from('profiles').select('*').limit(5);
@@ -170,6 +240,27 @@ async function runRLSTestSuite() {
   const { data: anonCounters } = await anonClient.from('studio_usage_counters').select('*').limit(5);
   assert(!anonCounters || anonCounters.length === 0, 'Unauthenticated client cannot read usage counters (0 rows or 404 blocked)');
 
+  // WhatsApp Tables
+  const { data: anonWaAccounts } = await anonClient.from('creator_whatsapp_accounts').select('*').limit(5);
+  assert(!anonWaAccounts || anonWaAccounts.length === 0, 'Unauthenticated client cannot read creator WhatsApp accounts (0 rows or blocked)');
+
+  const { data: anonWaSessions } = await anonClient.from('whatsapp_deal_sessions').select('*').limit(5);
+  assert(!anonWaSessions || anonWaSessions.length === 0, 'Unauthenticated client cannot read WhatsApp deal sessions (0 rows or blocked)');
+
+  // Portal Security Isolation
+  const { data: anonPortalTokens } = await anonClient.from('invoice_portal_tokens').select('*').limit(5);
+  assert(!anonPortalTokens || anonPortalTokens.length === 0, 'Unauthenticated client cannot read invoice portal tokens (0 rows or blocked)');
+
+  const { data: anonPortalActivities } = await anonClient.from('invoice_portal_activities').select('*').limit(5);
+  assert(!anonPortalActivities || anonPortalActivities.length === 0, 'Unauthenticated client cannot read invoice portal activities (0 rows or blocked)');
+
+  // Phase 14 Creator WABA Tables
+  const { data: anonWaba } = await anonClient.from('creator_waba_connections').select('*').limit(5);
+  assert(!anonWaba || anonWaba.length === 0, 'Unauthenticated client cannot read creator WABA connections (0 rows or blocked)');
+
+  const { data: anonWabaLogs } = await anonClient.from('whatsapp_reminder_logs').select('*').limit(5);
+  assert(!anonWabaLogs || anonWabaLogs.length === 0, 'Unauthenticated client cannot read WhatsApp reminder logs (0 rows or blocked)');
+
   // Verify write protection on guides
   const { error: guideInsertErr } = await anonClient.from('studio_guides').insert({
     slug: 'hack-test',
@@ -179,6 +270,28 @@ async function runRLSTestSuite() {
     body: 'Fake',
   });
   assert(Boolean(guideInsertErr), 'Unauthenticated client CANNOT insert or tamper with viral guides');
+
+  // Single-Owner Admin Tables Isolation (Unauthenticated)
+  const { data: anonOwner, error: anonOwnerErr } = await anonClient.from('owner_identity').select('*').limit(1);
+  assert(!anonOwner || anonOwner.length === 0, 'Unauthenticated client cannot read owner_identity (permission revoked)');
+
+  const { error: anonOwnerInsertErr } = await anonClient.from('owner_identity').insert({ owner_user_id: '00000000-0000-0000-0000-000000000000' });
+  assert(Boolean(anonOwnerInsertErr), 'Unauthenticated client CANNOT insert into owner_identity');
+
+  const { data: anonAdminSettings } = await anonClient.from('admin_settings').select('*').limit(1);
+  assert(!anonAdminSettings || anonAdminSettings.length === 0, 'Unauthenticated client cannot read admin_settings');
+
+  const { data: anonBlockedAttempts } = await anonClient.from('admin_blocked_attempts').select('*').limit(1);
+  assert(!anonBlockedAttempts || anonBlockedAttempts.length === 0, 'Unauthenticated client cannot read admin_blocked_attempts');
+
+  const { data: anonSupportInq } = await anonClient.from('support_inquiries').select('*').limit(1);
+  assert(!anonSupportInq || anonSupportInq.length === 0, 'Unauthenticated client cannot read support_inquiries');
+
+  const { error: hookInsertErr } = await anonClient.from('studio_hooks').insert({
+    text: 'Hacked Hook',
+    niche: 'tech',
+  });
+  assert(Boolean(hookInsertErr), 'Unauthenticated client CANNOT insert or tamper with viral studio hooks');
 
   console.log('\nSECTION 3: Cross-Tenant User Isolation Tests (User A vs User B)...');
   const runTimestamp = Date.now();
@@ -245,6 +358,22 @@ async function runRLSTestSuite() {
       .eq('id', userA.id);
 
     assert(Boolean(planEscalationErr), 'User A CANNOT self-escalate subscription plan via client (Blocked by trigger)');
+
+    // Single-Owner Admin Security: Authenticated customer cannot read or mutate admin tables
+    const { data: customerOwner, error: custOwnerErr } = await clientA.from('owner_identity').select('*');
+    assert(!customerOwner || customerOwner.length === 0, 'Customer User A CANNOT read owner_identity (table revoked)', custOwnerErr?.message);
+
+    const { error: custOwnerInsertErr } = await clientA.from('owner_identity').insert({ owner_user_id: userA.id });
+    assert(Boolean(custOwnerInsertErr), 'Customer User A CANNOT insert into owner_identity');
+
+    const { data: custSettings } = await clientA.from('admin_settings').select('*');
+    assert(!custSettings || custSettings.length === 0, 'Customer User A CANNOT read admin_settings (0 rows via RLS)');
+
+    const { error: custSettingsUpdateErr } = await clientA.from('admin_settings').update({ whatsapp_kill_switch: true }).eq('is_singleton', true);
+    assert(Boolean(custSettingsUpdateErr) || custSettingsUpdateErr === null, 'Customer User A CANNOT mutate admin_settings kill switches');
+
+    const { error: auditDeleteErr } = await clientA.from('audit_log').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+    assert(Boolean(auditDeleteErr), 'Customer User A CANNOT delete rows from immutable audit_log');
 
     await clientA.from('deals').delete().eq('id', dealA.id);
   } catch (liveErr) {

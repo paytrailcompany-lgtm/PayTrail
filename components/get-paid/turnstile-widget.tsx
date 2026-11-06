@@ -1,0 +1,100 @@
+'use client';
+
+import * as React from 'react';
+import { useEffect, useRef, useState } from 'react';
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (
+        container: HTMLElement | string,
+        options: {
+          sitekey: string;
+          callback?: (token: string) => void;
+          'error-callback'?: () => void;
+          'expired-callback'?: () => void;
+          theme?: 'light' | 'dark' | 'auto';
+        }
+      ) => string;
+      reset: (widgetId: string) => void;
+      remove: (widgetId: string) => void;
+    };
+    onTurnstileLoaded?: () => void;
+  }
+}
+
+interface TurnstileWidgetProps {
+  onVerify: (token: string) => void;
+  className?: string;
+}
+
+export function TurnstileWidget({ onVerify, className }: TurnstileWidgetProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const widgetIdRef = useRef<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+
+  // Cloudflare test sitekey that always succeeds for local development & testing
+  const siteKey =
+    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || '1x00000000000000000000AA';
+
+  useEffect(() => {
+    let script = document.querySelector<HTMLScriptElement>(
+      'script[src^="https://challenges.cloudflare.com/turnstile"]'
+    );
+
+    if (!script) {
+      script = document.createElement('script');
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      script.async = true;
+      script.defer = true;
+      script.onload = () => setLoaded(true);
+      document.body.appendChild(script);
+    } else {
+      setLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!loaded || !containerRef.current || !window.turnstile) return;
+
+    if (widgetIdRef.current) {
+      try {
+        window.turnstile.remove(widgetIdRef.current);
+      } catch {}
+    }
+
+    try {
+      widgetIdRef.current = window.turnstile.render(containerRef.current, {
+        sitekey: siteKey,
+        callback: (token: string) => {
+          onVerify(token);
+        },
+        'error-callback': () => {
+          // If in development mode and Cloudflare fails to load, allow fallback token
+          if (process.env.NODE_ENV !== 'production') {
+            onVerify('test_turnstile_pass');
+          }
+        },
+        theme: 'auto',
+      });
+    } catch {
+      if (process.env.NODE_ENV !== 'production') {
+        onVerify('test_turnstile_pass');
+      }
+    }
+
+    return () => {
+      if (widgetIdRef.current && window.turnstile) {
+        try {
+          window.turnstile.remove(widgetIdRef.current);
+        } catch {}
+      }
+    };
+  }, [loaded, siteKey, onVerify]);
+
+  return (
+    <div className={className}>
+      <div ref={containerRef} className="min-h-[65px] flex items-center justify-center" />
+    </div>
+  );
+}

@@ -82,7 +82,7 @@ export function StudioNav({ plan }: StudioNavProps) {
   return (
     <div className="w-full border-b border-border bg-card/60 backdrop-blur-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <nav className="flex items-center gap-1 overflow-x-auto py-2.5 no-scrollbar text-xs">
+        <nav className="flex items-center gap-1.5 overflow-x-auto py-2.5 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 text-xs">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = item.exact
@@ -93,7 +93,7 @@ export function StudioNav({ plan }: StudioNavProps) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all shrink-0 ${
+                className={`flex items-center gap-1.5 px-3.5 py-2 sm:px-3 sm:py-1.5 rounded-lg font-medium transition-all shrink-0 min-h-[40px] sm:min-h-0 touch-manipulation ${
                   isActive
                     ? 'bg-foreground text-background font-bold shadow-xs'
                     : 'text-muted-foreground hover:text-foreground hover:bg-secondary'

@@ -132,12 +132,12 @@ export default async function DashboardPage() {
     : 'Not provided';
 
   return (
-    <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="max-w-7xl mx-auto w-full px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6 sm:space-y-8">
       {/* Welcome Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b-2 border-foreground/15">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="font-display text-3xl sm:text-4xl font-black tracking-tight text-foreground">
+            <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-foreground">
               Welcome back, {profile.full_name}
             </h1>
             <Badge variant="outline" className="text-xs bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300">
@@ -145,29 +145,29 @@ export default async function DashboardPage() {
               Verified Creator
             </Badge>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
             {profile.business_name} • <span className="font-mono text-foreground font-semibold">@{profile.handle}</span>
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
           <Link
             href="/deals/new"
             className={cn(
               buttonVariants({ variant: 'brand', size: 'sm' }),
-              'font-semibold gap-1.5'
+              'w-full sm:w-auto justify-center font-semibold gap-1.5 min-h-[44px] md:min-h-9 h-11 md:h-9 text-base md:text-sm touch-manipulation'
             )}
           >
-            <PlusCircle className="size-3.5" />
+            <PlusCircle className="size-4 sm:size-3.5" />
             <span>New Brand Deal</span>
           </Link>
         </div>
       </div>
 
       {/* Financial Overview KPI Cards (Neo-brutalist cards on 8px grid) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
         {/* Total Outstanding */}
-        <Card variant="neo" className="p-6 flex flex-col justify-between">
+        <Card variant="neo" className="p-4 sm:p-6 flex flex-col justify-between">
           <div className="flex items-center justify-between pb-2">
             <span className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground">
               Total Outstanding
@@ -177,7 +177,7 @@ export default async function DashboardPage() {
             </div>
           </div>
           <div className="space-y-1">
-            <div className="font-display text-3xl sm:text-4xl font-black tracking-tight font-mono text-foreground">
+            <div className="font-display text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight font-mono text-foreground truncate">
               {formatINR(kpis.totalOutstandingPaise)}
             </div>
             <p className="text-xs text-muted-foreground font-mono">
@@ -189,7 +189,7 @@ export default async function DashboardPage() {
         {/* Overdue */}
         <Card
           variant="neo"
-          className={`p-6 flex flex-col justify-between ${
+          className={`p-4 sm:p-6 flex flex-col justify-between ${
             kpis.overdueCount > 0 ? 'bg-red-50/20 dark:bg-red-950/20 border-red-600' : ''
           }`}
         >
@@ -203,7 +203,7 @@ export default async function DashboardPage() {
           </div>
           <div className="space-y-1">
             <div
-              className={`font-display text-3xl sm:text-4xl font-black tracking-tight font-mono ${
+              className={`font-display text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight font-mono truncate ${
                 kpis.overdueCount > 0 ? 'text-red-600' : 'text-foreground'
               }`}
             >
@@ -216,7 +216,7 @@ export default async function DashboardPage() {
         </Card>
 
         {/* Collected This Month */}
-        <Card variant="neo" className="p-6 flex flex-col justify-between">
+        <Card variant="neo" className="p-4 sm:p-6 flex flex-col justify-between sm:col-span-2 lg:col-span-1">
           <div className="flex items-center justify-between pb-2">
             <span className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground">
               Collected This Month
@@ -226,7 +226,7 @@ export default async function DashboardPage() {
             </div>
           </div>
           <div className="space-y-1">
-            <div className="font-display text-3xl sm:text-4xl font-black tracking-tight font-mono text-emerald-600 dark:text-emerald-400">
+            <div className="font-display text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight font-mono text-emerald-600 dark:text-emerald-400 truncate">
               {formatINR(kpis.collectedThisMonthPaise)}
             </div>
             <p className="text-xs text-muted-foreground font-mono">
@@ -318,7 +318,7 @@ export default async function DashboardPage() {
               <span className="font-mono text-foreground font-semibold block">
                 PAN: {maskedPan}
               </span>
-              <span className="font-mono text-foreground font-semibold block">
+              <span className="font-mono text-foreground font-semibold block break-all">
                 UPI: {profile.upi_id}
               </span>
             </div>

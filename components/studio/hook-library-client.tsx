@@ -87,16 +87,16 @@ export function HookLibraryClient({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search 60+ hooks by keyword or angle (e.g. invoice, TDS, mistake, workflow)..."
-            className="pl-9 text-xs font-mono"
+            className="pl-9 h-11 sm:h-9 text-base sm:text-xs font-mono touch-manipulation"
           />
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 text-xs font-mono">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2 text-xs font-mono">
           {/* Niche */}
           <select
             value={selectedNiche}
             onChange={(e) => setSelectedNiche(e.target.value)}
-            className="h-8 rounded-md border border-input bg-background px-2 text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            className="h-11 sm:h-8 rounded-md border border-input bg-background px-2 text-base sm:text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring touch-manipulation"
           >
             <option value="all">Niche: All</option>
             <option value="tech">Tech & AI</option>
@@ -111,7 +111,7 @@ export function HookLibraryClient({
           <select
             value={selectedPlatform}
             onChange={(e) => setSelectedPlatform(e.target.value)}
-            className="h-8 rounded-md border border-input bg-background px-2 text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            className="h-11 sm:h-8 rounded-md border border-input bg-background px-2 text-base sm:text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring touch-manipulation"
           >
             <option value="all">Platform: All</option>
             <option value="reels">Reels</option>
@@ -124,7 +124,7 @@ export function HookLibraryClient({
           <select
             value={selectedGoal}
             onChange={(e) => setSelectedGoal(e.target.value)}
-            className="h-8 rounded-md border border-input bg-background px-2 text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            className="h-11 sm:h-8 rounded-md border border-input bg-background px-2 text-base sm:text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring touch-manipulation"
           >
             <option value="all">Goal: All</option>
             <option value="views">Maximize Views</option>
@@ -137,7 +137,7 @@ export function HookLibraryClient({
           <select
             value={selectedStyle}
             onChange={(e) => setSelectedStyle(e.target.value)}
-            className="h-8 rounded-md border border-input bg-background px-2 text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            className="h-11 sm:h-8 rounded-md border border-input bg-background px-2 text-base sm:text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring touch-manipulation"
           >
             <option value="all">Style: All</option>
             <option value="question">Question</option>
@@ -153,7 +153,7 @@ export function HookLibraryClient({
             variant={onlyTemplates ? 'default' : 'outline'}
             size="sm"
             onClick={() => setOnlyTemplates(!onlyTemplates)}
-            className={`h-8 text-xs font-mono font-bold ${
+            className={`min-h-[44px] sm:min-h-8 h-11 sm:h-8 text-sm sm:text-xs font-mono font-bold touch-manipulation ${
               onlyTemplates
                 ? 'bg-brand text-brand-foreground hover:bg-brand-dark'
                 : 'border-border text-foreground'

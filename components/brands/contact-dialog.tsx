@@ -104,7 +104,7 @@ function ContactForm({
           onChange={(e) => setName(e.target.value)}
           placeholder="e.g. Priya Mehta"
           required
-          className="h-9 text-xs"
+          className="h-11 md:h-9 text-base md:text-xs touch-manipulation"
         />
       </div>
 
@@ -116,7 +116,7 @@ function ContactForm({
           id="contact-role"
           value={role}
           onChange={(e) => setRole(e.target.value as ContactRoleType)}
-          className="w-full h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-1 text-xs text-zinc-900 dark:text-zinc-100 shadow-xs focus:outline-hidden focus:ring-1 focus:ring-zinc-400"
+          className="w-full h-11 md:h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-1 text-base md:text-xs text-zinc-900 dark:text-zinc-100 shadow-xs focus:outline-hidden focus:ring-1 focus:ring-zinc-400 touch-manipulation"
         >
           {CONTACT_ROLES.map((r) => (
             <option key={r.value} value={r.value}>
@@ -137,7 +137,7 @@ function ContactForm({
           onChange={(e) => setEmail(e.target.value)}
           placeholder="priya.mehta@brand.com"
           required
-          className="h-9 text-xs"
+          className="h-11 md:h-9 text-base md:text-xs touch-manipulation"
         />
       </div>
 
@@ -151,7 +151,7 @@ function ContactForm({
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
           placeholder="e.g. +91 9876543210"
-          className="h-9 text-xs"
+          className="h-11 md:h-9 text-base md:text-xs touch-manipulation"
         />
       </div>
 
@@ -161,7 +161,7 @@ function ContactForm({
           variant="outline"
           size="sm"
           onClick={onCancel}
-          className="h-8 text-xs font-medium"
+          className="w-full sm:w-auto min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-medium touch-manipulation"
         >
           Cancel
         </Button>
@@ -169,7 +169,7 @@ function ContactForm({
           type="submit"
           size="sm"
           disabled={isSubmitting}
-          className="h-8 text-xs font-medium bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+          className="w-full sm:w-auto min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-medium bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 touch-manipulation"
         >
           {isSubmitting ? (
             <>

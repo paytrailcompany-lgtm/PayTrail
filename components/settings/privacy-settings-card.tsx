@@ -226,7 +226,7 @@ export function PrivacySettingsCard() {
                   onChange={(e) => setDeleteConfirmText(e.target.value)}
                   placeholder="DELETE MY ACCOUNT"
                   disabled={isDeleting}
-                  className="text-xs font-mono"
+                  className="h-11 md:h-9 text-base md:text-xs font-mono touch-manipulation"
                 />
               </div>
             </div>
@@ -238,7 +238,7 @@ export function PrivacySettingsCard() {
                 size="sm"
                 disabled={isDeleting}
                 onClick={() => setIsDeleteDialogOpen(false)}
-                className="text-xs font-medium"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-medium touch-manipulation"
               >
                 Cancel
               </Button>
@@ -248,7 +248,7 @@ export function PrivacySettingsCard() {
                 size="sm"
                 disabled={isDeleting || deleteConfirmText.trim().toUpperCase() !== 'DELETE MY ACCOUNT'}
                 onClick={handleDeleteAccount}
-                className="text-xs font-medium"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-medium touch-manipulation"
               >
                 {isDeleting ? (
                   <>

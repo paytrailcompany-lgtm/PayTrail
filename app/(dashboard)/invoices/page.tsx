@@ -89,7 +89,7 @@ export default async function InvoicesPage() {
   );
 
   return (
-    <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="max-w-7xl mx-auto w-full px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-200 dark:border-zinc-800">
         <div>
@@ -106,7 +106,7 @@ export default async function InvoicesPage() {
 
         <Link
           href="/invoices/new"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 transition-colors shadow-2xs"
+          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-9 h-11 md:h-9 px-4 md:px-3 rounded-lg text-base md:text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 transition-colors shadow-xs touch-manipulation w-full sm:w-auto"
         >
           <PlusCircle className="size-3.5" />
           <span>Create Invoice</span>

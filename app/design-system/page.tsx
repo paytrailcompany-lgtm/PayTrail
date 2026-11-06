@@ -43,7 +43,7 @@ export default function DesignSystemPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground selection:bg-brand selection:text-brand-foreground flex flex-col">
+    <div className="min-h-dvh bg-background text-foreground selection:bg-brand selection:text-brand-foreground flex flex-col">
       {/* Top Header Bar */}
       <header className="sticky top-0 z-40 w-full border-b-2 border-foreground/15 bg-card/95 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">

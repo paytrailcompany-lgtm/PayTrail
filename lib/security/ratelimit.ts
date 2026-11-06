@@ -143,6 +143,35 @@ export async function rateLimitReports(userId: string): Promise<RateLimitResult>
 }
 
 /**
+ * Admin Area Scanning & Brute-Force Rate Limiter
+ * 5 attempts per 60 seconds per IP
+ */
+export async function rateLimitAdmin(ip: string): Promise<RateLimitResult> {
+  return checkRateLimit(`admin:${ip}`, 5, 60);
+}
+
+/**
+ * Admin MFA Challenge Rate Limiter
+ * 3 attempts per 60 seconds per IP/Owner
+ */
+export async function rateLimitMfa(identifier: string): Promise<RateLimitResult> {
+  return checkRateLimit(`mfa:${identifier}`, 3, 60);
+}
+
+/**
+ * Progressive delay calculator for failed authentication attempts.
+ * Returns delay in milliseconds (e.g. 1st: 200ms, 2nd: 500ms, 3rd: 1200ms, 4th+: 2500ms).
+ * Throttles brute-force timing without triggering a hard denial-of-service lockout.
+ */
+export function calculateProgressiveDelayMs(failedAttempts: number): number {
+  if (failedAttempts <= 0) return 0;
+  if (failedAttempts === 1) return 200;
+  if (failedAttempts === 2) return 500;
+  if (failedAttempts === 3) return 1200;
+  return Math.min(5000, 1200 + (failedAttempts - 3) * 800);
+}
+
+/**
  * Reset memory store (for testing)
  */
 export function resetMemoryRateLimiter(): void {

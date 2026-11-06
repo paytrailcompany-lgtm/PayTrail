@@ -336,3 +336,272 @@ export async function sendReminderEmail(
     return { success: false, error: errorMsg };
   }
 }
+
+export interface WorkInquiryEmailParams {
+  creatorEmail: string;
+  creatorName: string;
+  creatorHandle: string;
+  brandName: string;
+  contactName: string;
+  contactEmail: string;
+  budgetINR?: number;
+  message: string;
+}
+
+/**
+ * Sends a work inquiry email from a brand or client to a creator via Resend.
+ */
+export async function sendWorkInquiryEmail(
+  params: WorkInquiryEmailParams
+): Promise<EmailSendResult> {
+  const apiKey = process.env.RESEND_API_KEY;
+  const fromEmail = process.env.RESEND_FROM_EMAIL || 'PayTrail Inquiries <notifications@paytrail.today>';
+
+  const budgetLine = params.budgetINR
+    ? `<p><strong>Proposed Budget:</strong> ₹${params.budgetINR.toLocaleString('en-IN')}</p>`
+    : '<p><strong>Proposed Budget:</strong> Open to discussion</p>';
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+      <head><meta charset="utf-8" /></head>
+      <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #0B0B0B; color: #F5F5F5; padding: 24px;">
+        <div style="max-width: 580px; margin: 0 auto; background-color: #141414; border: 1px solid #27272A; border-radius: 12px; padding: 28px;">
+          <div style="margin-bottom: 20px; border-bottom: 2px solid #FF5A1F; padding-bottom: 12px;">
+            <h2 style="color: #F5F5F5; margin: 0; font-size: 20px;">New Brand Sponsorship Inquiry</h2>
+            <p style="color: #929292; font-size: 13px; margin: 4px 0 0 0;">Received via your PayTrail Get Paid link (@${escapeHtml(params.creatorHandle)})</p>
+          </div>
+
+          <div style="font-size: 14px; line-height: 1.6; color: #D4D4D8; margin-bottom: 24px;">
+            <p>Hi <strong>${escapeHtml(params.creatorName)}</strong>,</p>
+            <p><strong>${escapeHtml(params.contactName)}</strong> from <strong>${escapeHtml(params.brandName)}</strong> has sent you a new collaboration inquiry:</p>
+            
+            <div style="background-color: #1E1E1E; border-left: 3px solid #FF5A1F; padding: 16px; border-radius: 6px; margin: 16px 0;">
+              <p style="margin: 0 0 8px 0;"><strong>Brand:</strong> ${escapeHtml(params.brandName)}</p>
+              <p style="margin: 0 0 8px 0;"><strong>Contact Name:</strong> ${escapeHtml(params.contactName)}</p>
+              <p style="margin: 0 0 8px 0;"><strong>Contact Email:</strong> <a href="mailto:${escapeHtml(params.contactEmail)}" style="color: #FF5A1F; text-decoration: underline;">${escapeHtml(params.contactEmail)}</a></p>
+              ${budgetLine}
+              <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #2E2E2E;">
+                <strong>Project Scope &amp; Message:</strong>
+                <p style="margin: 6px 0 0 0; white-space: pre-wrap; color: #E4E4E7;">${escapeHtml(params.message)}</p>
+              </div>
+            </div>
+
+            <p style="font-size: 13px; color: #929292;">
+              To reply, simply click reply to this email or write directly to <a href="mailto:${escapeHtml(params.contactEmail)}" style="color: #FF5A1F;">${escapeHtml(params.contactEmail)}</a>.
+            </p>
+          </div>
+
+          <div style="border-top: 1px solid #27272A; padding-top: 16px; font-size: 11px; color: #71717A; text-align: center;">
+            Sent securely via PayTrail &bull; Never chase a brand for payment again
+          </div>
+        </div>
+      </body>
+    </html>
+  `.trim();
+
+  const text = `
+New Brand Sponsorship Inquiry for @${params.creatorHandle}
+
+From: ${params.contactName} (${params.brandName})
+Contact Email: ${params.contactEmail}
+Proposed Budget: ${params.budgetINR ? `₹${params.budgetINR.toLocaleString('en-IN')}` : 'Open to discussion'}
+
+Message:
+${params.message}
+
+Reply directly to this email or write to ${params.contactEmail}.
+  `.trim();
+
+  // If in test or mock mode
+  if (!apiKey || apiKey === 're_123' || apiKey.startsWith('mock_') || process.env.NODE_ENV === 'test') {
+    return {
+      success: true,
+      messageId: `simulated-inquiry-${Date.now()}`,
+      mock: true,
+    };
+  }
+
+  try {
+    const resend = new Resend(apiKey);
+    const { data, error } = await resend.emails.send({
+      from: fromEmail,
+      to: [params.creatorEmail],
+      replyTo: `${params.contactName} <${params.contactEmail}>`,
+      subject: `New Brand Inquiry from ${params.brandName} (via PayTrail)`,
+      html,
+      text,
+    });
+
+    if (error) {
+      console.error('[Resend Inquiry Error]', error);
+      return { success: false, error: error.message };
+    }
+
+    return {
+      success: true,
+      messageId: data?.id,
+      mock: false,
+    };
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : 'Unknown inquiry email dispatch error';
+    return { success: false, error: errorMsg };
+  }
+}
+
+export interface BrandPortalNotificationParams {
+  type: 'change_request' | 'dispute' | 'payment_claimed';
+  creatorEmail: string;
+  creatorName: string;
+  invoiceNumber: string;
+  invoiceId: string;
+  brandName: string;
+  contactName: string;
+  contactEmail: string;
+  reason?: string;
+  utr?: string;
+  paidDate?: string;
+}
+
+/**
+ * Sends real-time email notification to creator when a brand takes action on their invoice portal
+ */
+export async function sendBrandPortalNotificationEmail(
+  params: BrandPortalNotificationParams
+): Promise<EmailSendResult> {
+  const apiKey = process.env.RESEND_API_KEY;
+  const fromEmail = process.env.RESEND_FROM_EMAIL || 'PayTrail <notifications@paytrail.today>';
+
+  let subject = '';
+  let heading = '';
+  let badgeText = '';
+  let bodyContent = '';
+
+  const invoiceUrl = `https://paytrail.today/invoices/${params.invoiceId}`;
+
+  if (params.type === 'change_request') {
+    subject = `Changes Requested: Invoice #${params.invoiceNumber} (${params.brandName})`;
+    heading = `Changes Requested on Invoice #${escapeHtml(params.invoiceNumber)}`;
+    badgeText = 'CHANGES REQUESTED';
+    bodyContent = `
+      <p style="margin: 0 0 12px 0;"><strong>From:</strong> ${escapeHtml(params.contactName)} (${escapeHtml(params.contactEmail)})</p>
+      <p style="margin: 0 0 8px 0;"><strong>Brand:</strong> ${escapeHtml(params.brandName)}</p>
+      <div style="background-color: #1A1A1A; border-left: 3px solid #FF5A1F; padding: 12px; margin: 12px 0; border-radius: 4px;">
+        <strong style="color: #F5F5F5;">Details / Correction Requested:</strong>
+        <p style="margin: 6px 0 0 0; color: #D4D4D8; white-space: pre-wrap;">${escapeHtml(params.reason || 'No specific details provided.')}</p>
+      </div>
+    `;
+  } else if (params.type === 'dispute') {
+    subject = `⚠️ Dispute Flagged: Invoice #${params.invoiceNumber} (${params.brandName})`;
+    heading = `Dispute Raised on Invoice #${escapeHtml(params.invoiceNumber)}`;
+    badgeText = 'DISPUTE RAISED';
+    bodyContent = `
+      <p style="margin: 0 0 12px 0;"><strong>From:</strong> ${escapeHtml(params.contactName)} (${escapeHtml(params.contactEmail)})</p>
+      <p style="margin: 0 0 8px 0;"><strong>Brand:</strong> ${escapeHtml(params.brandName)}</p>
+      <div style="background-color: #1A1A1A; border-left: 3px solid #EF4444; padding: 12px; margin: 12px 0; border-radius: 4px;">
+        <strong style="color: #EF4444;">Dispute Reason:</strong>
+        <p style="margin: 6px 0 0 0; color: #D4D4D8; white-space: pre-wrap;">${escapeHtml(params.reason || 'No specific details provided.')}</p>
+      </div>
+      <p style="font-size: 12px; color: #929292; margin-top: 8px;">
+        <em>Notice: Automated reminder emails for this invoice have been paused until this dispute is resolved.</em>
+      </p>
+    `;
+  } else if (params.type === 'payment_claimed') {
+    subject = `💰 Payment Reported: Invoice #${params.invoiceNumber} (${params.brandName})`;
+    heading = `Payment Reported for Invoice #${escapeHtml(params.invoiceNumber)}`;
+    badgeText = 'PAYMENT REPORTED';
+    bodyContent = `
+      <p style="margin: 0 0 8px 0;"><strong>Brand:</strong> ${escapeHtml(params.brandName)}</p>
+      <p style="margin: 0 0 8px 0;"><strong>Transaction UTR / Ref:</strong> <code style="font-family: monospace; background: #262626; padding: 2px 6px; border-radius: 4px; color: #10B981;">${escapeHtml(params.utr || 'N/A')}</code></p>
+      <p style="margin: 0 0 8px 0;"><strong>Reported Date:</strong> ${escapeHtml(params.paidDate || 'Today')}</p>
+      <p style="font-size: 13px; color: #F5F5F5; margin-top: 12px; background: #181818; padding: 10px; border-radius: 6px; border: 1px solid #27272A;">
+        👉 <strong>Action Required:</strong> Check your bank statement to verify receipt of funds. Once verified, click below to confirm receipt and mark the invoice paid.
+      </p>
+    `;
+  }
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <meta charset="utf-8">
+        <style>
+          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #0B0B0B; color: #F5F5F5; margin: 0; padding: 24px; }
+          .container { max-width: 560px; margin: 0 auto; background-color: #141414; border: 1px solid #262626; border-radius: 12px; padding: 28px; }
+          .btn { display: inline-block; background-color: #FF5A1F; color: #FFFFFF !important; text-decoration: none; font-weight: bold; padding: 10px 20px; border-radius: 8px; font-size: 14px; margin-top: 16px; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div style="margin-bottom: 20px; border-bottom: 1px solid #262626; padding-bottom: 16px; display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 18px; font-weight: bold; color: #F5F5F5;">Pay<span style="color: #FF5A1F;">Trail</span></span>
+            <span style="font-size: 10px; font-family: monospace; font-weight: bold; background: #262626; color: #A1A1AA; padding: 4px 8px; border-radius: 4px;">${badgeText}</span>
+          </div>
+
+          <h2 style="font-size: 18px; margin-top: 0; color: #F5F5F5;">${heading}</h2>
+          <p style="font-size: 14px; color: #A1A1AA;">Hi ${escapeHtml(params.creatorName)},</p>
+          <div style="font-size: 14px; color: #E4E4E7; line-height: 1.5;">
+            ${bodyContent}
+          </div>
+
+          <div style="text-align: center; margin-top: 24px;">
+            <a href="${invoiceUrl}" class="btn">View Invoice in Dashboard &rarr;</a>
+          </div>
+
+          <div style="border-top: 1px solid #262626; margin-top: 28px; padding-top: 16px; font-size: 11px; color: #71717A; text-align: center;">
+            Sent securely via PayTrail Brand Approval Portal
+          </div>
+        </div>
+      </body>
+    </html>
+  `.trim();
+
+  const text = `
+PayTrail Invoice Notification: ${badgeText}
+Invoice #${params.invoiceNumber} (${params.brandName})
+
+Hi ${params.creatorName},
+
+Brand action: ${params.type}
+Brand: ${params.brandName}
+Contact: ${params.contactName} (${params.contactEmail})
+${params.reason ? `Details: ${params.reason}` : ''}
+${params.utr ? `UTR: ${params.utr}` : ''}
+
+View Invoice in Dashboard: ${invoiceUrl}
+  `.trim();
+
+  if (!apiKey || apiKey === 're_123' || apiKey.startsWith('mock_') || process.env.NODE_ENV === 'test') {
+    return {
+      success: true,
+      messageId: `simulated-portal-notif-${Date.now()}`,
+      mock: true,
+    };
+  }
+
+  try {
+    const resend = new Resend(apiKey);
+    const { data, error } = await resend.emails.send({
+      from: fromEmail,
+      to: [params.creatorEmail],
+      replyTo: `${params.contactName} <${params.contactEmail}>`,
+      subject,
+      html,
+      text,
+    });
+
+    if (error) {
+      console.error('[Resend Portal Notif Error]', error);
+      return { success: false, error: error.message };
+    }
+
+    return {
+      success: true,
+      messageId: data?.id,
+      mock: false,
+    };
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : 'Portal notification email dispatch error';
+    return { success: false, error: errorMsg };
+  }
+}

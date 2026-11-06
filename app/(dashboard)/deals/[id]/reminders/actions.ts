@@ -4,12 +4,19 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import {
   selectBestContact,
+  selectBestWhatsAppContact,
   getDaysDiff,
   type EngineContact,
 } from '@/lib/reminder-engine';
 import { sendReminderEmail } from '@/lib/resend';
-import { decryptBankDetails } from '@/lib/security/encryption';
+import { decrypt, decryptBankDetails } from '@/lib/security/encryption';
 import { rateLimitReminders } from '@/lib/security/ratelimit';
+import { canAccessWhatsAppBusinessReminders } from '@/lib/plans';
+import {
+  sendWabaTemplateMessage,
+  buildWabaTemplateParameters,
+  type WabaTemplateKey,
+} from '@/lib/whatsapp/business-client';
 
 export interface ReminderActionResult {
   success?: boolean;
@@ -174,4 +181,213 @@ export async function sendManualReminderAction(
     success: true,
     message: `Reminder sent to ${recipientContact.name} (${roleLabel}: ${recipientContact.email})${sendResult.mock ? ' [Simulated in Dev]' : ''}.`,
   };
+}
+
+/**
+ * Triggers a manual WhatsApp reminder dispatch for a milestone via Creator's connected WABA
+ */
+export async function sendManualWhatsAppReminderAction(
+  milestoneId: string,
+  dealId: string
+): Promise<ReminderActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: 'Authentication required. Please log in.' };
+  }
+
+  // 1. Rate Limiting
+  const rateLimit = await rateLimitReminders(user.id);
+  if (!rateLimit.success) {
+    return {
+      error: 'Reminder dispatch limit reached. Please wait a minute before triggering more follow-ups.',
+    };
+  }
+
+  // 2. Fetch deal and brand
+  const { data: deal } = await supabase
+    .from('deals')
+    .select('id, brand_id, campaign_name, deliverables, status, brands(name)')
+    .eq('id', dealId)
+    .eq('user_id', user.id)
+    .single();
+
+  if (!deal) return { error: 'Deal not found.' };
+
+  // 3. Fetch milestone
+  const { data: milestone } = await supabase
+    .from('milestones')
+    .select('*')
+    .eq('id', milestoneId)
+    .eq('deal_id', deal.id)
+    .single();
+
+  if (!milestone) return { error: 'Milestone not found.' };
+
+  if (milestone.status === 'paid' || milestone.paid_amount_paise >= milestone.amount_paise) {
+    return { error: 'Milestone is already settled in full.' };
+  }
+
+  if (milestone.status === 'disputed' || deal.status === 'disputed') {
+    return { error: 'Deal is under dispute. Reminders are paused.' };
+  }
+
+  // 4. Fetch creator profile & check plan
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('full_name, business_name, plan')
+    .eq('id', user.id)
+    .single();
+
+  if (!canAccessWhatsAppBusinessReminders(profile?.plan)) {
+    return {
+      error:
+        'Official WhatsApp Business reminders are exclusive to Pro subscribers. Upgrade your plan to send WhatsApp follow-ups.',
+    };
+  }
+
+  // 5. Fetch WABA connection
+  const { data: wabaConn } = await supabase
+    .from('creator_waba_connections')
+    .select('*')
+    .eq('user_id', user.id)
+    .eq('connection_status', 'connected')
+    .single();
+
+  if (!wabaConn) {
+    return {
+      error:
+        'No active WhatsApp Business Account connected. Please connect your WABA in Settings -> Integrations -> WhatsApp Business.',
+    };
+  }
+
+  // 6. Fetch contacts & select best WhatsApp contact (finance preferred)
+  const { data: contactsData } = await supabase
+    .from('contacts')
+    .select('id, brand_id, name, role, email, phone')
+    .eq('brand_id', deal.brand_id)
+    .eq('user_id', user.id);
+
+  const recipient = selectBestWhatsAppContact((contactsData || []) as EngineContact[]);
+  if (!recipient || !recipient.phone) {
+    return {
+      error:
+        'No brand contact with a valid phone number was found. Please add a phone number for the brand finance contact.',
+    };
+  }
+
+  // 7. Check for invoice
+  const { data: invoice } = await supabase
+    .from('invoices')
+    .select('id, invoice_number')
+    .eq('deal_id', deal.id)
+    .or(`milestone_id.eq.${milestone.id},milestone_id.is.null`)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const today = new Date().toISOString().split('T')[0];
+  const daysDiff = getDaysDiff(today, milestone.due_date);
+  const templateKey: WabaTemplateKey =
+    daysDiff < 0
+      ? 'upcoming_payment'
+      : daysDiff === 0
+      ? 'payment_due_today'
+      : 'overdue_payment';
+
+  const brandName = (deal as any).brands?.name || 'Brand Partner';
+  const milestoneName = milestone.custom_label || milestone.label;
+  const amountFormatted = (milestone.amount_paise / 100).toLocaleString('en-IN');
+  const creatorName = profile?.full_name || profile?.business_name || 'Creator';
+
+  const params = buildWabaTemplateParameters(templateKey, {
+    brandName,
+    milestoneName,
+    amountFormatted,
+    dueDate: milestone.due_date,
+    invoiceNumber: invoice?.invoice_number || 'INV-PENDING',
+    creatorName,
+  });
+
+  const token = decrypt(wabaConn.encrypted_access_token);
+  const sendResult = await sendWabaTemplateMessage({
+    phoneNumberId: wabaConn.phone_number_id,
+    accessToken: token,
+    to: recipient.phone,
+    templateName: templateKey,
+    bodyParameters: params,
+  });
+
+  const idempotencyKey = `rem_wa_manual_${milestone.id}_${Date.now()}`;
+  await supabase.from('whatsapp_reminder_logs').insert({
+    user_id: user.id,
+    deal_id: deal.id,
+    milestone_id: milestone.id,
+    invoice_id: invoice?.id || null,
+    contact_id: recipient.id,
+    meta_message_id: sendResult.messageId || null,
+    recipient_phone: recipient.phone,
+    recipient_name: recipient.name || null,
+    brand_name: brandName,
+    template_name: templateKey,
+    idempotency_key: idempotencyKey,
+    status: sendResult.success ? 'sent' : 'failed',
+    error_message: sendResult.error || null,
+    scheduled_for: today,
+    sent_at: sendResult.success ? new Date().toISOString() : null,
+  });
+
+  if (!sendResult.success) {
+    return { error: `Failed to dispatch WhatsApp reminder: ${sendResult.error}` };
+  }
+
+  revalidatePath(`/deals/${deal.id}`);
+  return {
+    success: true,
+    message: `WhatsApp reminder dispatched to ${recipient.name} (${recipient.phone}).`,
+  };
+}
+
+/**
+ * Updates milestone reminder channel preference (Email, WhatsApp, or Email + WhatsApp)
+ */
+export async function updateMilestoneReminderChannelAction(
+  milestoneId: string,
+  dealId: string,
+  whatsappEnabled: boolean,
+  reminderChannel: 'email' | 'whatsapp' | 'email_whatsapp'
+): Promise<ReminderActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { error: 'Unauthorized' };
+
+  const { data: deal } = await supabase
+    .from('deals')
+    .select('id')
+    .eq('id', dealId)
+    .eq('user_id', user.id)
+    .single();
+
+  if (!deal) return { error: 'Deal not found.' };
+
+  const { error } = await supabase
+    .from('milestones')
+    .update({
+      whatsapp_enabled: whatsappEnabled,
+      reminder_channel: reminderChannel,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', milestoneId)
+    .eq('deal_id', dealId);
+
+  if (error) return { error: 'Failed to update reminder channel.' };
+
+  revalidatePath(`/deals/${dealId}`);
+  return { success: true, message: 'Milestone reminder preference updated.' };
 }

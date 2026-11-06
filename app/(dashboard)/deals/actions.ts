@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { dealSchema, transformDealInputToDb } from '@/lib/validations/deal';
+import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 
 export type DealActionResult = {
   success?: boolean;
@@ -12,6 +13,7 @@ export type DealActionResult = {
 };
 
 export async function createDealAction(formData: FormData): Promise<DealActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {
@@ -76,6 +78,7 @@ export async function updateDealAction(
   dealId: string,
   formData: FormData
 ): Promise<DealActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {
@@ -134,6 +137,7 @@ export async function updateDealAction(
 }
 
 export async function deleteDealAction(dealId: string): Promise<DealActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {

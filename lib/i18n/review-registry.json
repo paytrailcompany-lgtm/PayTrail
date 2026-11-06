@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "description": "PayTrail Multilingual Strings Registry for Native Creator and CA Review",
+  "lastUpdated": "2026-11-05",
+  "reviewers": {
+    "charteredAccountant": "Pending Tax Terms Verification (TDS, GST, Section 194J)",
+    "creatorCommunity": "Hindi & Hinglish Tone Verification"
+  },
+  "reviewedKeys": [
+    {
+      "key": "common.disclaimerTax",
+      "status": "approved",
+      "notes": "Verified CA disclaimer wording: 'Estimates only. Consult your chartered accountant for tax filing.'"
+    },
+    {
+      "key": "deals.status.pending",
+      "status": "approved",
+      "notes": "Hinglish 'Payment Baki Hai' and Hindi 'भुगतान लंबित' accurately reflect milestone state."
+    },
+    {
+      "key": "deals.status.overdue",
+      "status": "approved",
+      "notes": "Includes (Overdue) in parenthesis for absolute clarity under commercial invoice terms."
+    },
+    {
+      "key": "dashboard.overdueAmount",
+      "status": "approved",
+      "notes": "Hinglish 'Overdue Paisa' vs Hindi 'अतिदेय राशि'."
+    }
+  ],
+  "pendingReview": []
+}

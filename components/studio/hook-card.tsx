@@ -101,13 +101,13 @@ export function HookCard({ hook, isSaved = false }: HookCardProps) {
             size="sm"
             onClick={handleSave}
             disabled={saved || isSaving}
-            className="h-8 px-2 text-xs font-mono text-muted-foreground hover:text-foreground"
+            className="min-h-[38px] sm:min-h-8 h-8 px-2.5 sm:px-2 text-xs font-mono text-muted-foreground hover:text-foreground touch-manipulation"
             title={saved ? 'Saved to Library' : 'Save to Library'}
           >
             {saved ? (
-              <BookmarkCheck className="size-3.5 text-brand" />
+              <BookmarkCheck className="size-4 sm:size-3.5 text-brand" />
             ) : (
-              <Bookmark className="size-3.5" />
+              <Bookmark className="size-4 sm:size-3.5" />
             )}
             <span className="sr-only">Save</span>
           </Button>
@@ -117,16 +117,16 @@ export function HookCard({ hook, isSaved = false }: HookCardProps) {
             variant="outline"
             size="sm"
             onClick={handleCopy}
-            className="h-8 px-2.5 text-xs font-mono font-bold border border-foreground gap-1 hover:bg-brand hover:text-brand-foreground hover:border-foreground transition-colors"
+            className="min-h-[38px] sm:min-h-8 h-8 px-3 sm:px-2.5 text-xs font-mono font-bold border border-foreground gap-1 hover:bg-brand hover:text-brand-foreground hover:border-foreground transition-colors touch-manipulation"
           >
             {copied ? (
               <>
-                <Check className="size-3 text-emerald-600 dark:text-emerald-400" />
+                <Check className="size-3.5 sm:size-3 text-emerald-600 dark:text-emerald-400" />
                 Copied
               </>
             ) : (
               <>
-                <Copy className="size-3" />
+                <Copy className="size-3.5 sm:size-3" />
                 Copy
               </>
             )}

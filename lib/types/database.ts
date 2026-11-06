@@ -8,13 +8,38 @@ export type Json =
 
 export type ProfilePlan = 'free' | 'basic' | 'intermediate' | 'pro';
 export type ThemePreference = 'system' | 'light' | 'dark';
+export type LocalePreference = 'en' | 'hi' | 'hi-en';
 export type ContactRole = 'marketing' | 'finance' | 'agency' | 'manager';
 export type DealStatus = 'draft' | 'sent' | 'pending' | 'partially_paid' | 'overdue' | 'paid' | 'disputed';
 export type MilestoneLabel = 'advance' | 'on_posting' | 'on_completion' | 'custom';
 export type MilestoneStatus = 'pending' | 'partially_paid' | 'overdue' | 'paid' | 'disputed';
 export type InvoiceStatus = 'draft' | 'sent' | 'paid' | 'overdue' | 'cancelled';
+export type BrandApprovalStatus = 'pending' | 'approved' | 'changes_requested' | 'disputed' | 'payment_claimed' | 'paid';
 export type PaymentMethod = 'upi' | 'bank_transfer' | 'neft' | 'rtgs' | 'imps' | 'cheque' | 'other';
 export type ReminderStatus = 'scheduled' | 'sent' | 'failed' | 'cancelled';
+export type WabaConnectionStatus =
+  | 'connected'
+  | 'disconnected'
+  | 'expired'
+  | 'reauth_required'
+  | 'pending_verification';
+export type WabaTemplateStatus = 'APPROVED' | 'PENDING' | 'REJECTED' | 'PAUSED';
+export type WhatsAppReminderLogStatus =
+  | 'scheduled'
+  | 'queued'
+  | 'sent'
+  | 'delivered'
+  | 'read'
+  | 'failed'
+  | 'cancelled';
+export type ReminderChannel = 'email' | 'whatsapp' | 'email_whatsapp';
+
+export interface WabaConnectionSettings {
+  auto_send: boolean;
+  fallback_to_email: boolean;
+  quiet_hours_start: string;
+  quiet_hours_end: string;
+}
 
 export interface BankDetails {
   account_number: string;
@@ -25,7 +50,7 @@ export interface BankDetails {
 
 export interface ReminderStep {
   offset_days: number;
-  channel: 'email';
+  channel: 'email' | 'whatsapp' | 'email_whatsapp';
   template_id: string;
 }
 
@@ -34,6 +59,22 @@ export interface InvoiceLineItem {
   quantity: number;
   unit_price_paise: number;
   amount_paise: number;
+}
+
+export interface RateCardItem {
+  id: string;
+  title: string;
+  description?: string;
+  startingPriceINR: number;
+  deliverables?: string;
+}
+
+export interface PaymentClaim {
+  utr: string;
+  claimed_at: string;
+  expected_date?: string;
+  notes?: string;
+  contact_email?: string;
 }
 
 export interface Database {
@@ -52,8 +93,12 @@ export interface Database {
           bank_details: BankDetails | Json | null;
           plan: ProfilePlan;
           theme_preference: ThemePreference;
+          preferred_locale?: LocalePreference;
           timezone: string;
           onboarding_completed: boolean;
+          is_frozen: boolean;
+          frozen_reason: string | null;
+          frozen_at: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -69,8 +114,12 @@ export interface Database {
           bank_details?: BankDetails | Json | null;
           plan?: ProfilePlan;
           theme_preference?: ThemePreference;
+          preferred_locale?: LocalePreference;
           timezone?: string;
           onboarding_completed?: boolean;
+          is_frozen?: boolean;
+          frozen_reason?: string | null;
+          frozen_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -86,8 +135,12 @@ export interface Database {
           bank_details?: BankDetails | Json | null;
           plan?: ProfilePlan;
           theme_preference?: ThemePreference;
+          preferred_locale?: LocalePreference;
           timezone?: string;
           onboarding_completed?: boolean;
+          is_frozen?: boolean;
+          frozen_reason?: string | null;
+          frozen_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -218,6 +271,8 @@ export interface Database {
           status: MilestoneStatus;
           paid_amount_paise: number;
           paid_at: string | null;
+          whatsapp_enabled?: boolean;
+          reminder_channel?: ReminderChannel;
           created_at: string;
           updated_at: string;
         };
@@ -231,6 +286,8 @@ export interface Database {
           status?: MilestoneStatus;
           paid_amount_paise?: number;
           paid_at?: string | null;
+          whatsapp_enabled?: boolean;
+          reminder_channel?: ReminderChannel;
           created_at?: string;
           updated_at?: string;
         };
@@ -244,6 +301,8 @@ export interface Database {
           status?: MilestoneStatus;
           paid_amount_paise?: number;
           paid_at?: string | null;
+          whatsapp_enabled?: boolean;
+          reminder_channel?: ReminderChannel;
           created_at?: string;
           updated_at?: string;
         };
@@ -266,6 +325,8 @@ export interface Database {
           total_paise: number;
           pdf_url: string | null;
           status: InvoiceStatus;
+          brand_approval_status?: BrandApprovalStatus;
+          payment_claim?: PaymentClaim | Json | null;
           created_at: string;
           updated_at: string;
         };
@@ -285,6 +346,8 @@ export interface Database {
           total_paise: number;
           pdf_url?: string | null;
           status?: InvoiceStatus;
+          brand_approval_status?: BrandApprovalStatus;
+          payment_claim?: PaymentClaim | Json | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -304,6 +367,8 @@ export interface Database {
           total_paise?: number;
           pdf_url?: string | null;
           status?: InvoiceStatus;
+          brand_approval_status?: BrandApprovalStatus;
+          payment_claim?: PaymentClaim | Json | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -576,84 +641,6 @@ export interface Database {
         };
         Relationships: [];
       };
-      studio_guides: {
-        Row: {
-          id: string;
-          slug: string;
-          title: string;
-          topic: string;
-          summary: string;
-          body: string;
-          read_time_mins: number;
-          tier_required: 'free' | 'basic' | 'pro';
-          sort_order: number;
-          published: boolean;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          slug: string;
-          title: string;
-          topic: string;
-          summary: string;
-          body: string;
-          read_time_mins?: number;
-          tier_required?: 'free' | 'basic' | 'pro';
-          sort_order?: number;
-          published?: boolean;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          slug?: string;
-          title?: string;
-          topic?: string;
-          summary?: string;
-          body?: string;
-          read_time_mins?: number;
-          tier_required?: 'free' | 'basic' | 'pro';
-          sort_order?: number;
-          published?: boolean;
-          created_at?: string;
-        };
-        Relationships: [];
-      };
-      studio_hooks: {
-        Row: {
-          id: string;
-          text: string;
-          is_template: boolean;
-          niche: string;
-          platform: string;
-          goal: string;
-          style: string;
-          tier_required: 'free' | 'basic' | 'pro';
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          text: string;
-          is_template?: boolean;
-          niche: string;
-          platform: string;
-          goal: string;
-          style: string;
-          tier_required?: 'free' | 'basic' | 'pro';
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          text?: string;
-          is_template?: boolean;
-          niche?: string;
-          platform?: string;
-          goal?: string;
-          style?: string;
-          tier_required?: 'free' | 'basic' | 'pro';
-          created_at?: string;
-        };
-        Relationships: [];
-      };
       studio_folders: {
         Row: {
           id: string;
@@ -765,11 +752,657 @@ export interface Database {
         };
         Relationships: [];
       };
+      creator_link_pages: {
+        Row: {
+          id: string;
+          user_id: string;
+          handle: string;
+          is_enabled: boolean;
+          display_name: string;
+          bio: string | null;
+          avatar_url: string | null;
+          upi_id: string | null;
+          show_upi: boolean;
+          rate_card: Json;
+          noindex: boolean;
+          hide_branding: boolean;
+          view_count: number;
+          moderation_flagged: boolean;
+          moderation_reason: string | null;
+          moderated_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          handle: string;
+          is_enabled?: boolean;
+          display_name: string;
+          bio?: string | null;
+          avatar_url?: string | null;
+          upi_id?: string | null;
+          show_upi?: boolean;
+          rate_card?: Json;
+          noindex?: boolean;
+          hide_branding?: boolean;
+          view_count?: number;
+          moderation_flagged?: boolean;
+          moderation_reason?: string | null;
+          moderated_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          handle?: string;
+          is_enabled?: boolean;
+          display_name?: string;
+          bio?: string | null;
+          avatar_url?: string | null;
+          upi_id?: string | null;
+          show_upi?: boolean;
+          rate_card?: Json;
+          noindex?: boolean;
+          hide_branding?: boolean;
+          view_count?: number;
+          moderation_flagged?: boolean;
+          moderation_reason?: string | null;
+          moderated_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      link_page_abuse_reports: {
+        Row: {
+          id: string;
+          handle: string;
+          reason: string;
+          details: string | null;
+          reporter_ip_hash: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          handle: string;
+          reason: string;
+          details?: string | null;
+          reporter_ip_hash: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          handle?: string;
+          reason?: string;
+          details?: string | null;
+          reporter_ip_hash?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      creator_whatsapp_accounts: {
+        Row: {
+          id: string;
+          user_id: string;
+          phone: string;
+          is_verified: boolean;
+          verification_code_hash: string | null;
+          code_expires_at: string | null;
+          consent_given_at: string | null;
+          is_opted_out: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          phone: string;
+          is_verified?: boolean;
+          verification_code_hash?: string | null;
+          code_expires_at?: string | null;
+          consent_given_at?: string | null;
+          is_opted_out?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          phone?: string;
+          is_verified?: boolean;
+          verification_code_hash?: string | null;
+          code_expires_at?: string | null;
+          consent_given_at?: string | null;
+          is_opted_out?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      whatsapp_deal_sessions: {
+        Row: {
+          id: string;
+          user_id: string;
+          phone: string;
+          session_type: 'voice_deal' | 'text_deal';
+          extracted_data: Json;
+          transcript_snippet: string | null;
+          status: 'pending_confirmation' | 'confirmed' | 'cancelled' | 'expired';
+          created_deal_id: string | null;
+          created_at: string;
+          expires_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          phone: string;
+          session_type?: 'voice_deal' | 'text_deal';
+          extracted_data: Json;
+          transcript_snippet?: string | null;
+          status?: 'pending_confirmation' | 'confirmed' | 'cancelled' | 'expired';
+          created_deal_id?: string | null;
+          created_at?: string;
+          expires_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          phone?: string;
+          session_type?: 'voice_deal' | 'text_deal';
+          extracted_data?: Json;
+          transcript_snippet?: string | null;
+          status?: 'pending_confirmation' | 'confirmed' | 'cancelled' | 'expired';
+          created_deal_id?: string | null;
+          created_at?: string;
+          expires_at?: string;
+        };
+        Relationships: [];
+      };
+      invoice_portal_tokens: {
+        Row: {
+          id: string;
+          invoice_id: string;
+          user_id: string;
+          token_hash: string;
+          expires_at: string;
+          is_revoked: boolean;
+          last_accessed_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          invoice_id: string;
+          user_id: string;
+          token_hash: string;
+          expires_at?: string;
+          is_revoked?: boolean;
+          last_accessed_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          invoice_id?: string;
+          user_id?: string;
+          token_hash?: string;
+          expires_at?: string;
+          is_revoked?: boolean;
+          last_accessed_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      invoice_portal_activities: {
+        Row: {
+          id: string;
+          invoice_id: string;
+          portal_token_id: string | null;
+          activity_type:
+            | 'viewed'
+            | 'approved'
+            | 'changes_requested'
+            | 'dispute_raised'
+            | 'payment_claimed'
+            | 'payment_confirmed'
+            | 'payment_rejected';
+          details: Json;
+          ip_hash: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          invoice_id: string;
+          portal_token_id?: string | null;
+          activity_type:
+            | 'viewed'
+            | 'approved'
+            | 'changes_requested'
+            | 'dispute_raised'
+            | 'payment_claimed'
+            | 'payment_confirmed'
+            | 'payment_rejected';
+          details?: Json;
+          ip_hash?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          invoice_id?: string;
+          portal_token_id?: string | null;
+          activity_type?:
+            | 'viewed'
+            | 'approved'
+            | 'changes_requested'
+            | 'dispute_raised'
+            | 'payment_claimed'
+            | 'payment_confirmed'
+            | 'payment_rejected';
+          details?: Json;
+          ip_hash?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      creator_waba_connections: {
+        Row: {
+          id: string;
+          user_id: string;
+          waba_id: string;
+          phone_number_id: string;
+          phone_number: string;
+          business_name: string;
+          encrypted_access_token: string;
+          connection_status: WabaConnectionStatus;
+          quality_rating: string | null;
+          verified_name: string | null;
+          code_verification_status: string | null;
+          settings: WabaConnectionSettings | Json;
+          last_verified_at: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          waba_id: string;
+          phone_number_id: string;
+          phone_number: string;
+          business_name: string;
+          encrypted_access_token: string;
+          connection_status?: WabaConnectionStatus;
+          quality_rating?: string | null;
+          verified_name?: string | null;
+          code_verification_status?: string | null;
+          settings?: WabaConnectionSettings | Json;
+          last_verified_at?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          waba_id?: string;
+          phone_number_id?: string;
+          phone_number?: string;
+          business_name?: string;
+          encrypted_access_token?: string;
+          connection_status?: WabaConnectionStatus;
+          quality_rating?: string | null;
+          verified_name?: string | null;
+          code_verification_status?: string | null;
+          settings?: WabaConnectionSettings | Json;
+          last_verified_at?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      waba_templates: {
+        Row: {
+          id: string;
+          user_id: string;
+          waba_id: string;
+          template_name: string;
+          language: string;
+          category: string;
+          status: WabaTemplateStatus;
+          body_text: string;
+          variables_schema: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          waba_id: string;
+          template_name: string;
+          language?: string;
+          category?: string;
+          status?: WabaTemplateStatus;
+          body_text: string;
+          variables_schema?: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          waba_id?: string;
+          template_name?: string;
+          language?: string;
+          category?: string;
+          status?: WabaTemplateStatus;
+          body_text?: string;
+          variables_schema?: Json;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      whatsapp_reminder_logs: {
+        Row: {
+          id: string;
+          user_id: string;
+          deal_id: string;
+          milestone_id: string;
+          invoice_id: string | null;
+          contact_id: string | null;
+          meta_message_id: string | null;
+          recipient_phone: string;
+          recipient_name: string | null;
+          brand_name: string | null;
+          template_name: string;
+          idempotency_key: string;
+          status: WhatsAppReminderLogStatus;
+          error_message: string | null;
+          retry_count: number;
+          scheduled_for: string;
+          sent_at: string | null;
+          delivered_at: string | null;
+          read_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          deal_id: string;
+          milestone_id: string;
+          invoice_id?: string | null;
+          contact_id?: string | null;
+          meta_message_id?: string | null;
+          recipient_phone: string;
+          recipient_name?: string | null;
+          brand_name?: string | null;
+          template_name: string;
+          idempotency_key: string;
+          status: WhatsAppReminderLogStatus;
+          error_message?: string | null;
+          retry_count?: number;
+          scheduled_for: string;
+          sent_at?: string | null;
+          delivered_at?: string | null;
+          read_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          deal_id?: string;
+          milestone_id?: string;
+          invoice_id?: string | null;
+          contact_id?: string | null;
+          meta_message_id?: string | null;
+          recipient_phone?: string;
+          recipient_name?: string | null;
+          brand_name?: string | null;
+          template_name?: string;
+          idempotency_key?: string;
+          status?: WhatsAppReminderLogStatus;
+          error_message?: string | null;
+          retry_count?: number;
+          scheduled_for?: string;
+          sent_at?: string | null;
+          delivered_at?: string | null;
+          read_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      owner_identity: {
+        Row: {
+          is_singleton: boolean;
+          owner_user_id: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          is_singleton?: boolean;
+          owner_user_id: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          is_singleton?: boolean;
+          owner_user_id?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      admin_settings: {
+        Row: {
+          is_singleton: boolean;
+          whatsapp_kill_switch: boolean;
+          reminders_kill_switch: boolean;
+          maintenance_mode: boolean;
+          announcement_banner: Json | null;
+          feature_flags: Json;
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          is_singleton?: boolean;
+          whatsapp_kill_switch?: boolean;
+          reminders_kill_switch?: boolean;
+          maintenance_mode?: boolean;
+          announcement_banner?: Json | null;
+          feature_flags?: Json;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          is_singleton?: boolean;
+          whatsapp_kill_switch?: boolean;
+          reminders_kill_switch?: boolean;
+          maintenance_mode?: boolean;
+          announcement_banner?: Json | null;
+          feature_flags?: Json;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      admin_blocked_attempts: {
+        Row: {
+          id: string;
+          ip_address: string;
+          attempt_type: string;
+          path: string;
+          user_agent: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          ip_address: string;
+          attempt_type?: string;
+          path: string;
+          user_agent?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          ip_address?: string;
+          attempt_type?: string;
+          path?: string;
+          user_agent?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      studio_guides: {
+        Row: {
+          id: string;
+          slug: string;
+          title: string;
+          topic: string;
+          summary: string;
+          body: string;
+          read_time_mins: number;
+          tier_required: 'free' | 'basic' | 'pro';
+          sort_order: number;
+          status: 'draft' | 'published' | 'archived';
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          slug: string;
+          title: string;
+          topic?: string;
+          summary: string;
+          body: string;
+          read_time_mins?: number;
+          tier_required?: 'free' | 'basic' | 'pro';
+          sort_order?: number;
+          status?: 'draft' | 'published' | 'archived';
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          slug?: string;
+          title?: string;
+          topic?: string;
+          summary?: string;
+          body?: string;
+          read_time_mins?: number;
+          tier_required?: 'free' | 'basic' | 'pro';
+          sort_order?: number;
+          status?: 'draft' | 'published' | 'archived';
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      studio_hooks: {
+        Row: {
+          id: string;
+          hook_key: string | null;
+          text: string;
+          is_template: boolean;
+          niche: string;
+          platform: string;
+          goal: string;
+          style: string;
+          tier_required: 'free' | 'basic' | 'pro';
+          status: 'draft' | 'published' | 'archived';
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          hook_key?: string | null;
+          text: string;
+          is_template?: boolean;
+          niche?: string;
+          platform?: string;
+          goal?: string;
+          style?: string;
+          tier_required?: 'free' | 'basic' | 'pro';
+          status?: 'draft' | 'published' | 'archived';
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          hook_key?: string | null;
+          text?: string;
+          is_template?: boolean;
+          niche?: string;
+          platform?: string;
+          goal?: string;
+          style?: string;
+          tier_required?: 'free' | 'basic' | 'pro';
+          status?: 'draft' | 'published' | 'archived';
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      support_inquiries: {
+        Row: {
+          id: string;
+          user_id: string | null;
+          name: string;
+          email: string;
+          subject: string;
+          message: string;
+          status: 'open' | 'replied' | 'closed';
+          reply_notes: string | null;
+          replied_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string | null;
+          name: string;
+          email: string;
+          subject: string;
+          message: string;
+          status?: 'open' | 'replied' | 'closed';
+          reply_notes?: string | null;
+          replied_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string | null;
+          name?: string;
+          email?: string;
+          subject?: string;
+          message?: string;
+          status?: 'open' | 'replied' | 'closed';
+          reply_notes?: string | null;
+          replied_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
     };
     Functions: {
+      is_owner: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
+      };
+      anonymize_audit_log_user: {
+        Args: {
+          target_user_id: string;
+        };
+        Returns: void;
+      };
+      increment_link_page_views: {
+        Args: {
+          p_handle: string;
+        };
+        Returns: void;
+      };
       anonymize_and_deactivate_creator_account: {
         Args: {
           target_user_id: string;

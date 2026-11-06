@@ -8,6 +8,8 @@ import { usePathname } from 'next/navigation';
 import { signOutAction } from '@/app/(auth)/actions';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
+import { LocaleSwitcher } from '@/components/shared/locale-switcher';
+import { useLocale } from '@/components/providers/locale-provider';
 import {
   LayoutDashboard,
   Building2,
@@ -36,7 +38,9 @@ export interface NavbarProps {
 }
 
 interface NavItem {
+  id: 'dashboard' | 'brandsAndContacts' | 'deals' | 'invoices' | 'viralStudio' | 'designSystem';
   label: string;
+  shortLabel: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   isStudio?: boolean;
@@ -45,38 +49,50 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   {
+    id: 'dashboard',
     label: 'Dashboard',
+    shortLabel: 'Home',
     href: '/dashboard',
     icon: LayoutDashboard,
     isActive: (pathname: string) => pathname === '/dashboard',
   },
   {
+    id: 'brandsAndContacts',
     label: 'Brands & Contacts',
+    shortLabel: 'Brands',
     href: '/brands',
     icon: Building2,
     isActive: (pathname: string) => pathname === '/brands' || pathname.startsWith('/brands/'),
   },
   {
+    id: 'deals',
     label: 'Deals',
+    shortLabel: 'Deals',
     href: '/deals',
     icon: Briefcase,
     isActive: (pathname: string) => pathname === '/deals' || pathname.startsWith('/deals/'),
   },
   {
+    id: 'invoices',
     label: 'Invoices',
+    shortLabel: 'Invoices',
     href: '/invoices',
     icon: Receipt,
     isActive: (pathname: string) => pathname === '/invoices' || pathname.startsWith('/invoices/'),
   },
   {
+    id: 'viralStudio',
     label: 'Viral Studio',
+    shortLabel: 'Studio',
     href: '/studio',
     icon: Sparkles,
     isStudio: true,
     isActive: (pathname: string) => pathname === '/studio' || pathname.startsWith('/studio/'),
   },
   {
+    id: 'designSystem',
     label: 'Design System',
+    shortLabel: 'Design',
     href: '/design-system',
     icon: Palette,
     isActive: (pathname: string) => pathname === '/design-system',
@@ -85,6 +101,7 @@ const NAV_ITEMS: NavItem[] = [
 
 export function Navbar({ user, profile }: NavbarProps) {
   const pathname = usePathname();
+  const { t } = useLocale();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Auto-close mobile drawer whenever route changes
@@ -155,7 +172,7 @@ export function Navbar({ user, profile }: NavbarProps) {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  'group relative flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150 whitespace-nowrap select-none',
+                  'group relative flex items-center gap-1.5 lg:gap-2 px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150 whitespace-nowrap select-none',
                   active
                     ? 'bg-card dark:bg-[#181818] text-foreground font-semibold shadow-xs border border-border/80 dark:border-white/[0.1]'
                     : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70 dark:hover:bg-white/[0.04]'
@@ -169,19 +186,20 @@ export function Navbar({ user, profile }: NavbarProps) {
                       : 'text-muted-foreground group-hover:text-foreground'
                   )}
                 />
-                <span>{item.label}</span>
+                <span className="hidden lg:inline">{t(`nav.${item.id}`) || item.label}</span>
+                <span className="inline lg:hidden">{item.shortLabel}</span>
 
                 {/* Studio Pill Indicator */}
                 {item.isStudio && (
                   <span
                     className={cn(
-                      'ml-0.5 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-widest leading-none border transition-colors',
+                      'hidden xl:inline-block ml-0.5 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-widest leading-none border transition-colors',
                       active
                         ? 'bg-brand text-brand-foreground border-transparent shadow-xs'
                         : 'bg-brand/10 text-brand border-brand/30 dark:bg-brand/15 dark:border-brand/40'
                     )}
                   >
-                    Studio
+                    {t('nav.studioPill') || 'STUDIO'}
                   </span>
                 )}
               </Link>
@@ -193,10 +211,13 @@ export function Navbar({ user, profile }: NavbarProps) {
         {/* C. Right-Side Utility Section                                             */}
         {/* ========================================================================= */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* 1. Display / Theme Mode Toggle */}
+          {/* 1. Language / Locale Switcher */}
+          <LocaleSwitcher variant="dropdown" />
+
+          {/* 2. Display / Theme Mode Toggle */}
           <ThemeToggle variant="dropdown" />
 
-          {/* 2. Vertical Divider */}
+          {/* 3. Vertical Divider */}
           <div className="hidden sm:block h-5 w-px bg-border/70 dark:bg-white/[0.08] mx-0.5" />
 
           {/* 3. User Avatar & Identity (Links to Settings) */}
@@ -222,7 +243,7 @@ export function Navbar({ user, profile }: NavbarProps) {
           {/* 4. Settings Quick Action Button */}
           <Link
             href="/settings"
-            className="size-8 rounded-lg border border-border/60 dark:border-white/[0.08] bg-secondary/30 dark:bg-white/[0.02] hover:bg-secondary dark:hover:bg-white/[0.08] text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors"
+            className="hidden sm:flex size-8 rounded-lg border border-border/60 dark:border-white/[0.08] bg-secondary/30 dark:bg-white/[0.02] hover:bg-secondary dark:hover:bg-white/[0.08] text-muted-foreground hover:text-foreground items-center justify-center transition-colors"
             title="Settings & Automated Reminder Rules"
             aria-label="Settings"
           >
@@ -230,7 +251,7 @@ export function Navbar({ user, profile }: NavbarProps) {
           </Link>
 
           {/* 5. Sign Out Action Button */}
-          <form action={signOutAction} className="inline-flex">
+          <form action={signOutAction} className="hidden md:inline-flex">
             <Button
               type="submit"
               variant="ghost"
@@ -247,7 +268,7 @@ export function Navbar({ user, profile }: NavbarProps) {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="md:hidden size-8 rounded-lg border border-border/70 dark:border-white/[0.08] bg-secondary/50 dark:bg-white/[0.03] text-foreground flex items-center justify-center hover:bg-secondary transition-colors ml-1"
+            className="md:hidden size-11 sm:size-8 rounded-lg border border-border/70 dark:border-white/[0.08] bg-secondary/50 dark:bg-white/[0.03] text-foreground flex items-center justify-center hover:bg-secondary transition-colors ml-1 touch-manipulation"
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileMenuOpen}
           >
@@ -302,12 +323,12 @@ export function Navbar({ user, profile }: NavbarProps) {
                 >
                   <div className="flex items-center gap-2.5">
                     <Icon className={cn('size-4', active ? 'text-brand' : 'text-muted-foreground')} />
-                    <span>{item.label}</span>
+                    <span>{t(`nav.${item.id}`) || item.label}</span>
                   </div>
 
                   {item.isStudio ? (
                     <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-widest bg-brand/15 text-brand border border-brand/30">
-                      Studio
+                      {t('nav.studioPill') || 'STUDIO'}
                     </span>
                   ) : (
                     <ChevronRight className="size-3.5 text-muted-foreground/60" />
@@ -325,7 +346,7 @@ export function Navbar({ user, profile }: NavbarProps) {
               className="flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
             >
               <Settings className="size-3.5" />
-              <span>Settings</span>
+              <span>{t('nav.settings') || 'Settings'}</span>
             </Link>
 
             <form action={signOutAction}>
@@ -336,7 +357,7 @@ export function Navbar({ user, profile }: NavbarProps) {
                 className="text-xs text-muted-foreground hover:text-destructive gap-1.5 h-8 px-2"
               >
                 <LogOut className="size-3.5" />
-                <span>Sign out</span>
+                <span>{t('nav.signOut') || 'Sign out'}</span>
               </Button>
             </form>
           </div>

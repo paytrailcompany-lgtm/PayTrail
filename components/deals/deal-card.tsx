@@ -78,10 +78,10 @@ export function DealCard({ deal }: DealCardProps) {
 
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="inline-flex size-7 items-center justify-center rounded-md text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100 dark:hover:text-zinc-200 dark:hover:bg-zinc-800 transition-colors"
+              className="inline-flex size-10 sm:size-7 items-center justify-center rounded-md text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100 dark:hover:text-zinc-200 dark:hover:bg-zinc-800 transition-colors touch-manipulation"
               aria-label="Deal options"
             >
-              <MoreVertical className="size-3.5" />
+              <MoreVertical className="size-4 sm:size-3.5" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="text-xs">
               <DropdownMenuItem
@@ -144,18 +144,18 @@ export function DealCard({ deal }: DealCardProps) {
         <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
           <Link
             href={`/brands/${deal.brand_id}`}
-            className="text-[11px] text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300 inline-flex items-center gap-1"
+            className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 py-1 touch-manipulation transition-colors"
           >
-            <Building2 className="size-3" />
+            <Building2 className="size-3.5" />
             <span>Brand Profile</span>
           </Link>
 
           <Link
             href={`/deals/${deal.id}`}
-            className="text-xs font-medium text-zinc-900 dark:text-zinc-100 hover:underline inline-flex items-center gap-1"
+            className="text-xs font-semibold text-foreground hover:text-brand-dark dark:hover:text-brand inline-flex items-center gap-1.5 py-1 touch-manipulation transition-colors"
           >
             <span>Milestones & Invoices</span>
-            <ArrowRight className="size-3" />
+            <ArrowRight className="size-3.5" />
           </Link>
         </div>
       </div>

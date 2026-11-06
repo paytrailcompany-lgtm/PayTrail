@@ -85,7 +85,7 @@ export type TaxAndBankSettingsFormValues = z.infer<typeof taxAndBankSettingsSche
 
 export const reminderStepConfigSchema = z.object({
   offset_days: z.number().int().min(-30).max(60),
-  channel: z.literal('email'),
+  channel: z.enum(['email', 'whatsapp', 'email_whatsapp']),
   template_id: z.string().min(1),
   enabled: z.boolean().default(true),
 });

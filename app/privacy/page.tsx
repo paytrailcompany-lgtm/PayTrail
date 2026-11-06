@@ -8,19 +8,19 @@ export const metadata = {
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen bg-[#FAF7F2] dark:bg-[#0A0A0A] py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-dvh bg-background text-foreground py-6 sm:py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Navigation Back */}
         <Link
           href="/"
-          className="inline-flex items-center text-xs font-semibold text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 transition-colors"
+          className="inline-flex items-center text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors min-h-[44px] sm:min-h-0 touch-manipulation"
         >
           <ArrowLeft className="mr-1.5 size-3.5" />
           Back to PayTrail
         </Link>
 
         {/* Main Document Container */}
-        <div className="bg-white dark:bg-zinc-900 p-8 sm:p-12 rounded-xl border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-8 text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed">
+        <div className="bg-card text-foreground p-5 sm:p-12 rounded-xl border border-border shadow-xs space-y-8 text-sm leading-relaxed">
           {/* Header */}
           <div className="space-y-2 pb-6 border-b border-zinc-200 dark:border-zinc-800">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 mb-2">

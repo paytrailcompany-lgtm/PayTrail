@@ -119,10 +119,10 @@ export function PaymentHistory({ payments, dealId }: PaymentHistoryProps) {
                     setDeleteId(payment.id);
                     setDeletingMilestoneId(payment.milestone_id);
                   }}
-                  className="size-7 text-zinc-400 hover:text-red-600"
+                  className="size-10 sm:size-7 text-zinc-400 hover:text-red-600 touch-manipulation"
                   title="Delete payment record"
                 >
-                  <Trash2 className="size-3.5" />
+                  <Trash2 className="size-4 sm:size-3.5" />
                 </Button>
               </div>
             </div>
@@ -148,7 +148,7 @@ export function PaymentHistory({ payments, dealId }: PaymentHistoryProps) {
               variant="outline"
               size="sm"
               onClick={() => setDeleteId(null)}
-              className="h-8 text-xs font-medium"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-medium touch-manipulation"
             >
               Cancel
             </Button>
@@ -158,7 +158,7 @@ export function PaymentHistory({ payments, dealId }: PaymentHistoryProps) {
               size="sm"
               disabled={isDeleting}
               onClick={handleDelete}
-              className="h-8 text-xs font-medium bg-red-600 hover:bg-red-700 text-white"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-medium bg-red-600 hover:bg-red-700 text-white touch-manipulation"
             >
               {isDeleting ? (
                 <>

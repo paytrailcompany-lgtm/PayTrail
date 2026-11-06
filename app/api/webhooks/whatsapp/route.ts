@@ -3,6 +3,8 @@ import { verifyWhatsAppSignature, recordProcessedWebhook } from '@/lib/security/
 import { createServiceClient } from '@/lib/supabase/service';
 import { logger } from '@/lib/logger';
 import { sendSecurityAlert } from '@/lib/security/alerts';
+import { processIncomingWhatsAppMessage } from '@/lib/whatsapp/message-handler';
+import type { WhatsAppReminderLogStatus, Database } from '@/lib/types/database';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,6 +72,7 @@ export async function POST(request: NextRequest) {
         const value = change.value || {};
         const statuses = value.statuses || [];
 
+        // 1. Process delivery & read receipts
         for (const status of statuses) {
           const messageId = status.id;
           const statusType = status.status; // 'sent' | 'delivered' | 'read' | 'failed'
@@ -97,7 +100,50 @@ export async function POST(request: NextRequest) {
               })
               .eq('message_id', messageId);
 
+            // Update delivery status in whatsapp_reminder_logs ledger (Creator WABA Reminders)
+            type LogUpdate = Database['public']['Tables']['whatsapp_reminder_logs']['Update'];
+            const logUpdates: LogUpdate = {
+              status: statusType as WhatsAppReminderLogStatus,
+              updated_at: new Date().toISOString(),
+            };
+            if (statusType === 'sent') logUpdates.sent_at = new Date().toISOString();
+            if (statusType === 'delivered') logUpdates.delivered_at = new Date().toISOString();
+            if (statusType === 'read') logUpdates.read_at = new Date().toISOString();
+            if (statusType === 'failed') {
+              logUpdates.error_message =
+                status.errors?.[0]?.title ||
+                status.errors?.[0]?.message ||
+                'Message delivery failed';
+            }
+
+            await supabase
+              .from('whatsapp_reminder_logs')
+              .update(logUpdates)
+              .eq('meta_message_id', messageId);
+
             logger.info('WhatsApp message status updated', { messageId, status: statusType });
+          }
+        }
+
+        // 2. Process incoming creator messages (Voice notes, Text briefs, Quick-replies)
+        const messages = value.messages || [];
+        for (const message of messages) {
+          const messageId = message.id;
+          if (messageId) {
+            const uniqueMsgKey = `wa_msg_${messageId}`;
+            const { isDuplicate } = await recordProcessedWebhook(
+              'whatsapp',
+              uniqueMsgKey,
+              `incoming.${message.type}`,
+              rawBody
+            );
+
+            if (isDuplicate) {
+              logger.info('Duplicate WhatsApp incoming message skipped', { messageId });
+              continue;
+            }
+
+            await processIncomingWhatsAppMessage(message);
           }
         }
       }

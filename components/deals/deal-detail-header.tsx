@@ -56,10 +56,10 @@ export function DealDetailHeader({ deal }: DealDetailHeaderProps) {
             </h1>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               href={`/deals/${deal.id}/edit`}
-              className="inline-flex items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-900 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors shadow-2xs h-9"
+              className="inline-flex items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3.5 py-2 sm:px-3 sm:py-1.5 text-xs font-medium text-zinc-900 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors shadow-2xs min-h-[44px] sm:min-h-9 touch-manipulation"
             >
               <Edit2 className="size-3.5 mr-1.5" />
               Edit Deal
@@ -68,7 +68,7 @@ export function DealDetailHeader({ deal }: DealDetailHeaderProps) {
               variant="outline"
               size="sm"
               onClick={() => setDeleteOpen(true)}
-              className="h-9 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 border-zinc-200 dark:border-zinc-800"
+              className="min-h-[44px] sm:min-h-9 px-3.5 sm:px-3 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 border-zinc-200 dark:border-zinc-800 touch-manipulation"
             >
               <Trash2 className="size-3.5 mr-1.5" />
               Delete

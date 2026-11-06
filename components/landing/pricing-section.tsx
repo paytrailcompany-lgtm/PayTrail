@@ -39,7 +39,7 @@ export function PricingSection() {
                 type="button"
                 onClick={() => setBillingCycle('monthly')}
                 className={cn(
-                  'px-4 py-2 rounded-lg text-xs font-bold transition-all',
+                  'px-4 py-2 rounded-lg text-xs font-bold transition-all min-h-[40px] touch-manipulation',
                   billingCycle === 'monthly'
                     ? 'bg-foreground text-background shadow-xs'
                     : 'text-foreground/70 hover:text-foreground'
@@ -51,7 +51,7 @@ export function PricingSection() {
                 type="button"
                 onClick={() => setBillingCycle('yearly')}
                 className={cn(
-                  'px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5',
+                  'px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 min-h-[40px] touch-manipulation',
                   billingCycle === 'yearly'
                     ? 'bg-foreground text-background shadow-xs'
                     : 'text-foreground/70 hover:text-foreground'
@@ -136,7 +136,7 @@ export function PricingSection() {
                       {plan.features.map((feature, idx) => (
                         <li key={idx} className="flex items-start gap-2.5">
                           {feature.included ? (
-                            <div className="size-4 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-300 flex items-center justify-center shrink-0 mt-0.5">
+                            <div className="size-4 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
                               <Check className="size-2.5 stroke-[3]" />
                             </div>
                           ) : (
@@ -173,7 +173,7 @@ export function PricingSection() {
                         variant: isMiddlePopular ? 'brand' : 'neo',
                         size: 'lg',
                       }),
-                      'w-full font-bold justify-center gap-2'
+                      'w-full font-bold justify-center gap-2 min-h-[48px] touch-manipulation'
                     )}
                   >
                     {plan.ctaText}
@@ -190,6 +190,9 @@ export function PricingSection() {
           <p>
             No hidden fees. Cancel anytime. Prices in INR, exclusive of 18% GST.
           </p>
+          <p className="text-[11px] text-brand-dark font-semibold">
+            WhatsApp message limits apply. Messages are sent through the official WhatsApp Business Platform.
+          </p>
           <p className="text-[11px] text-muted-foreground/80">
             GST invoices with your business GSTIN are automatically provided for input tax credit.
           </p>
@@ -203,7 +206,7 @@ export function PricingSection() {
               onClick={() => setShowComparison(!showComparison)}
               className={cn(
                 buttonVariants({ variant: 'neo', size: 'default' }),
-                'gap-2 font-mono text-xs font-bold'
+                'gap-2 font-mono text-xs font-bold min-h-[44px] touch-manipulation'
               )}
             >
               <span>{showComparison ? 'Hide' : 'View'} Full Feature Comparison Table</span>
@@ -216,8 +219,8 @@ export function PricingSection() {
           </div>
 
           {showComparison && (
-            <div className="mt-8 rounded-2xl border-2 border-foreground bg-card shadow-hard overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
+            <div className="mt-8 rounded-2xl border-2 border-foreground bg-card shadow-hard overflow-x-auto no-scrollbar">
+              <table className="w-full min-w-[560px] sm:min-w-0 text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b-2 border-foreground bg-secondary/80 font-mono">
                     <th className="p-4 font-bold text-foreground w-2/5">Feature</th>
@@ -282,7 +285,7 @@ export function PricingSection() {
 function renderTableValue(val: string | boolean) {
   if (typeof val === 'boolean') {
     return val ? (
-      <span className="inline-flex size-5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-300 items-center justify-center mx-auto">
+      <span className="inline-flex size-5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-700 items-center justify-center mx-auto">
         <Check className="size-3 stroke-[3]" />
       </span>
     ) : (

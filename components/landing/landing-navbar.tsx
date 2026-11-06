@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, Menu, X, Sparkles, LayoutDashboard } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
+import { LocaleSwitcher } from '@/components/shared/locale-switcher';
 import { cn } from '@/lib/utils';
 
 interface LandingNavbarProps {
@@ -15,12 +16,23 @@ interface LandingNavbarProps {
 export function LandingNavbar({ isAuthenticated = false }: LandingNavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape' && mobileMenuOpen) {
+        setMobileMenuOpen(false);
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mobileMenuOpen]);
+
   const navLinks = [
-    { label: 'Problem', href: '#problem' },
-    { label: 'How It Works', href: '#how-it-works' },
-    { label: 'Features', href: '#features' },
-    { label: 'Preview', href: '#preview' },
-    { label: 'Pricing', href: '#pricing' },
+    { label: 'Features', href: '/#features' },
+    { label: 'WhatsApp', href: '/#whatsapp' },
+    { label: 'Viral Studio', href: '/#studio' },
+    { label: 'Pricing', href: '/#pricing' },
+    { label: 'FAQ', href: '/#faq' },
+    { label: 'Free Tools', href: '/tools' },
   ];
 
   return (
@@ -54,20 +66,21 @@ export function LandingNavbar({ isAuthenticated = false }: LandingNavbarProps) {
         </Link>
 
         {/* Desktop Nav Links */}
-        <nav className="hidden md:flex items-center gap-7">
+        <nav className="hidden lg:flex items-center gap-6 xl:gap-7">
           {navLinks.map((link) => (
-            <a
+            <Link
               key={link.href}
               href={link.href}
-              className="text-sm font-medium text-foreground/80 hover:text-brand-dark hover:underline underline-offset-4 decoration-2 decoration-brand transition-colors"
+              className="text-sm font-medium text-foreground/80 hover:text-brand-dark hover:underline underline-offset-4 decoration-2 decoration-brand transition-colors whitespace-nowrap"
             >
               {link.label}
-            </a>
+            </Link>
           ))}
         </nav>
 
         {/* Desktop Auth CTAs */}
-        <div className="hidden md:flex items-center gap-3">
+        <div className="hidden lg:flex items-center gap-3">
+          <LocaleSwitcher variant="dropdown" />
           <ThemeToggle variant="dropdown" />
           {isAuthenticated ? (
             <Link
@@ -103,48 +116,70 @@ export function LandingNavbar({ isAuthenticated = false }: LandingNavbarProps) {
           )}
         </div>
 
-        {/* Mobile Hamburger Toggle */}
-        <div className="flex md:hidden items-center gap-2">
+        {/* Mobile & Tablet Controls (< lg screens) */}
+        <div className="flex lg:hidden items-center gap-1.5 sm:gap-2.5">
+          <LocaleSwitcher variant="dropdown" className="hidden sm:inline-block" />
           <ThemeToggle variant="dropdown" />
-          {isAuthenticated && (
+          {isAuthenticated ? (
             <Link
               href="/dashboard"
               className={cn(
-                buttonVariants({ variant: 'brand', size: 'xs' }),
-                'text-[11px] font-bold'
+                buttonVariants({ variant: 'brand', size: 'sm' }),
+                'text-xs font-bold'
               )}
             >
               Dashboard
+            </Link>
+          ) : (
+            <Link
+              href="/signup"
+              className={cn(
+                buttonVariants({ variant: 'brand', size: 'sm' }),
+                'text-xs font-bold whitespace-nowrap px-2.5 sm:px-3'
+              )}
+            >
+              <span className="hidden sm:inline">Get started free</span>
+              <span className="inline sm:hidden">Start Free</span>
             </Link>
           )}
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="size-10 rounded-xl border-2 border-foreground bg-card shadow-hard flex items-center justify-center text-foreground hover:bg-muted transition-colors"
+            className="size-11 sm:size-10 rounded-xl border-2 border-foreground bg-card shadow-hard flex items-center justify-center text-foreground hover:bg-muted transition-colors touch-manipulation min-h-[44px] min-w-[44px]"
             aria-label="Toggle navigation menu"
+            aria-expanded={mobileMenuOpen}
           >
             {mobileMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Drawer Menu */}
+      {/* Mobile & Tablet Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t-2 border-foreground/15 bg-card px-4 pt-4 pb-6 space-y-4 shadow-hard">
-          <nav className="flex flex-col space-y-2">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+          className="lg:hidden border-t-2 border-foreground/15 bg-card px-4 pt-4 pb-6 space-y-4 shadow-hard animate-in fade-in slide-in-from-top-2 duration-150"
+        >
+          <nav className="flex flex-col space-y-1.5">
             {navLinks.map((link) => (
-              <a
+              <Link
                 key={link.href}
                 href={link.href}
                 onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-lg text-sm font-semibold text-foreground hover:bg-secondary hover:text-brand-dark transition-colors"
+                className="px-3.5 py-2.5 rounded-lg text-base sm:text-sm font-semibold text-foreground hover:bg-secondary hover:text-brand-dark transition-colors min-h-[44px] flex items-center touch-manipulation"
               >
                 {link.label}
-              </a>
+              </Link>
             ))}
           </nav>
 
-          {/* Theme selector in mobile drawer */}
+          {/* Theme & Language selector in mobile drawer */}
+          <div className="pt-2 pb-1 border-t border-border flex items-center justify-between">
+            <span className="text-xs font-semibold text-muted-foreground">Language</span>
+            <LocaleSwitcher variant="dropdown" />
+          </div>
           <div className="pt-2 pb-1 border-t border-border flex items-center justify-between">
             <span className="text-xs font-semibold text-muted-foreground">Theme</span>
             <ThemeToggle variant="compact" />

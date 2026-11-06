@@ -101,18 +101,18 @@ export function InvoiceList({ invoices }: InvoiceListProps) {
     <div className="space-y-4">
       {/* Search & Tabs Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="relative max-w-xs w-full">
-          <Search className="size-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+        <div className="relative w-full sm:max-w-xs">
+          <Search className="size-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search invoice #, brand, campaign..."
-            className="pl-8 text-xs h-8"
+            className="pl-9 text-base md:text-xs h-11 md:h-8 touch-manipulation"
           />
         </div>
 
         {/* Status Filter Tabs */}
-        <div className="flex items-center gap-1 p-0.5 rounded-lg bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-200/60 dark:border-zinc-700/40 text-xs">
+        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-secondary/80 border border-border/80 text-xs overflow-x-auto no-scrollbar">
           {(['all', 'draft', 'sent', 'paid'] as const).map((tab) => {
             const count = counts[tab];
             const isActive = statusFilter === tab;
@@ -122,11 +122,12 @@ export function InvoiceList({ invoices }: InvoiceListProps) {
                 key={tab}
                 type="button"
                 onClick={() => setStatusFilter(tab)}
-                className={`px-3 py-1 rounded-md text-xs font-medium capitalize transition-colors ${
+                className={cn(
+                  'px-3.5 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all cursor-pointer touch-manipulation min-h-[36px] flex items-center shrink-0',
                   isActive
-                    ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-2xs font-semibold'
-                    : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300'
-                }`}
+                    ? 'bg-card text-foreground shadow-xs border border-border/80 font-bold'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-card/50'
+                )}
               >
                 {tab} ({count})
               </button>
@@ -137,7 +138,7 @@ export function InvoiceList({ invoices }: InvoiceListProps) {
 
       {/* Invoice Rows */}
       {filtered.length > 0 ? (
-        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs divide-y divide-zinc-100 dark:divide-zinc-800">
+        <div className="rounded-xl border-2 border-border/80 bg-card shadow-xs divide-y divide-border">
           {filtered.map((inv) => {
             const estimatedTds =
               inv.tds_rate > 0 ? Math.round(inv.subtotal_paise * (inv.tds_rate / 100)) : 0;
@@ -146,29 +147,29 @@ export function InvoiceList({ invoices }: InvoiceListProps) {
             return (
               <div
                 key={inv.id}
-                className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-zinc-50/60 dark:hover:bg-zinc-900/60 transition-colors"
+                className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 hover:bg-secondary/40 transition-colors"
               >
                 {/* Left: Invoice info */}
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
+                <div className="space-y-1.5 flex-1 min-w-0">
+                  <div className="flex items-center justify-between sm:justify-start gap-2.5">
                     <Link
                       href={`/invoices/${inv.id}`}
-                      className="font-mono font-bold text-sm text-zinc-900 dark:text-zinc-100 hover:underline hover:text-blue-600 dark:hover:text-blue-400"
+                      className="font-mono font-bold text-sm text-foreground hover:underline hover:text-brand-dark dark:hover:text-brand transition-colors"
                     >
                       {inv.invoice_number}
                     </Link>
                     <StatusBadge status={inv.status} />
                   </div>
 
-                  <div className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 flex-wrap">
-                    <span className="font-semibold text-zinc-900 dark:text-zinc-200">
+                  <div className="flex items-center gap-2 text-xs text-foreground/80 flex-wrap">
+                    <span className="font-semibold text-foreground">
                       {inv.deal.brand.name}
                     </span>
                     <span>•</span>
-                    <span>{inv.deal.campaign_name}</span>
+                    <span className="text-muted-foreground truncate">{inv.deal.campaign_name}</span>
                   </div>
 
-                  <div className="flex items-center gap-3 text-[11px] text-zinc-400 font-mono">
+                  <div className="flex items-center gap-3 text-[11px] text-muted-foreground font-mono flex-wrap">
                     <span className="inline-flex items-center gap-1">
                       <Calendar className="size-3" />
                       Issued {formatDate(inv.issue_date)}
@@ -179,17 +180,17 @@ export function InvoiceList({ invoices }: InvoiceListProps) {
                 </div>
 
                 {/* Right: Amounts & View CTA */}
-                <div className="flex items-center justify-between sm:justify-end gap-6 text-right">
+                <div className="flex items-center justify-between sm:justify-end gap-4 pt-3 sm:pt-0 border-t sm:border-t-0 border-border/60 text-left sm:text-right">
                   <div>
-                    <span className="text-sm font-bold font-mono text-zinc-900 dark:text-zinc-100 block">
+                    <span className="text-base sm:text-sm font-bold font-mono text-foreground block">
                       {formatINR(inv.total_paise)}
                     </span>
                     {inv.tds_rate > 0 ? (
-                      <span className="text-[10px] text-zinc-400 font-mono block">
-                        Net: {formatINR(netPayout)} (after {inv.tds_rate}% TDS)
+                      <span className="text-[10px] text-muted-foreground font-mono block">
+                        Net: {formatINR(netPayout)} ({inv.tds_rate}% TDS)
                       </span>
                     ) : (
-                      <span className="text-[10px] text-zinc-400 font-mono block">
+                      <span className="text-[10px] text-muted-foreground font-mono block">
                         Gross Receivable
                       </span>
                     )}
@@ -197,10 +198,10 @@ export function InvoiceList({ invoices }: InvoiceListProps) {
 
                   <Link
                     href={`/invoices/${inv.id}`}
-                    className="inline-flex items-center gap-1 h-8 px-3 rounded-md text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors shadow-2xs"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-8 h-10 sm:h-8 px-4 sm:px-3 rounded-lg text-xs font-semibold border-2 border-border hover:border-foreground/40 bg-card text-foreground hover:bg-secondary transition-all shadow-xs touch-manipulation"
                   >
                     <span>View</span>
-                    <ArrowRight className="size-3" />
+                    <ArrowRight className="size-3.5" />
                   </Link>
                 </div>
               </div>
@@ -208,7 +209,7 @@ export function InvoiceList({ invoices }: InvoiceListProps) {
           })}
         </div>
       ) : (
-        <div className="py-12 text-center text-xs text-zinc-400 border border-dashed rounded-xl">
+        <div className="py-12 text-center text-xs text-muted-foreground border-2 border-dashed border-border rounded-xl">
           No invoices match your search query.
         </div>
       )}

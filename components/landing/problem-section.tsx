@@ -83,7 +83,7 @@ export function ProblemSection() {
           {/* Pain Point 3: Bounced Invoices (Clean Styled Placeholder Block) */}
           <div className="rounded-2xl border-2 border-foreground bg-card p-5 shadow-hard flex flex-col justify-between group hover:-translate-y-1 transition-transform">
             <div className="space-y-4">
-              <div className="aspect-[16/10] w-full rounded-xl border border-border bg-[#FAF7F2] p-3 flex flex-col justify-between">
+              <div className="aspect-[16/10] w-full rounded-xl border border-border bg-secondary/40 dark:bg-card/60 p-3 flex flex-col justify-between">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[10px] uppercase font-bold text-muted-foreground">
                     Tax Math Rejection
@@ -130,7 +130,7 @@ export function ProblemSection() {
           {/* Pain Point 4: Awkward Follow-ups (Clean Styled Placeholder Block) */}
           <div className="rounded-2xl border-2 border-foreground bg-card p-5 shadow-hard flex flex-col justify-between group hover:-translate-y-1 transition-transform">
             <div className="space-y-4">
-              <div className="aspect-[16/10] w-full rounded-xl border border-border bg-[#FAF7F2] p-3 flex flex-col justify-between">
+              <div className="aspect-[16/10] w-full rounded-xl border border-border bg-secondary/40 dark:bg-card/60 p-3 flex flex-col justify-between">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[10px] uppercase font-bold text-muted-foreground">
                     Ghosted on WhatsApp
@@ -147,7 +147,7 @@ export function ProblemSection() {
                 </div>
                 <div className="text-[10px] font-mono text-muted-foreground flex items-center justify-between">
                   <span>Seen 3 days ago</span>
-                  <span className="text-destructive font-bold">No Contact Info</span>
+                  <span className="text-destructive font-bold">No Accounts Contact</span>
                 </div>
               </div>
               <h3 className="font-display text-lg font-bold tracking-tight text-foreground">
@@ -159,7 +159,7 @@ export function ProblemSection() {
             </div>
             <div className="pt-4 mt-4 border-t border-border font-mono text-[11px] text-muted-foreground font-semibold flex items-center justify-between">
               <span>Relationship Friction:</span>
-              <span className="text-destructive font-bold">100% Uncomfortable</span>
+              <span className="text-destructive font-bold">Uncomfortable</span>
             </div>
           </div>
         </div>

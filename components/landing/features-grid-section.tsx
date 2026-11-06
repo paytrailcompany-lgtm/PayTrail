@@ -1,3 +1,5 @@
+'use client';
+
 import Image from 'next/image';
 import {
   FileText,
@@ -10,10 +12,33 @@ import {
   MessageSquare,
   Bot,
   Sparkles,
+  Clock,
+  ShieldCheck,
 } from 'lucide-react';
 
 export function FeaturesGridSection() {
   const coreFeatures = [
+    {
+      icon: MessageSquare,
+      title: 'Official WhatsApp Business Reminders',
+      description:
+        'Deliver polite, pre-approved reminder templates directly from your own verified WhatsApp Business number with embedded UPI pay buttons.',
+      badge: 'Live',
+    },
+    {
+      icon: Mail,
+      title: 'Automated Email Follow-ups',
+      description:
+        'Polite, legally sound payment reminders sent on an automated schedule directly to brand finance desks, skipping intermediary agents.',
+      badge: 'Live',
+    },
+    {
+      icon: Clock,
+      title: 'Reminder Rules & Quiet Hours',
+      description:
+        'Customize notification cadences (-3 days, due date, +3, +7, +14 days). Set quiet hours so brands are never messaged during weekends or late nights.',
+      badge: 'Live',
+    },
     {
       icon: FileText,
       title: 'Deal & Deliverable Tracker',
@@ -23,9 +48,9 @@ export function FeaturesGridSection() {
     },
     {
       icon: Split,
-      title: 'Milestone Payments',
+      title: 'Milestone Payments Engine',
       description:
-        'Never shoot without an advance. Split brand deals into 50% advance on signing and 50% on reel delivery, each with independent due dates.',
+        'Never shoot without an advance. Split deals into advance, on-posting, and final completion milestones with independent due dates.',
       badge: 'Live',
     },
     {
@@ -36,10 +61,10 @@ export function FeaturesGridSection() {
       badge: 'Live',
     },
     {
-      icon: Mail,
-      title: 'Automated Email Chaser',
+      icon: QrCode,
+      title: 'Dynamic UPI QR & VPAs',
       description:
-        'Polite, legally sound payment reminders sent on an automated schedule directly to brand finance desks, skipping intermediary agents.',
+        'Dynamic UPI QR codes embedded directly onto invoice PDFs so brand accounts managers can scan and pay instantly via BHIM, GPay, or PhonePe.',
       badge: 'Live',
     },
     {
@@ -50,10 +75,10 @@ export function FeaturesGridSection() {
       badge: 'Live',
     },
     {
-      icon: QrCode,
-      title: 'UPI Payment Links & QR Codes',
+      icon: ShieldCheck,
+      title: 'Brand Approval Portal',
       description:
-        'Dynamic UPI QR codes embedded directly onto invoice PDFs so brand accounts managers can scan and pay instantly via Google Pay or PhonePe.',
+        'Secure, tokenized client view where brand contacts can inspect deliverables, approve milestone completions, or log payment reference IDs.',
       badge: 'Live',
     },
   ];
@@ -63,19 +88,10 @@ export function FeaturesGridSection() {
       icon: ShieldAlert,
       title: 'Brand Payment Reliability Score',
       description:
-        'Crowd-sourced payment reliability metrics showing how reliably each Indian brand pays before you sign a contract or shoot content.',
+        'Crowdsourced payment reliability metrics showing how promptly each Indian brand pays before you sign a contract or shoot content.',
       badge: 'Coming soon',
       image: '/images/brand-score.webp',
-      imageAlt: 'Magnifying glass inspecting a brand storefront with a 98 reliability score badge',
-    },
-    {
-      icon: MessageSquare,
-      title: 'WhatsApp Follow-up Reminders',
-      description:
-        'Direct reminder notifications via official WhatsApp Business API when finance email reminders go unnoticed by busy agency leads.',
-      badge: 'Coming soon',
-      image: '/images/whatsapp-reminders.webp',
-      imageAlt: 'Smartphone displaying WhatsApp payment follow-up reminders and scheduled alerts',
+      imageAlt: 'Magnifying glass inspecting a brand storefront with a reliability score badge',
     },
     {
       icon: Bot,
@@ -100,12 +116,12 @@ export function FeaturesGridSection() {
           <h2 className="font-display text-3xl sm:text-5xl font-black tracking-tight text-foreground">
             Everything You Need to Get Paid on Time
           </h2>
-          <p className="text-base text-muted-foreground leading-relaxed">
+          <p className="text-base text-muted-foreground leading-relaxed max-w-2xl mx-auto">
             Engineered specifically around how Indian influencer agencies and brand accounts departments actually operate.
           </p>
         </div>
 
-        {/* Core Live Features Grid (6 cards) */}
+        {/* Core Live Features Grid (9 cards) */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {coreFeatures.map((feat) => {
             const Icon = feat.icon;
@@ -119,7 +135,7 @@ export function FeaturesGridSection() {
                     <div className="size-11 rounded-xl bg-foreground text-background flex items-center justify-center">
                       <Icon className="size-5" />
                     </div>
-                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
                       {feat.badge}
                     </span>
                   </div>
@@ -135,59 +151,18 @@ export function FeaturesGridSection() {
           })}
         </div>
 
-        {/* Viral Studio Spotlight Banner */}
-        <div className="rounded-2xl border-2 border-brand bg-card p-6 md:p-8 shadow-hard-orange relative overflow-hidden">
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-            <div className="space-y-3 max-w-2xl">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand text-brand-foreground text-xs font-mono font-bold uppercase tracking-wider">
-                <Sparkles className="size-3.5" />
-                New: Viral Content Studio
-              </div>
-              <h3 className="font-display text-2xl md:text-3xl font-black tracking-tight text-foreground">
-                High-Conversion Content Tools for Creators
-              </h3>
-              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                Step-by-step written playbooks, a filterable library of 60+ tested hooks, plus AI concept, caption, and hashtag generators fine-tuned for Indian creators.
-              </p>
-              <div className="flex flex-wrap gap-2 pt-1">
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-muted text-foreground border border-border">
-                  10 Playbooks
-                </span>
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-muted text-foreground border border-border">
-                  60+ Hooks & Templates
-                </span>
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-muted text-foreground border border-border">
-                  Hinglish-Aware AI Captions
-                </span>
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-muted text-foreground border border-border">
-                  Semantic Hashtag Clusters
-                </span>
-              </div>
-            </div>
-            <div className="shrink-0 w-full md:w-auto">
-              <a
-                href="#pricing"
-                className="inline-flex items-center justify-center w-full md:w-auto px-5 py-3 rounded-xl bg-brand hover:bg-brand-dark text-white font-bold text-xs shadow-hard border-2 border-foreground gap-2 transition-transform hover:-translate-y-0.5"
-              >
-                <span>Explore Studio Tiers</span>
-                <Sparkles className="size-3.5" />
-              </a>
-            </div>
-          </div>
-        </div>
-
         {/* Coming Soon Features Section */}
         <div className="space-y-6 pt-6">
           <div className="flex items-center gap-3">
             <h3 className="font-display text-xl font-bold tracking-tight text-foreground">
-              Roadmap Innovations
+              Planned Roadmap Innovations
             </h3>
             <span className="font-mono text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-brand text-brand-foreground border border-foreground shadow-xs">
               Coming soon
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
             {comingSoonFeatures.map((feat) => {
               const Icon = feat.icon;
               return (
@@ -202,7 +177,7 @@ export function FeaturesGridSection() {
                           src={feat.image}
                           alt={feat.imageAlt || feat.title}
                           fill
-                          sizes="(max-width: 768px) 100vw, 300px"
+                          sizes="(max-width: 768px) 100vw, 400px"
                           className="object-cover group-hover:scale-105 transition-transform duration-300"
                           loading="lazy"
                         />
@@ -230,7 +205,7 @@ export function FeaturesGridSection() {
                   </div>
 
                   <div className="pt-4 mt-4 border-t border-border/80 font-mono text-[11px] text-brand-dark font-semibold">
-                    &bull; Included in Pro Plan
+                    &bull; Planned feature in active development
                   </div>
                 </div>
               );
@@ -241,4 +216,3 @@ export function FeaturesGridSection() {
     </section>
   );
 }
-

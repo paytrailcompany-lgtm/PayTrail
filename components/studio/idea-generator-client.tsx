@@ -156,7 +156,7 @@ export function IdeaGeneratorClient({ quota, folders = [] }: IdeaGeneratorClient
                     value={niche}
                     onChange={(e) => setNiche(e.target.value)}
                     placeholder="e.g. Freelance Invoicing & Finance, AI Coding Tools"
-                    className="text-xs font-mono"
+                    className="h-11 sm:h-9 text-base sm:text-xs font-mono touch-manipulation"
                     maxLength={60}
                     required
                   />
@@ -170,13 +170,13 @@ export function IdeaGeneratorClient({ quota, folders = [] }: IdeaGeneratorClient
                     value={audience}
                     onChange={(e) => setAudience(e.target.value)}
                     placeholder="e.g. Indian creators closing ₹25k-₹1L brand deals"
-                    className="text-xs font-mono"
+                    className="h-11 sm:h-9 text-base sm:text-xs font-mono touch-manipulation"
                     maxLength={100}
                     required
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold font-mono text-foreground">
                       Platform
@@ -184,7 +184,7 @@ export function IdeaGeneratorClient({ quota, folders = [] }: IdeaGeneratorClient
                     <select
                       value={platform}
                       onChange={(e) => setPlatform(e.target.value as typeof platform)}
-                      className="w-full h-9 rounded-md border border-input bg-background px-2.5 text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                      className="w-full h-11 sm:h-9 rounded-md border border-input bg-background px-2.5 text-base sm:text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring touch-manipulation"
                     >
                       <option value="reels">Instagram Reels</option>
                       <option value="shorts">YouTube Shorts</option>
@@ -200,7 +200,7 @@ export function IdeaGeneratorClient({ quota, folders = [] }: IdeaGeneratorClient
                     <select
                       value={format}
                       onChange={(e) => setFormat(e.target.value as typeof format)}
-                      className="w-full h-9 rounded-md border border-input bg-background px-2.5 text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                      className="w-full h-11 sm:h-9 rounded-md border border-input bg-background px-2.5 text-base sm:text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring touch-manipulation"
                     >
                       <option value="talking_head">Talking Head</option>
                       <option value="storytime">Personal Story</option>
@@ -220,7 +220,7 @@ export function IdeaGeneratorClient({ quota, folders = [] }: IdeaGeneratorClient
                     <select
                       value={selectedFolderId}
                       onChange={(e) => setSelectedFolderId(e.target.value)}
-                      className="w-full h-9 rounded-md border border-input bg-background px-2.5 text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                      className="w-full h-11 sm:h-9 rounded-md border border-input bg-background px-2.5 text-base sm:text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring touch-manipulation"
                     >
                       <option value="">No Folder (Uncategorized)</option>
                       {folders.map((f) => (
@@ -235,7 +235,7 @@ export function IdeaGeneratorClient({ quota, folders = [] }: IdeaGeneratorClient
                 <Button
                   type="submit"
                   disabled={isGenerating || !niche.trim() || !audience.trim() || currentQuota.remaining <= 0}
-                  className="w-full bg-brand text-brand-foreground hover:bg-brand-dark font-bold text-xs gap-1.5 border-2 border-foreground shadow-hard h-10 mt-2"
+                  className="w-full bg-brand text-brand-foreground hover:bg-brand-dark font-bold text-sm sm:text-xs gap-1.5 border-2 border-foreground shadow-hard min-h-[44px] sm:h-10 mt-2 touch-manipulation"
                 >
                   {isGenerating ? (
                     <>
@@ -300,13 +300,13 @@ export function IdeaGeneratorClient({ quota, folders = [] }: IdeaGeneratorClient
                           size="sm"
                           disabled={isSaved}
                           onClick={() => handleSaveIdea(idea, idx)}
-                          className="h-7 px-2 text-xs font-mono text-muted-foreground hover:text-foreground"
+                          className="min-h-[38px] sm:min-h-7 h-7 px-2.5 sm:px-2 text-xs font-mono text-muted-foreground hover:text-foreground touch-manipulation"
                           title="Save to Library"
                         >
                           {isSaved ? (
-                            <BookmarkCheck className="size-3.5 text-brand" />
+                            <BookmarkCheck className="size-4 sm:size-3.5 text-brand" />
                           ) : (
-                            <Bookmark className="size-3.5" />
+                            <Bookmark className="size-4 sm:size-3.5" />
                           )}
                         </Button>
 
@@ -315,7 +315,7 @@ export function IdeaGeneratorClient({ quota, folders = [] }: IdeaGeneratorClient
                           variant="outline"
                           size="sm"
                           onClick={() => handleCopyIdea(idea, idx)}
-                          className="h-7 px-2 text-xs font-mono font-bold border border-foreground gap-1"
+                          className="min-h-[38px] sm:min-h-7 h-7 px-3 sm:px-2 text-xs font-mono font-bold border border-foreground gap-1 touch-manipulation"
                         >
                           {isCopied ? (
                             <>

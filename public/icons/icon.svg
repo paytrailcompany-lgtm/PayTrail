@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="112" fill="#0B0B0B" />
+  <rect x="24" y="24" width="464" height="464" rx="96" fill="#141414" stroke="#262626" stroke-width="4" />
+  <circle cx="256" cy="256" r="160" fill="none" stroke="#FF5A1F" stroke-width="12" stroke-dasharray="8 8" opacity="0.3" />
+  <!-- Vibrant Orange Trail Mark -->
+  <path d="M168 360 L168 152 Q256 128 296 176 Q336 224 280 272 L168 272" 
+        fill="none" 
+        stroke="#FF5A1F" 
+        stroke-width="36" 
+        stroke-linecap="round" 
+        stroke-linejoin="round" />
+  <circle cx="340" cy="348" r="28" fill="#FF5A1F" />
+</svg>

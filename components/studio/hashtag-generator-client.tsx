@@ -153,7 +153,7 @@ export function HashtagGeneratorClient({ quota }: HashtagGeneratorClientProps) {
                     value={niche}
                     onChange={(e) => setNiche(e.target.value)}
                     placeholder="e.g., Tech & AI, Personal Finance, D2C Lifestyle"
-                    className="text-xs font-mono"
+                    className="h-11 sm:h-9 text-base sm:text-xs font-mono touch-manipulation"
                     maxLength={60}
                     required
                   />
@@ -167,7 +167,7 @@ export function HashtagGeneratorClient({ quota }: HashtagGeneratorClientProps) {
                     value={topic}
                     onChange={(e) => setTopic(e.target.value)}
                     placeholder="e.g., GST registration rules for Indian freelancers"
-                    className="text-xs font-mono"
+                    className="h-11 sm:h-9 text-base sm:text-xs font-mono touch-manipulation"
                     maxLength={100}
                     required
                   />
@@ -180,7 +180,7 @@ export function HashtagGeneratorClient({ quota }: HashtagGeneratorClientProps) {
                   <select
                     value={platform}
                     onChange={(e) => setPlatform(e.target.value as typeof platform)}
-                    className="w-full h-9 rounded-md border border-input bg-background px-2.5 text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                    className="w-full h-11 sm:h-9 rounded-md border border-input bg-background px-2.5 text-base sm:text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring touch-manipulation"
                   >
                     <option value="instagram">Instagram</option>
                     <option value="youtube">YouTube</option>
@@ -192,7 +192,7 @@ export function HashtagGeneratorClient({ quota }: HashtagGeneratorClientProps) {
                 <Button
                   type="submit"
                   disabled={isGenerating || !niche.trim() || !topic.trim() || currentQuota.remaining <= 0}
-                  className="w-full bg-brand text-brand-foreground hover:bg-brand-dark font-bold text-xs gap-1.5 border-2 border-foreground shadow-hard h-10 mt-2"
+                  className="w-full bg-brand text-brand-foreground hover:bg-brand-dark font-bold text-sm sm:text-xs gap-1.5 border-2 border-foreground shadow-hard min-h-[44px] sm:h-10 mt-2 touch-manipulation"
                 >
                   {isGenerating ? (
                     <>
@@ -258,14 +258,14 @@ export function HashtagGeneratorClient({ quota }: HashtagGeneratorClientProps) {
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
                     onClick={handleSaveAll}
                     disabled={saved}
-                    className="h-8 px-2.5 text-xs font-mono text-muted-foreground hover:text-foreground"
+                    className="min-h-[38px] sm:min-h-8 h-8 px-2.5 text-xs font-mono text-muted-foreground hover:text-foreground touch-manipulation"
                   >
                     {saved ? (
                       <>
@@ -285,7 +285,7 @@ export function HashtagGeneratorClient({ quota }: HashtagGeneratorClientProps) {
                     variant="outline"
                     size="sm"
                     onClick={() => handleCopy(allTags, 'all')}
-                    className="h-8 px-3 text-xs font-mono font-bold border-2 border-foreground gap-1 hover:bg-brand hover:text-brand-foreground hover:border-foreground transition-colors"
+                    className="min-h-[38px] sm:min-h-8 h-8 px-3 text-xs font-mono font-bold border-2 border-foreground gap-1 hover:bg-brand hover:text-brand-foreground hover:border-foreground transition-colors touch-manipulation"
                   >
                     {copiedKey === 'all' ? (
                       <>
@@ -321,7 +321,7 @@ export function HashtagGeneratorClient({ quota }: HashtagGeneratorClientProps) {
                       variant="outline"
                       size="sm"
                       onClick={() => handleCopy(result.broad, 'broad')}
-                      className="h-7 px-2 text-xs font-mono font-bold border border-foreground gap-1"
+                      className="min-h-[38px] sm:min-h-7 h-7 px-2.5 sm:px-2 text-xs font-mono font-bold border border-foreground gap-1 touch-manipulation"
                     >
                       {copiedKey === 'broad' ? (
                         <>
@@ -365,7 +365,7 @@ export function HashtagGeneratorClient({ quota }: HashtagGeneratorClientProps) {
                       variant="outline"
                       size="sm"
                       onClick={() => handleCopy(result.midSize, 'midSize')}
-                      className="h-7 px-2 text-xs font-mono font-bold border border-foreground gap-1"
+                      className="min-h-[38px] sm:min-h-7 h-7 px-2.5 sm:px-2 text-xs font-mono font-bold border border-foreground gap-1 touch-manipulation"
                     >
                       {copiedKey === 'midSize' ? (
                         <>
@@ -409,7 +409,7 @@ export function HashtagGeneratorClient({ quota }: HashtagGeneratorClientProps) {
                       variant="outline"
                       size="sm"
                       onClick={() => handleCopy(result.niche, 'niche')}
-                      className="h-7 px-2 text-xs font-mono font-bold border border-foreground gap-1"
+                      className="min-h-[38px] sm:min-h-7 h-7 px-2.5 sm:px-2 text-xs font-mono font-bold border border-foreground gap-1 touch-manipulation"
                     >
                       {copiedKey === 'niche' ? (
                         <>

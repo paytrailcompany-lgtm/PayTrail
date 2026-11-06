@@ -4,14 +4,22 @@ import {
   DEFAULT_REMINDER_STEPS,
   shouldTriggerReminder,
   selectBestContact,
+  selectBestWhatsAppContact,
+  isWithinQuietHours,
   getDaysDiff,
   type EngineMilestone,
   type EngineContact,
   type SentReminderRecord,
 } from '@/lib/reminder-engine';
 import { sendReminderEmail } from '@/lib/resend';
-import { decryptBankDetails } from '@/lib/security/encryption';
+import { decrypt, decryptBankDetails } from '@/lib/security/encryption';
 import { sendSecurityAlert } from '@/lib/security/alerts';
+import {
+  sendWabaTemplateMessage,
+  buildWabaTemplateParameters,
+  type WabaTemplateKey,
+} from '@/lib/whatsapp/business-client';
+import { canAccessWhatsAppBusinessReminders } from '@/lib/plans';
 import type { Database } from '@/lib/types/database';
 
 export const dynamic = 'force-dynamic';
@@ -70,6 +78,8 @@ async function handleCronRun(request: NextRequest) {
         paid_amount_paise,
         due_date,
         status,
+        whatsapp_enabled,
+        reminder_channel,
         deals (
           id,
           user_id,
@@ -77,11 +87,15 @@ async function handleCronRun(request: NextRequest) {
           campaign_name,
           deliverables,
           status,
+          brands (
+            name
+          ),
           profiles (
             full_name,
             business_name,
             upi_id,
-            bank_details
+            bank_details,
+            plan
           )
         )
       `)
@@ -104,6 +118,7 @@ async function handleCronRun(request: NextRequest) {
         bank_name?: string;
         beneficiary_name?: string;
       } | null;
+      plan?: string | null;
     }
 
     interface DealRecord {
@@ -113,6 +128,7 @@ async function handleCronRun(request: NextRequest) {
       campaign_name: string;
       deliverables: string;
       status: string;
+      brands: { name: string } | null;
       profiles: ProfileRecord | null;
     }
 
@@ -125,6 +141,8 @@ async function handleCronRun(request: NextRequest) {
       paid_amount_paise: number;
       due_date: string;
       status: string;
+      whatsapp_enabled?: boolean;
+      reminder_channel?: 'email' | 'whatsapp' | 'email_whatsapp';
       deals: DealRecord | null;
     }
 
@@ -134,6 +152,57 @@ async function handleCronRun(request: NextRequest) {
     // 2. Fetch all existing sent reminders for these milestones to ensure idempotency
     const milestoneIds = milestones.map((m) => m.id);
     let existingReminders: SentReminderRecord[] = [];
+
+    if (milestoneIds.length > 0) {
+      const { data: remData } = await supabase
+        .from('reminders')
+        .select('id, milestone_id, contact_id, scheduled_for, sent_at, status, template')
+        .in('milestone_id', milestoneIds)
+        .eq('status', 'sent');
+
+      existingReminders = (remData || []) as SentReminderRecord[];
+    }
+
+    // 2b. Fetch active WABA connections and WhatsApp reminder logs
+    const userIds = Array.from(
+      new Set(milestones.map((m) => m.deals?.user_id).filter(Boolean))
+    ) as string[];
+
+    const wabaMap = new Map<string, any>();
+    if (userIds.length > 0) {
+      const { data: wabaRows } = await supabase
+        .from('creator_waba_connections')
+        .select('*')
+        .in('user_id', userIds)
+        .eq('connection_status', 'connected');
+
+      (wabaRows || []).forEach((row) => {
+        wabaMap.set(row.user_id, row);
+      });
+    }
+
+    let existingWaKeys = new Set<string>();
+    if (milestoneIds.length > 0) {
+      const { data: waLogsData } = await supabase
+        .from('whatsapp_reminder_logs')
+        .select('idempotency_key, status')
+        .in('milestone_id', milestoneIds);
+
+      existingWaKeys = new Set(
+        (waLogsData || [])
+          .filter((l) => l.status === 'sent' || l.status === 'queued')
+          .map((l) => l.idempotency_key)
+      );
+    }
+
+    const istFormatter = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+    const currentISTTime = istFormatter.format(new Date());
+    let whatsappSent = 0;
 
     if (milestoneIds.length > 0) {
       const { data: remData } = await supabase
@@ -208,64 +277,209 @@ async function handleCronRun(request: NextRequest) {
           .maybeSingle();
 
         const daysDiff = getDaysDiff(today, m.due_date);
+        const milestoneChannel = m.reminder_channel || 'email_whatsapp';
+        const waEnabled = m.whatsapp_enabled !== false;
 
-        // Dispatch email
-        const sendResult = await sendReminderEmail({
-          recipient: {
-            name: recipient.name,
-            email: recipient.email,
-            role: recipient.role,
-          },
-          creator: {
-            full_name: creator?.full_name || 'Creator',
-            business_name: creator?.business_name || 'Creator Studio',
-            upi_id: creator?.upi_id || '',
-            bank_details: decryptBankDetails(creator?.bank_details),
-          },
-          deal: {
-            id: deal.id,
-            campaign_name: deal.campaign_name,
-            deliverables: deal.deliverables,
-          },
-          milestone: {
-            id: m.id,
-            label: m.label,
-            custom_label: m.custom_label,
-            amount_paise: m.amount_paise,
-            due_date: m.due_date,
-            daysDiff,
-          },
-          invoice: invoice || null,
-          offsetDays: step.offset_days,
-        });
+        const shouldSendEmail =
+          milestoneChannel === 'email' || milestoneChannel === 'email_whatsapp';
+        const shouldSendWhatsApp =
+          waEnabled && (milestoneChannel === 'whatsapp' || milestoneChannel === 'email_whatsapp');
 
-        // Record reminder log
-        await supabase.from('reminders').insert({
-          user_id: deal.user_id,
-          milestone_id: m.id,
-          contact_id: recipient.id,
-          channel: 'email',
-          template: step.template_id,
-          scheduled_for: today,
-          sent_at: sendResult.success ? new Date().toISOString() : null,
-          status: sendResult.success ? 'sent' : 'failed',
-          error: sendResult.error || null,
-        });
+        let emailSentInThisStep = false;
 
-        if (sendResult.success) {
-          sent += 1;
-          // Add to in-memory list to prevent duplicate in same batch run
-          existingReminders.push({
-            id: `batch-${Date.now()}`,
+        // 1. Dispatch Email Reminder
+        if (shouldSendEmail) {
+          const sendResult = await sendReminderEmail({
+            recipient: {
+              name: recipient.name,
+              email: recipient.email,
+              role: recipient.role,
+            },
+            creator: {
+              full_name: creator?.full_name || 'Creator',
+              business_name: creator?.business_name || 'Creator Studio',
+              upi_id: creator?.upi_id || '',
+              bank_details: decryptBankDetails(creator?.bank_details),
+            },
+            deal: {
+              id: deal.id,
+              campaign_name: deal.campaign_name,
+              deliverables: deal.deliverables,
+            },
+            milestone: {
+              id: m.id,
+              label: m.label,
+              custom_label: m.custom_label,
+              amount_paise: m.amount_paise,
+              due_date: m.due_date,
+              daysDiff,
+            },
+            invoice: invoice || null,
+            offsetDays: step.offset_days,
+          });
+
+          // Record reminder log
+          await supabase.from('reminders').insert({
+            user_id: deal.user_id,
             milestone_id: m.id,
             contact_id: recipient.id,
-            scheduled_for: today,
-            sent_at: new Date().toISOString(),
-            status: 'sent',
+            channel: 'email',
             template: step.template_id,
+            scheduled_for: today,
+            sent_at: sendResult.success ? new Date().toISOString() : null,
+            status: sendResult.success ? 'sent' : 'failed',
+            error: sendResult.error || null,
           });
-        } else {
-          errors.push(`Failed sending reminder for milestone ${m.id}: ${sendResult.error}`);
+
+          if (sendResult.success) {
+            sent += 1;
+            emailSentInThisStep = true;
+            existingReminders.push({
+              id: `batch-${Date.now()}`,
+              milestone_id: m.id,
+              contact_id: recipient.id,
+              scheduled_for: today,
+              sent_at: new Date().toISOString(),
+              status: 'sent',
+              template: step.template_id,
+            });
+          } else {
+            errors.push(`Failed sending email for milestone ${m.id}: ${sendResult.error}`);
+          }
+        }
+
+        // 2. Dispatch WhatsApp Reminder via Creator's Official WABA
+        if (shouldSendWhatsApp) {
+          const isPlanEntitled = canAccessWhatsAppBusinessReminders(creator?.plan);
+          const wabaConnection = wabaMap.get(deal.user_id);
+
+          if (isPlanEntitled && wabaConnection) {
+            const settings = (wabaConnection.settings || {}) as {
+              auto_send?: boolean;
+              fallback_to_email?: boolean;
+              quiet_hours_start?: string;
+              quiet_hours_end?: string;
+            };
+
+            const autoSend = settings.auto_send ?? true;
+            const quietStart = settings.quiet_hours_start || '20:00';
+            const quietEnd = settings.quiet_hours_end || '09:00';
+            const inQuietHours = isWithinQuietHours(currentISTTime, quietStart, quietEnd);
+
+            const waRecipient = selectBestWhatsAppContact(contacts);
+            const waIdempotencyKey = `rem_wa_${m.id}_${step.offset_days}_${today}`;
+
+            if (autoSend && !inQuietHours && waRecipient?.phone && !existingWaKeys.has(waIdempotencyKey)) {
+              const waTemplate: WabaTemplateKey =
+                step.offset_days < 0
+                  ? 'upcoming_payment'
+                  : step.offset_days === 0
+                  ? 'payment_due_today'
+                  : 'overdue_payment';
+
+              const brandName = deal.brands?.name || 'Brand Partner';
+              const milestoneName = m.custom_label || m.label;
+              const amountFormatted = (m.amount_paise / 100).toLocaleString('en-IN');
+              const dueDateFormatted = m.due_date;
+              const creatorName = creator?.full_name || creator?.business_name || 'Creator';
+
+              const waParams = buildWabaTemplateParameters(waTemplate, {
+                brandName,
+                milestoneName,
+                amountFormatted,
+                dueDate: dueDateFormatted,
+                invoiceNumber: invoice?.invoice_number || 'INV-PENDING',
+                creatorName,
+              });
+
+              const token = decrypt(wabaConnection.encrypted_access_token);
+              const waResult = await sendWabaTemplateMessage({
+                phoneNumberId: wabaConnection.phone_number_id,
+                accessToken: token,
+                to: waRecipient.phone,
+                templateName: waTemplate,
+                bodyParameters: waParams,
+              });
+
+              await supabase.from('whatsapp_reminder_logs').insert({
+                user_id: deal.user_id,
+                deal_id: deal.id,
+                milestone_id: m.id,
+                invoice_id: invoice?.id || null,
+                contact_id: waRecipient.id,
+                meta_message_id: waResult.messageId || null,
+                recipient_phone: waRecipient.phone,
+                recipient_name: waRecipient.name || null,
+                brand_name: brandName,
+                template_name: waTemplate,
+                idempotency_key: waIdempotencyKey,
+                status: waResult.success ? 'sent' : 'failed',
+                error_message: waResult.error || null,
+                scheduled_for: today,
+                sent_at: waResult.success ? new Date().toISOString() : null,
+              });
+
+              if (waResult.success) {
+                whatsappSent += 1;
+                existingWaKeys.add(waIdempotencyKey);
+              } else {
+                errors.push(
+                  `Failed sending WhatsApp for milestone ${m.id}: ${waResult.error || 'Unknown'}`
+                );
+
+                // Fallback to email if WhatsApp failed and channel was exclusively WhatsApp
+                if (
+                  !emailSentInThisStep &&
+                  settings.fallback_to_email !== false &&
+                  recipient.email
+                ) {
+                  const fallbackResult = await sendReminderEmail({
+                    recipient: {
+                      name: recipient.name,
+                      email: recipient.email,
+                      role: recipient.role,
+                    },
+                    creator: {
+                      full_name: creator?.full_name || 'Creator',
+                      business_name: creator?.business_name || 'Creator Studio',
+                      upi_id: creator?.upi_id || '',
+                      bank_details: decryptBankDetails(creator?.bank_details),
+                    },
+                    deal: {
+                      id: deal.id,
+                      campaign_name: deal.campaign_name,
+                      deliverables: deal.deliverables,
+                    },
+                    milestone: {
+                      id: m.id,
+                      label: m.label,
+                      custom_label: m.custom_label,
+                      amount_paise: m.amount_paise,
+                      due_date: m.due_date,
+                      daysDiff,
+                    },
+                    invoice: invoice || null,
+                    offsetDays: step.offset_days,
+                  });
+
+                  if (fallbackResult.success) {
+                    sent += 1;
+                    await supabase.from('reminders').insert({
+                      user_id: deal.user_id,
+                      milestone_id: m.id,
+                      contact_id: recipient.id,
+                      channel: 'email',
+                      template: step.template_id,
+                      scheduled_for: today,
+                      sent_at: new Date().toISOString(),
+                      status: 'sent',
+                      error: 'Fallback from failed WhatsApp reminder',
+                    });
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }
@@ -284,6 +498,7 @@ async function handleCronRun(request: NextRequest) {
       timestamp: new Date().toISOString(),
       evaluated,
       sent,
+      whatsappSent,
       skipped,
       errorsCount: errors.length,
       errors: errors.slice(0, 5), // Cap logged errors in response

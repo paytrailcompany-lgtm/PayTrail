@@ -116,7 +116,7 @@ export function DisputeDialog({
                 variant="outline"
                 size="sm"
                 onClick={() => onOpenChange(false)}
-                className="h-8 text-xs font-medium"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-medium touch-manipulation"
               >
                 Cancel
               </Button>
@@ -125,7 +125,7 @@ export function DisputeDialog({
                 size="sm"
                 disabled={isSubmitting}
                 onClick={handleResolveDispute}
-                className="h-8 text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs touch-manipulation"
               >
                 {isSubmitting ? (
                   <>
@@ -153,7 +153,7 @@ export function DisputeDialog({
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="e.g. Brand requesting additional revisions not in contract scope"
                 required
-                className="h-9 text-xs"
+                className="h-11 md:h-9 text-base md:text-xs touch-manipulation"
               />
               <p className="text-[10px] text-zinc-400">
                 Kept as an internal note on the deal. Automated chase reminders will freeze until resolved.
@@ -166,7 +166,7 @@ export function DisputeDialog({
                 variant="outline"
                 size="sm"
                 onClick={() => onOpenChange(false)}
-                className="h-8 text-xs font-medium"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-medium touch-manipulation"
               >
                 Cancel
               </Button>
@@ -174,7 +174,7 @@ export function DisputeDialog({
                 type="submit"
                 size="sm"
                 disabled={isSubmitting}
-                className="h-8 text-xs font-medium bg-orange-600 hover:bg-orange-700 text-white shadow-xs"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-medium bg-orange-600 hover:bg-orange-700 text-white shadow-xs touch-manipulation"
               >
                 {isSubmitting ? (
                   <>

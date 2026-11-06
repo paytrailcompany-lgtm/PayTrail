@@ -59,23 +59,23 @@ export default async function BrandsPage() {
   }));
 
   return (
-    <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="max-w-7xl mx-auto w-full px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6 sm:space-y-8">
       {/* Editorial Header Banner */}
-      <div className="rounded-2xl border-2 border-foreground bg-card p-6 shadow-hard flex flex-col md:flex-row items-center justify-between gap-6 overflow-hidden">
-        <div className="space-y-3 flex-1">
+      <div className="rounded-2xl border-2 border-foreground bg-card p-4 sm:p-6 shadow-hard flex flex-col md:flex-row items-center justify-between gap-6 overflow-hidden">
+        <div className="space-y-2.5 sm:space-y-3 flex-1">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-tint border border-brand/30 text-brand-dark text-xs font-mono font-semibold uppercase tracking-wider">
             <ShieldCheck className="size-3.5" />
             Brand Reliability Engine
           </div>
-          <h1 className="font-display text-3xl font-black tracking-tight text-foreground">
+          <h1 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-foreground">
             Brand & Contact Directory
           </h1>
-          <p className="text-sm text-muted-foreground max-w-xl leading-relaxed">
+          <p className="text-xs sm:text-sm text-muted-foreground max-w-xl leading-relaxed">
             Organize brand accounts, marketing leads, and designated finance contacts. PayTrail ensures follow-ups are routed to the person who actually processes creator payouts.
           </p>
         </div>
 
-        <div className="relative w-48 h-28 shrink-0 rounded-xl overflow-hidden border-2 border-foreground shadow-xs">
+        <div className="hidden sm:block relative w-48 h-28 shrink-0 rounded-xl overflow-hidden border-2 border-foreground shadow-xs">
           <Image
             src="/images/brand-score.webp"
             alt="Magnifying glass inspecting brand storefront"

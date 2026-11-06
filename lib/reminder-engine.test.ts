@@ -4,6 +4,8 @@ import {
   getDaysDiff,
   shouldTriggerReminder,
   selectBestContact,
+  selectBestWhatsAppContact,
+  isWithinQuietHours,
   getReminderContentMeta,
   DEFAULT_REMINDER_STEPS,
   type EngineMilestone,
@@ -167,6 +169,85 @@ describe('Reminder Engine Rules & Scheduling', () => {
     it('returns null if contact list is empty or has no emails', () => {
       expect(selectBestContact([])).toBeNull();
       expect(selectBestContact([{ id: '1', brand_id: 'b-1', name: 'No Email', role: 'finance', email: '' }])).toBeNull();
+    });
+  });
+
+  describe('selectBestWhatsAppContact routing', () => {
+    it('prioritizes finance contact with valid phone number', () => {
+      const contacts: EngineContact[] = [
+        {
+          id: '1',
+          brand_id: 'b-1',
+          name: 'Marketing Lead',
+          role: 'marketing',
+          email: 'marketing@brand.com',
+          phone: '+919876543210',
+        },
+        {
+          id: '2',
+          brand_id: 'b-1',
+          name: 'Finance Desk',
+          role: 'finance',
+          email: 'finance@brand.com',
+          phone: '+919123456789',
+        },
+      ];
+
+      const chosen = selectBestWhatsAppContact(contacts);
+      expect(chosen?.role).toBe('finance');
+      expect(chosen?.phone).toBe('+919123456789');
+    });
+
+    it('ignores finance contact if phone number is missing, falling back to manager with phone', () => {
+      const contacts: EngineContact[] = [
+        {
+          id: '1',
+          brand_id: 'b-1',
+          name: 'Finance Desk',
+          role: 'finance',
+          email: 'finance@brand.com',
+          phone: '', // No phone
+        },
+        {
+          id: '2',
+          brand_id: 'b-1',
+          name: 'Brand Manager',
+          role: 'manager',
+          email: 'manager@brand.com',
+          phone: '+919988776655',
+        },
+      ];
+
+      const chosen = selectBestWhatsAppContact(contacts);
+      expect(chosen?.role).toBe('manager');
+      expect(chosen?.phone).toBe('+919988776655');
+    });
+
+    it('returns null if no contacts have phone numbers', () => {
+      const contacts: EngineContact[] = [
+        { id: '1', brand_id: 'b-1', name: 'A', role: 'finance', email: 'a@b.com', phone: null },
+      ];
+      expect(selectBestWhatsAppContact(contacts)).toBeNull();
+    });
+  });
+
+  describe('isWithinQuietHours', () => {
+    it('detects quiet hours correctly across midnight boundary (20:00 to 09:00)', () => {
+      expect(isWithinQuietHours('21:30', '20:00', '09:00')).toBe(true);
+      expect(isWithinQuietHours('23:59', '20:00', '09:00')).toBe(true);
+      expect(isWithinQuietHours('04:15', '20:00', '09:00')).toBe(true);
+      expect(isWithinQuietHours('08:59', '20:00', '09:00')).toBe(true);
+
+      // Daytime outside quiet hours
+      expect(isWithinQuietHours('09:01', '20:00', '09:00')).toBe(false);
+      expect(isWithinQuietHours('14:00', '20:00', '09:00')).toBe(false);
+      expect(isWithinQuietHours('19:59', '20:00', '09:00')).toBe(false);
+    });
+
+    it('handles same-day quiet hours window', () => {
+      expect(isWithinQuietHours('14:30', '13:00', '15:00')).toBe(true);
+      expect(isWithinQuietHours('12:59', '13:00', '15:00')).toBe(false);
+      expect(isWithinQuietHours('15:01', '13:00', '15:00')).toBe(false);
     });
   });
 

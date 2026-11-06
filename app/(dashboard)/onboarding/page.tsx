@@ -42,7 +42,7 @@ export default async function OnboardingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 flex flex-col justify-center">
+    <div className="min-h-dvh bg-background flex flex-col justify-center py-6 px-4">
       <OnboardingWizard initialData={initialData} />
     </div>
   );

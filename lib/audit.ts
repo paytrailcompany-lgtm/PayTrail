@@ -20,7 +20,66 @@ export type AuditAction =
   | 'delete_account'
   | 'login'
   | 'logout'
-  | 'security_alert';
+  | 'security_alert'
+  | 'admin_login'
+  | 'admin_login_failed'
+  | 'admin_mfa_verify'
+  | 'admin_reveal_sensitive'
+  | 'admin_view_as'
+  | 'admin_plan_override'
+  | 'admin_kill_switch'
+  | 'admin_freeze_user'
+  | 'admin_update_settings'
+  | 'admin_unpublish_profile';
+
+const PROHIBITED_AUDIT_KEYS = [
+  'pan',
+  'bank',
+  'bank_details',
+  'account_number',
+  'accountnumber',
+  'ifsc',
+  'upi',
+  'upi_id',
+  'phone',
+  'mobile',
+  'phone_number',
+  'token',
+  'access_token',
+  'refresh_token',
+  'password',
+  'message_text',
+  'message_body',
+  'message_content',
+  'content',
+];
+
+/**
+ * Strict compliance sanitizer for audit log entries.
+ * Explicitly removes all PAN, bank details, UPI, phone, tokens, and raw message contents.
+ */
+export function sanitizeAuditMetadata(input: Record<string, unknown>): Record<string, unknown> {
+  const sanitized: Record<string, unknown> = {};
+
+  for (const [key, val] of Object.entries(input)) {
+    const lowerKey = key.toLowerCase();
+    const isProhibited = PROHIBITED_AUDIT_KEYS.some((k) => lowerKey === k || lowerKey.endsWith(`_${k}`) || lowerKey.includes(k));
+
+    if (isProhibited) {
+      sanitized[key] = '[REDACTED]';
+    } else if (typeof val === 'object' && val !== null && !Array.isArray(val)) {
+      sanitized[key] = sanitizeAuditMetadata(val as Record<string, unknown>);
+    } else if (Array.isArray(val)) {
+      sanitized[key] = val.map((item) =>
+        typeof item === 'object' && item !== null ? sanitizeAuditMetadata(item as Record<string, unknown>) : redactSensitiveData(item)
+      );
+    } else {
+      sanitized[key] = redactSensitiveData(val);
+    }
+  }
+
+  return sanitized;
+}
 
 export interface AuditLogParams {
   userId: string;
@@ -48,8 +107,8 @@ export async function logAuditEvent({
     const ipAddress = forwardedFor ? forwardedFor.split(',')[0].trim() : headerList.get('x-real-ip') || 'unknown';
     const userAgent = headerList.get('user-agent') || 'unknown';
 
-    // Ensure all metadata is safe from PII/credential leakage
-    const sanitizedMetadata = redactSensitiveData(metadata) as Json;
+    // Ensure all metadata is safe from PII/financial/message leakage
+    const sanitizedMetadata = sanitizeAuditMetadata(metadata) as Json;
 
     const supabase = createServiceClient();
 

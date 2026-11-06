@@ -152,12 +152,13 @@ export function RecordPaymentDialog({
               <Input
                 id="pay-amount"
                 type="number"
+                inputMode="numeric"
                 min="1"
                 step="1"
                 value={amountRupees}
                 onChange={(e) => setAmountRupees(e.target.value)}
                 required
-                className="h-9 pl-7 text-xs font-mono"
+                className="h-11 md:h-9 pl-7 text-base md:text-xs font-mono touch-manipulation"
               />
             </div>
           </div>
@@ -171,7 +172,7 @@ export function RecordPaymentDialog({
                 id="pay-method"
                 value={method}
                 onChange={(e) => setMethod(e.target.value)}
-                className="w-full h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-2.5 text-xs text-zinc-900 dark:text-zinc-100 shadow-2xs focus:outline-hidden"
+                className="w-full h-11 md:h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-2.5 text-base md:text-xs text-zinc-900 dark:text-zinc-100 shadow-2xs focus:outline-hidden touch-manipulation"
               >
                 {PAYMENT_METHODS.map((m) => (
                   <option key={m.value} value={m.value}>
@@ -191,7 +192,7 @@ export function RecordPaymentDialog({
                 value={paidOn}
                 onChange={(e) => setPaidOn(e.target.value)}
                 required
-                className="h-9 text-xs font-mono"
+                className="h-11 md:h-9 text-base md:text-xs font-mono touch-manipulation"
               />
             </div>
           </div>
@@ -205,7 +206,7 @@ export function RecordPaymentDialog({
               value={reference}
               onChange={(e) => setReference(e.target.value)}
               placeholder="e.g. UTR #3289194204 or UPI/AXIS/4829104"
-              className="h-9 text-xs font-mono"
+              className="h-11 md:h-9 text-base md:text-xs font-mono touch-manipulation"
             />
             <p className="text-[10px] text-zinc-400">
               Printed on reconciliation receipts and helpful for tax audit proof.
@@ -221,7 +222,7 @@ export function RecordPaymentDialog({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g. Received via GPay, TDS 10% deducted by brand"
-              className="h-9 text-xs"
+              className="h-11 md:h-9 text-base md:text-xs touch-manipulation"
             />
           </div>
 
@@ -231,7 +232,7 @@ export function RecordPaymentDialog({
               variant="outline"
               size="sm"
               onClick={() => onOpenChange(false)}
-              className="h-8 text-xs font-medium"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-medium touch-manipulation"
             >
               Cancel
             </Button>
@@ -239,7 +240,7 @@ export function RecordPaymentDialog({
               type="submit"
               size="sm"
               disabled={isSubmitting}
-              className="h-8 px-4 text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-8 px-4 text-sm sm:text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs touch-manipulation"
             >
               {isSubmitting ? (
                 <>

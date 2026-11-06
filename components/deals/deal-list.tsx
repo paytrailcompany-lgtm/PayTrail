@@ -64,7 +64,7 @@ export function DealList({ initialDeals }: DealListProps) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search deals by campaign, brand sponsor, or deliverables..."
-            className="pl-9 h-10 text-xs"
+            className="pl-9 h-11 md:h-10 text-base md:text-xs touch-manipulation"
           />
         </div>
 
@@ -72,7 +72,7 @@ export function DealList({ initialDeals }: DealListProps) {
           href="/deals/new"
           className={cn(
             buttonVariants({ variant: 'brand', size: 'sm' }),
-            'font-semibold gap-1.5 shrink-0'
+            'w-full sm:w-auto justify-center font-semibold gap-1.5 shrink-0 min-h-[44px] md:min-h-9 h-11 md:h-9 text-base md:text-sm touch-manipulation'
           )}
         >
           <Plus className="size-3.5" />
@@ -88,11 +88,12 @@ export function DealList({ initialDeals }: DealListProps) {
               key={f.key}
               type="button"
               onClick={() => setStatusFilter(f.key)}
-              className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              className={cn(
+                'px-3.5 py-1.5 min-h-[36px] flex items-center rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer touch-manipulation',
                 statusFilter === f.key
                   ? 'bg-foreground text-background shadow-hard'
                   : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
-              }`}
+              )}
             >
               {f.label}
             </button>
@@ -114,7 +115,7 @@ export function DealList({ initialDeals }: DealListProps) {
 
       {/* Deals Grid */}
       {filteredDeals.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
           {filteredDeals.map((deal) => (
             <DealCard key={deal.id} deal={deal} />
           ))}

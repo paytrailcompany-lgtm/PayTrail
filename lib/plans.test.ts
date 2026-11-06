@@ -5,6 +5,7 @@ import {
   normalizePlanId,
   getStudioEntitlements,
   canAccessStudioTool,
+  canAccessWhatsAppBusinessReminders,
 } from './plans';
 
 describe('Pricing Plans & Viral Studio Entitlements', () => {
@@ -100,6 +101,57 @@ describe('Pricing Plans & Viral Studio Entitlements', () => {
       const intermediate = getStudioEntitlements('intermediate');
       expect(intermediate).toEqual(pro);
     });
+  });
+
+  it('enables free public tools across all tiers', () => {
+    expect(PRICING_PLANS.free.limits.publicTools).toBe(true);
+    expect(PRICING_PLANS.basic.limits.publicTools).toBe(true);
+    expect(PRICING_PLANS.pro.limits.publicTools).toBe(true);
+  });
+
+  it('configures Get Paid Link Page entitlements (custom branding on paid tiers)', () => {
+    expect(PRICING_PLANS.free.limits.getPaidPage.enabled).toBe(true);
+    expect(PRICING_PLANS.free.limits.getPaidPage.customBranding).toBe(false);
+
+    expect(PRICING_PLANS.basic.limits.getPaidPage.enabled).toBe(true);
+    expect(PRICING_PLANS.basic.limits.getPaidPage.customBranding).toBe(true);
+
+    expect(PRICING_PLANS.pro.limits.getPaidPage.enabled).toBe(true);
+    expect(PRICING_PLANS.pro.limits.getPaidPage.customBranding).toBe(true);
+  });
+
+  it('configures WhatsApp Voice-Note deal logging quotas by plan tier', () => {
+    expect(PRICING_PLANS.free.limits.whatsappVoiceDealsPerMonth).toBe(0);
+    expect(PRICING_PLANS.basic.limits.whatsappVoiceDealsPerMonth).toBe(10);
+    expect(PRICING_PLANS.pro.limits.whatsappVoiceDealsPerMonth).toBe(60);
+  });
+
+  it('enables PWA installability and creator localization across all plans', () => {
+    expect(PRICING_PLANS.free.limits.pwaAndLocalization).toBe(true);
+    expect(PRICING_PLANS.basic.limits.pwaAndLocalization).toBe(true);
+    expect(PRICING_PLANS.pro.limits.pwaAndLocalization).toBe(true);
+  });
+
+  it('enables secure tokenized Brand Approval Portal across all plans', () => {
+    expect(PRICING_PLANS.free.limits.brandApprovalPortal).toBe(true);
+    expect(PRICING_PLANS.basic.limits.brandApprovalPortal).toBe(true);
+    expect(PRICING_PLANS.pro.limits.brandApprovalPortal).toBe(true);
+  });
+
+  it('configures WhatsApp Business reminder automation tiers and quotas', () => {
+    expect(PRICING_PLANS.free.limits.whatsappBusinessReminders.enabled).toBe(false);
+    expect(PRICING_PLANS.free.limits.whatsappBusinessReminders.monthlyLimit).toBe(0);
+    expect(canAccessWhatsAppBusinessReminders('free')).toBe(false);
+
+    expect(PRICING_PLANS.basic.limits.whatsappBusinessReminders.enabled).toBe(true);
+    expect(PRICING_PLANS.basic.limits.whatsappBusinessReminders.monthlyLimit).toBe(50);
+    expect(canAccessWhatsAppBusinessReminders('basic')).toBe(true);
+
+    expect(PRICING_PLANS.pro.limits.whatsappBusinessReminders.enabled).toBe(true);
+    expect(PRICING_PLANS.pro.limits.whatsappBusinessReminders.monthlyLimit).toBe(300);
+    expect(canAccessWhatsAppBusinessReminders('pro')).toBe(true);
+    expect(canAccessWhatsAppBusinessReminders('intermediate')).toBe(true);
+    expect(canAccessWhatsAppBusinessReminders(null)).toBe(false);
   });
 
   it('has valid comparison categories including Viral Content Studio', () => {

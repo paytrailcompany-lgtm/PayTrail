@@ -21,11 +21,11 @@ export function HeroSection() {
 
             <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-foreground leading-[1.05]">
               Get paid for every brand deal.{' '}
-              <span className="editorial-highlight">On time.</span>
+              <span className="editorial-highlight">Automatically.</span>
             </h1>
 
             <p className="text-base sm:text-lg text-muted-foreground max-w-xl leading-relaxed">
-              Log brand deals, split payments into milestones, generate GST-ready invoices with dynamic UPI QR codes, and let PayTrail send automated follow-ups to brand finance desks before payments go overdue.
+              Log brand deals, issue GST-ready invoices with dynamic UPI QR codes, and let PayTrail send automated follow-ups on WhatsApp and email through your own verified business account.
             </p>
 
             {/* CTAs */}
@@ -34,7 +34,7 @@ export function HeroSection() {
                 href="/signup"
                 className={cn(
                   buttonVariants({ variant: 'brand', size: 'lg' }),
-                  'w-full sm:w-auto font-bold gap-2 text-base'
+                  'w-full sm:w-auto font-bold gap-2 text-base min-h-[48px] touch-manipulation'
                 )}
               >
                 Get started free
@@ -44,7 +44,7 @@ export function HeroSection() {
                 href="#how-it-works"
                 className={cn(
                   buttonVariants({ variant: 'neo', size: 'lg' }),
-                  'w-full sm:w-auto font-semibold text-base gap-2'
+                  'w-full sm:w-auto font-semibold text-base gap-2 min-h-[48px] touch-manipulation'
                 )}
               >
                 <Play className="size-4 fill-foreground" />
@@ -56,33 +56,33 @@ export function HeroSection() {
             <div className="pt-6 border-t-2 border-foreground/10 space-y-4">
               <p className="text-xs sm:text-sm font-semibold text-foreground/90 flex items-center gap-2">
                 <ShieldCheck className="size-4 text-emerald-600 shrink-0" />
-                Built for creators in India. GST-ready invoices. UPI payments.
+                Official WhatsApp Business reminders. GST-ready invoices. UPI payments.
               </p>
 
-              {/* Trust Metric Counters */}
-              <div className="grid grid-cols-3 gap-4 pt-1">
+              {/* Honest Capability Highlights (No Fake Stats) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                 <div className="rounded-xl border border-border bg-card/80 p-3 shadow-xs">
-                  <div className="font-display text-2xl sm:text-3xl font-black text-foreground">
-                    ₹14.2 Cr+
+                  <div className="font-display text-base font-black text-foreground">
+                    Official WABA
                   </div>
                   <div className="text-[11px] text-muted-foreground font-mono mt-0.5">
-                    Deals Tracked
+                    Meta Business Platform
                   </div>
                 </div>
                 <div className="rounded-xl border border-border bg-card/80 p-3 shadow-xs">
-                  <div className="font-display text-2xl sm:text-3xl font-black text-brand-dark">
-                    100%
+                  <div className="font-display text-base font-black text-brand-dark">
+                    Auto Follow-ups
                   </div>
                   <div className="text-[11px] text-muted-foreground font-mono mt-0.5">
-                    GST & TDS Ready
+                    WhatsApp & Email
                   </div>
                 </div>
                 <div className="rounded-xl border border-border bg-card/80 p-3 shadow-xs">
-                  <div className="font-display text-2xl sm:text-3xl font-black text-emerald-600">
-                    0 Days
+                  <div className="font-display text-base font-black text-emerald-600">
+                    Direct Payouts
                   </div>
                   <div className="text-[11px] text-muted-foreground font-mono mt-0.5">
-                    Forgotten Payouts
+                    To Your Bank & UPI
                   </div>
                 </div>
               </div>
@@ -104,21 +104,21 @@ export function HeroSection() {
               </div>
 
               {/* Floating Tactile Badges */}
-              <div className="absolute top-6 right-6 stamp-badge stamp-paid shadow-hard">
+              <div className="absolute top-3 right-3 sm:top-6 sm:right-6 stamp-badge stamp-paid text-[10px] sm:text-xs shadow-hard">
                 PAYMENT RECEIVED
               </div>
 
-              <div className="absolute top-6 left-6 px-3 py-1.5 rounded-lg bg-card/95 border-2 border-foreground shadow-hard text-[11px] font-mono font-bold text-foreground">
+              <div className="hidden sm:block absolute top-6 left-6 px-3 py-1.5 rounded-lg bg-card/95 border-2 border-foreground shadow-hard text-[11px] font-mono font-bold text-foreground">
                 <span className="text-brand-dark">●</span> Finance Auto-Notified
               </div>
 
-              <div className="absolute bottom-6 left-6 p-3 rounded-xl bg-card/95 border-2 border-foreground shadow-hard backdrop-blur-xs flex items-center gap-3">
-                <div className="size-9 rounded-lg bg-brand-tint border border-brand/40 flex items-center justify-center text-brand-dark">
-                  <Zap className="size-5" />
+              <div className="absolute bottom-3 left-3 sm:bottom-6 sm:left-6 p-2.5 sm:p-3 rounded-xl bg-card/95 border-2 border-foreground shadow-hard backdrop-blur-xs flex items-center gap-2.5 sm:gap-3 max-w-[calc(100%-1.5rem)] sm:max-w-none">
+                <div className="size-8 sm:size-9 rounded-lg bg-brand-tint border border-brand/40 flex items-center justify-center text-brand-dark shrink-0">
+                  <Zap className="size-4 sm:size-5" />
                 </div>
-                <div>
-                  <div className="text-xs font-mono text-muted-foreground">Zepto Campaign</div>
-                  <div className="font-display font-bold text-sm text-foreground">₹1,50,000 Settled</div>
+                <div className="min-w-0">
+                  <div className="text-[11px] sm:text-xs font-mono text-muted-foreground truncate">Nova Skincare Campaign</div>
+                  <div className="font-display font-bold text-xs sm:text-sm text-foreground truncate">₹1,50,000 Settled</div>
                 </div>
               </div>
             </div>

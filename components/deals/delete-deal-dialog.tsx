@@ -80,7 +80,7 @@ export function DeleteDealDialog({
             variant="outline"
             size="sm"
             onClick={() => onOpenChange(false)}
-            className="h-8 text-xs font-medium"
+            className="w-full sm:w-auto min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-medium touch-manipulation"
           >
             Cancel
           </Button>
@@ -90,7 +90,7 @@ export function DeleteDealDialog({
             size="sm"
             disabled={isDeleting}
             onClick={handleDelete}
-            className="h-8 text-xs font-medium bg-red-600 hover:bg-red-700 text-white"
+            className="w-full sm:w-auto min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-medium bg-red-600 hover:bg-red-700 text-white touch-manipulation"
           >
             {isDeleting ? (
               <>

@@ -21,7 +21,7 @@ export default function LoginPage() {
     process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder');
 
   return (
-    <div className="min-h-screen flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 bg-background text-foreground relative">
+    <div className="min-h-dvh flex flex-col justify-center py-8 sm:py-12 px-4 sm:px-6 lg:px-8 bg-background text-foreground relative">
       <div className="absolute top-4 right-4">
         <ThemeToggle variant="dropdown" />
       </div>
@@ -92,7 +92,7 @@ export default function LoginPage() {
                   autoComplete="email"
                   required
                   placeholder="name@domain.com"
-                  className="h-10 text-sm"
+                  className="h-11 md:h-10 text-base md:text-sm"
                 />
                 {state?.fieldErrors?.email && (
                   <p className="text-xs text-red-600 dark:text-red-400">
@@ -117,7 +117,7 @@ export default function LoginPage() {
                   autoComplete="current-password"
                   required
                   placeholder="••••••••"
-                  className="h-10 text-sm"
+                  className="h-11 md:h-10 text-base md:text-sm"
                 />
                 {state?.fieldErrors?.password && (
                   <p className="text-xs text-red-600 dark:text-red-400">
@@ -129,7 +129,7 @@ export default function LoginPage() {
               <Button
                 type="submit"
                 disabled={isPending}
-                className="w-full h-10 font-medium bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 transition-colors"
+                className="w-full h-11 md:h-10 text-base md:text-sm font-medium bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 transition-colors"
               >
                 {isPending ? (
                   <>

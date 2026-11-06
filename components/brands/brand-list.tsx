@@ -41,14 +41,14 @@ export function BrandList({ initialBrands, currentUserId }: BrandListProps) {
     <div className="space-y-6">
       {/* Search and Action Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex flex-1 items-center gap-2 max-w-md">
+        <div className="flex flex-col sm:flex-row flex-1 items-stretch sm:items-center gap-2.5 w-full sm:max-w-md">
           <div className="relative w-full">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search brands by name or domain..."
-              className="pl-9 h-10 text-xs"
+              className="pl-9 h-11 md:h-10 text-base md:text-xs touch-manipulation"
             />
           </div>
 
@@ -56,7 +56,7 @@ export function BrandList({ initialBrands, currentUserId }: BrandListProps) {
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="h-10 rounded-xl border-2 border-border bg-card px-3 py-1 text-xs text-foreground shadow-xs focus:outline-hidden"
+              className="h-11 md:h-10 rounded-xl border-2 border-border bg-card px-3 py-1 text-base md:text-xs text-foreground shadow-xs focus:outline-hidden touch-manipulation w-full sm:w-auto"
               aria-label="Filter by industry category"
             >
               <option value="all">All Industries</option>
@@ -73,16 +73,16 @@ export function BrandList({ initialBrands, currentUserId }: BrandListProps) {
           onClick={() => setNewBrandOpen(true)}
           variant="brand"
           size="sm"
-          className="font-semibold gap-1.5"
+          className="w-full sm:w-auto justify-center font-semibold gap-1.5 min-h-[44px] md:min-h-9 h-11 md:h-9 text-base md:text-sm touch-manipulation"
         >
           <Plus className="size-3.5" />
-          Add Brand
+          <span>Add Brand</span>
         </Button>
       </div>
 
       {/* Brands Grid */}
       {filteredBrands.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
           {filteredBrands.map((brand) => (
             <BrandCard key={brand.id} brand={brand} currentUserId={currentUserId} />
           ))}

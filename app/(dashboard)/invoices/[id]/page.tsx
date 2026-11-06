@@ -6,6 +6,7 @@ import {
   type CreatorProfileData,
   type DealDetailsData,
 } from '@/components/invoices/invoice-view';
+import { BrandPortalCard } from '@/components/invoices/brand-portal-card';
 import {
   generateUpiPaymentUrl,
   generateUpiQrCodeDataUrl,
@@ -182,8 +183,24 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
       : null,
   };
 
+  // 6. Fetch recent portal activity logs
+  const { data: portalActivities } = await supabase
+    .from('invoice_portal_activities')
+    .select('id, activity_type, details, created_at')
+    .eq('invoice_id', invoice.id)
+    .order('created_at', { ascending: false })
+    .limit(10);
+
   return (
-    <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+    <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      {/* Brand Approval Portal Controls */}
+      <BrandPortalCard
+        invoiceId={invoice.id}
+        brandApprovalStatus={invoice.brand_approval_status || 'pending'}
+        paymentClaim={invoice.payment_claim as any}
+        activities={portalActivities || []}
+      />
+
       <InvoiceView
         invoice={typedInvoice}
         creator={typedCreator}

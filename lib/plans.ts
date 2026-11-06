@@ -45,6 +45,18 @@ export interface PlanConfig {
     multipleContactsPerDeal: boolean;
     analytics: 'basic' | 'advanced';
     support: 'community' | 'standard' | 'priority';
+    publicTools: boolean;
+    getPaidPage: {
+      enabled: boolean;
+      customBranding: boolean;
+    };
+    whatsappVoiceDealsPerMonth: number;
+    pwaAndLocalization: boolean;
+    brandApprovalPortal: boolean;
+    whatsappBusinessReminders: {
+      enabled: boolean;
+      monthlyLimit: number | 'unlimited';
+    };
   };
   studio: StudioEntitlements;
   features: PlanFeature[];
@@ -68,6 +80,18 @@ const PRO_PLAN_CONFIG: PlanConfig = {
     multipleContactsPerDeal: true,
     analytics: 'advanced',
     support: 'priority',
+    publicTools: true,
+    getPaidPage: {
+      enabled: true,
+      customBranding: true,
+    },
+    whatsappVoiceDealsPerMonth: 60,
+    pwaAndLocalization: true,
+    brandApprovalPortal: true,
+    whatsappBusinessReminders: {
+      enabled: true,
+      monthlyLimit: 300,
+    },
   },
   studio: {
     guideAccess: 'all',
@@ -81,6 +105,7 @@ const PRO_PLAN_CONFIG: PlanConfig = {
   },
   features: [
     { text: 'Everything included in Basic', included: true },
+    { text: '300 automated WhatsApp reminders / month', included: true },
     { text: 'Viral Studio: AI Content Idea Generator (150/mo)', included: true },
     { text: 'Viral Studio: 200 Captions & 150 Hashtag sets/mo', included: true },
     { text: 'Viral Studio: All Viral Guides & Unlimited Saved Folders', included: true },
@@ -111,6 +136,18 @@ export const PRICING_PLANS: Record<PlanId, PlanConfig> = {
       multipleContactsPerDeal: false,
       analytics: 'basic',
       support: 'community',
+      publicTools: true,
+      getPaidPage: {
+        enabled: true,
+        customBranding: false,
+      },
+      whatsappVoiceDealsPerMonth: 0,
+      pwaAndLocalization: true,
+      brandApprovalPortal: true,
+      whatsappBusinessReminders: {
+        enabled: false,
+        monthlyLimit: 0,
+      },
     },
     studio: {
       guideAccess: 'preview',
@@ -126,11 +163,12 @@ export const PRICING_PLANS: Record<PlanId, PlanConfig> = {
       { text: 'Up to 5 active deals simultaneously', included: true },
       { text: 'Deal & milestone payout tracker', included: true },
       { text: 'Up to 3 GST-ready invoices / month', included: true },
+      { text: 'Email reminders only (manual)', included: true },
       { text: 'Viral Studio: 1 Sample Playbook preview', included: true },
       { text: 'Viral Studio: 3 Sample Hook templates', included: true },
-      { text: 'AI Idea & Caption Generators', included: false },
+      { text: 'Automated WhatsApp reminders', included: false },
       { text: 'Dynamic UPI QR on invoices', included: false },
-      { text: 'Automated email follow-up chaser', included: false },
+      { text: 'AI Idea & Caption Generators', included: false },
     ],
     ctaText: 'Start free',
   },
@@ -151,6 +189,18 @@ export const PRICING_PLANS: Record<PlanId, PlanConfig> = {
       multipleContactsPerDeal: false,
       analytics: 'basic',
       support: 'standard',
+      publicTools: true,
+      getPaidPage: {
+        enabled: true,
+        customBranding: true,
+      },
+      whatsappVoiceDealsPerMonth: 10,
+      pwaAndLocalization: true,
+      brandApprovalPortal: true,
+      whatsappBusinessReminders: {
+        enabled: true,
+        monthlyLimit: 50,
+      },
     },
     studio: {
       guideAccess: 'core',
@@ -167,6 +217,7 @@ export const PRICING_PLANS: Record<PlanId, PlanConfig> = {
       { text: 'Unlimited GST/TDS tax invoices with PDF export', included: true },
       { text: 'Dynamic UPI payment links & on-invoice QR codes', included: true },
       { text: 'Automated email reminders on default schedule', included: true },
+      { text: '50 automated WhatsApp reminders / month', included: true },
       { text: 'Viral Studio: Full Core Playbook Guides', included: true },
       { text: 'Viral Studio: Full Hook Library (60+ hooks & templates)', included: true },
       { text: 'Viral Studio: AI Captions (30/mo) & Hashtags (20/mo)', included: true },
@@ -389,20 +440,19 @@ export const COMPARISON_TABLE: ComparisonRow[] = [
       },
       {
         name: 'Quiet Hours & Custom Offsets',
-        description: 'Prevent sending emails on weekends or late hours',
+        description: 'Prevent sending reminders on weekends or late night hours',
         free: false,
         basic: false,
         pro: true,
         intermediate: true,
       },
       {
-        name: 'WhatsApp Follow-ups',
-        description: 'Official WhatsApp Business reminder alerts',
-        free: false,
-        basic: false,
-        pro: 'Early Access',
-        intermediate: 'Early Access',
-        comingSoon: true,
+        name: 'WhatsApp Reminders',
+        description: 'Official WhatsApp Business Platform reminders from your own verified number',
+        free: 'Email only (manual)',
+        basic: '50 / month',
+        pro: '300 / month',
+        intermediate: '300 / month',
       },
     ],
   },
@@ -438,3 +488,12 @@ export const COMPARISON_TABLE: ComparisonRow[] = [
     ],
   },
 ];
+
+/**
+ * Determines whether a creator on a given plan can connect their Meta WABA
+ * and automate payment reminders.
+ */
+export function canAccessWhatsAppBusinessReminders(plan: string | null | undefined): boolean {
+  const planId = normalizePlanId(plan);
+  return PRICING_PLANS[planId].limits.whatsappBusinessReminders.enabled;
+}

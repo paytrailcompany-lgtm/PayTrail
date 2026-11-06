@@ -328,7 +328,7 @@ export function InvoiceForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-8">
+    <form onSubmit={handleSubmit} className="space-y-8 pb-24 lg:pb-0">
       {formError && (
         <Alert variant="destructive" className="border-red-200 dark:border-red-900">
           <AlertCircle className="size-4" />
@@ -360,7 +360,7 @@ export function InvoiceForm({
                     id="deal_id"
                     value={selectedDealId}
                     onChange={(e) => handleDealChange(e.target.value)}
-                    className="w-full h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1 text-xs text-zinc-900 dark:text-zinc-100 shadow-2xs focus:outline-hidden focus:ring-2 focus:ring-zinc-950 dark:focus:ring-zinc-300"
+                    className="w-full h-11 md:h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1 text-base md:text-xs text-zinc-900 dark:text-zinc-100 shadow-2xs focus:outline-hidden focus:ring-2 focus:ring-zinc-950 dark:focus:ring-zinc-300 touch-manipulation"
                   >
                     {deals.map((deal) => (
                       <option key={deal.id} value={deal.id}>
@@ -378,7 +378,7 @@ export function InvoiceForm({
                     id="milestone_id"
                     value={selectedMilestoneId}
                     onChange={(e) => handleMilestoneChange(e.target.value)}
-                    className="w-full h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1 text-xs text-zinc-900 dark:text-zinc-100 shadow-2xs focus:outline-hidden focus:ring-2 focus:ring-zinc-950 dark:focus:ring-zinc-300"
+                    className="w-full h-11 md:h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1 text-base md:text-xs text-zinc-900 dark:text-zinc-100 shadow-2xs focus:outline-hidden focus:ring-2 focus:ring-zinc-950 dark:focus:ring-zinc-300 touch-manipulation"
                   >
                     <option value="">Full Deal Contract (Consolidated)</option>
                     {selectedDeal?.milestones.map((m) => {
@@ -417,7 +417,7 @@ export function InvoiceForm({
                     value={invoiceNumber}
                     onChange={(e) => setInvoiceNumber(e.target.value)}
                     placeholder="INV-2026-001"
-                    className="font-mono text-xs"
+                    className="font-mono text-base md:text-xs h-11 md:h-9 touch-manipulation"
                     required
                   />
                   {fieldErrors.invoice_number && (
@@ -436,7 +436,7 @@ export function InvoiceForm({
                     type="date"
                     value={issueDate}
                     onChange={(e) => setIssueDate(e.target.value)}
-                    className="text-xs font-mono"
+                    className="text-base md:text-xs font-mono h-11 md:h-9 touch-manipulation"
                     required
                   />
                 </div>
@@ -450,7 +450,7 @@ export function InvoiceForm({
                     type="date"
                     value={dueDate}
                     onChange={(e) => setDueDate(e.target.value)}
-                    className="text-xs font-mono"
+                    className="text-base md:text-xs font-mono h-11 md:h-9 touch-manipulation"
                     required
                   />
                   {fieldErrors.due_date && (
@@ -481,9 +481,9 @@ export function InvoiceForm({
                 variant="outline"
                 size="sm"
                 onClick={addLineItem}
-                className="h-8 text-xs font-medium"
+                className="h-10 sm:h-8 px-3 text-sm sm:text-xs font-medium touch-manipulation"
               >
-                <Plus className="size-3 mr-1" />
+                <Plus className="size-3.5 sm:size-3 mr-1" />
                 Add Item
               </Button>
             </CardHeader>
@@ -496,7 +496,7 @@ export function InvoiceForm({
                   return (
                     <div
                       key={item.id}
-                      className="p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 flex flex-col sm:flex-row items-start sm:items-center gap-3 text-xs"
+                      className="p-3.5 sm:p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 space-y-3 sm:space-y-0 sm:flex sm:flex-row sm:items-center sm:gap-3 text-xs"
                     >
                       <div className="flex-1 w-full space-y-1">
                         <Label className="text-[10px] text-zinc-400 uppercase font-mono">
@@ -508,63 +508,72 @@ export function InvoiceForm({
                             updateLineItem(item.id, 'description', e.target.value)
                           }
                           placeholder="e.g. 1 Dedicated YouTube Video (8-10 min) + 2 IG Reels"
-                          className="text-xs bg-white dark:bg-zinc-900"
+                          className="h-11 sm:h-9 text-base sm:text-xs bg-white dark:bg-zinc-900 touch-manipulation"
                           required
                         />
                       </div>
 
-                      <div className="w-24 shrink-0 space-y-1">
-                        <Label className="text-[10px] text-zinc-400 uppercase font-mono">
-                          Qty
-                        </Label>
-                        <Input
-                          type="number"
-                          min="1"
-                          value={item.quantity}
-                          onChange={(e) =>
-                            updateLineItem(item.id, 'quantity', parseInt(e.target.value, 10) || 1)
-                          }
-                          className="text-xs font-mono bg-white dark:bg-zinc-900"
-                          required
-                        />
-                      </div>
+                      {/* Mobile grid for Qty & Rate; inline on desktop */}
+                      <div className="grid grid-cols-2 gap-2.5 sm:contents">
+                        <div className="w-full sm:w-24 sm:shrink-0 space-y-1">
+                          <Label className="text-[10px] text-zinc-400 uppercase font-mono">
+                            Qty
+                          </Label>
+                          <Input
+                            type="number"
+                            inputMode="numeric"
+                            min="1"
+                            value={item.quantity}
+                            onChange={(e) =>
+                              updateLineItem(item.id, 'quantity', parseInt(e.target.value, 10) || 1)
+                            }
+                            className="h-11 sm:h-9 text-base sm:text-xs font-mono bg-white dark:bg-zinc-900 touch-manipulation"
+                            required
+                          />
+                        </div>
 
-                      <div className="w-36 shrink-0 space-y-1">
-                        <Label className="text-[10px] text-zinc-400 uppercase font-mono">
-                          Rate (₹)
-                        </Label>
-                        <Input
-                          type="number"
-                          min="0"
-                          value={item.unitPriceRupees}
-                          onChange={(e) =>
-                            updateLineItem(item.id, 'unitPriceRupees', parseFloat(e.target.value) || 0)
-                          }
-                          className="text-xs font-mono bg-white dark:bg-zinc-900"
-                          required
-                        />
-                      </div>
-
-                      <div className="w-28 shrink-0 text-right space-y-1">
-                        <Label className="text-[10px] text-zinc-400 uppercase font-mono">
-                          Amount
-                        </Label>
-                        <div className="h-9 flex items-center justify-end font-mono font-bold text-zinc-900 dark:text-zinc-100">
-                          {formatINR(lineTotalPaise)}
+                        <div className="w-full sm:w-36 sm:shrink-0 space-y-1">
+                          <Label className="text-[10px] text-zinc-400 uppercase font-mono">
+                            Rate (₹)
+                          </Label>
+                          <Input
+                            type="number"
+                            inputMode="decimal"
+                            min="0"
+                            value={item.unitPriceRupees}
+                            onChange={(e) =>
+                              updateLineItem(item.id, 'unitPriceRupees', parseFloat(e.target.value) || 0)
+                            }
+                            className="h-11 sm:h-9 text-base sm:text-xs font-mono bg-white dark:bg-zinc-900 touch-manipulation"
+                            required
+                          />
                         </div>
                       </div>
 
-                      <div className="shrink-0 pt-4 sm:pt-0">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => removeLineItem(item.id)}
-                          disabled={lineItems.length <= 1}
-                          className="h-9 w-9 p-0 text-zinc-400 hover:text-red-600 disabled:opacity-30"
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
+                      {/* Mobile bottom row for Total & Trash; inline on desktop */}
+                      <div className="flex sm:contents items-center justify-between pt-2 border-t sm:border-t-0 border-zinc-200/60 dark:border-zinc-800/60">
+                        <div className="sm:w-28 sm:shrink-0 sm:text-right space-y-1">
+                          <Label className="text-[10px] text-zinc-400 uppercase font-mono block sm:inline">
+                            Amount
+                          </Label>
+                          <div className="sm:h-9 flex items-center sm:justify-end font-mono font-bold text-sm sm:text-xs text-zinc-900 dark:text-zinc-100">
+                            {formatINR(lineTotalPaise)}
+                          </div>
+                        </div>
+
+                        <div className="shrink-0">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => removeLineItem(item.id)}
+                            disabled={lineItems.length <= 1}
+                            className="size-11 sm:size-9 p-0 text-zinc-400 hover:text-red-600 disabled:opacity-30 touch-manipulation"
+                            title="Remove line item"
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -594,7 +603,7 @@ export function InvoiceForm({
                     id="gst_rate"
                     value={gstRate}
                     onChange={(e) => setGstRate(parseFloat(e.target.value))}
-                    className="w-full h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1 text-xs text-zinc-900 dark:text-zinc-100 shadow-2xs focus:outline-hidden"
+                    className="w-full h-11 md:h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1 text-base md:text-xs text-zinc-900 dark:text-zinc-100 shadow-2xs focus:outline-hidden touch-manipulation"
                   >
                     <option value="18">18% (Standard Creator Services)</option>
                     <option value="0">0% (GST Exempt / Unregistered)</option>
@@ -615,7 +624,7 @@ export function InvoiceForm({
                     id="supply_type"
                     value={isIntraState ? 'intra' : 'inter'}
                     onChange={(e) => setIsIntraState(e.target.value === 'intra')}
-                    className="w-full h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1 text-xs text-zinc-900 dark:text-zinc-100 shadow-2xs focus:outline-hidden"
+                    className="w-full h-11 md:h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1 text-base md:text-xs text-zinc-900 dark:text-zinc-100 shadow-2xs focus:outline-hidden touch-manipulation"
                   >
                     <option value="inter">Inter-State (IGST 18%)</option>
                     <option value="intra">Intra-State (CGST 9% + SGST 9%)</option>
@@ -637,7 +646,7 @@ export function InvoiceForm({
                     id="tds_rate"
                     value={tdsRate}
                     onChange={(e) => setTdsRate(parseFloat(e.target.value))}
-                    className="w-full h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1 text-xs text-zinc-900 dark:text-zinc-100 shadow-2xs focus:outline-hidden"
+                    className="w-full h-11 md:h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1 text-base md:text-xs text-zinc-900 dark:text-zinc-100 shadow-2xs focus:outline-hidden touch-manipulation"
                   >
                     <option value="10">10% (Section 194J - Professional Services)</option>
                     <option value="1">1% (Section 194C - Individual Contractor)</option>
@@ -753,7 +762,7 @@ export function InvoiceForm({
                 <Button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 shadow-xs h-9"
+                  className="w-full text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 shadow-xs min-h-[44px] sm:min-h-9 touch-manipulation"
                 >
                   {isSubmitting ? (
                     <>
@@ -769,13 +778,42 @@ export function InvoiceForm({
                   type="button"
                   variant="ghost"
                   onClick={() => router.back()}
-                  className="w-full text-xs text-zinc-500"
+                  className="w-full text-xs text-zinc-500 min-h-[44px] sm:min-h-8 touch-manipulation"
                 >
                   Cancel
                 </Button>
               </div>
             </CardContent>
           </Card>
+        </div>
+      </div>
+
+      {/* Sticky Mobile Summary & Action Bar (< lg) */}
+      <div className="lg:hidden fixed bottom-16 sm:bottom-0 inset-x-0 z-30 bg-background/95 backdrop-blur-md border-t border-border px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] shadow-lg">
+        <div className="flex items-center justify-between gap-3 max-w-7xl mx-auto">
+          <div>
+            <span className="text-[10px] text-muted-foreground uppercase font-mono block">
+              Total Amount
+            </span>
+            <span className="font-mono font-bold text-base text-foreground">
+              {formatINR(totals.total_paise)}
+            </span>
+          </div>
+
+          <Button
+            type="submit"
+            disabled={isSubmitting}
+            className="min-h-[44px] px-5 text-sm font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 shadow-sm touch-manipulation"
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="size-4 animate-spin mr-1.5" />
+                Generating...
+              </>
+            ) : (
+              'Generate Invoice'
+            )}
+          </Button>
         </div>
       </div>
     </form>

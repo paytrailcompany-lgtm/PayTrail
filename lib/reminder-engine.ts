@@ -1,6 +1,6 @@
 export interface ReminderStep {
   offset_days: number; // e.g. -3, 0, 3, 7, 14
-  channel: 'email';
+  channel: 'email' | 'whatsapp' | 'email_whatsapp';
   template_id: string; // 'upcoming_due' | 'due_today' | 'overdue_mild' | 'overdue_firm' | 'overdue_final'
 }
 
@@ -21,6 +21,8 @@ export interface EngineMilestone {
   paid_amount_paise: number;
   due_date: string;
   status: string; // 'draft' | 'pending' | 'partially_paid' | 'overdue' | 'paid' | 'disputed'
+  whatsapp_enabled?: boolean;
+  reminder_channel?: 'email' | 'whatsapp' | 'email_whatsapp';
 }
 
 export interface EngineContact {
@@ -162,6 +164,64 @@ export function selectBestContact(contacts: EngineContact[]): EngineContact | nu
 
   // 5. Fallback
   return validContacts[0];
+}
+
+/**
+ * Selects the optimal contact recipient for WhatsApp reminders:
+ * Requires valid phone number (at least 8 digits).
+ * Priority 1: Finance contact
+ * Priority 2: Brand manager
+ * Priority 3: Agency contact
+ * Priority 4: Marketing contact
+ * Priority 5: Any contact with valid phone
+ */
+export function selectBestWhatsAppContact(contacts: EngineContact[]): EngineContact | null {
+  const validContacts = contacts.filter(
+    (c) => c.phone && c.phone.replace(/[^0-9]/g, '').length >= 8
+  );
+  if (validContacts.length === 0) return null;
+
+  const finance = validContacts.find((c) => c.role === 'finance');
+  if (finance) return finance;
+
+  const manager = validContacts.find((c) => c.role === 'manager');
+  if (manager) return manager;
+
+  const agency = validContacts.find((c) => c.role === 'agency');
+  if (agency) return agency;
+
+  const marketing = validContacts.find((c) => c.role === 'marketing');
+  if (marketing) return marketing;
+
+  return validContacts[0];
+}
+
+/**
+ * Determines whether a given time (HH:mm) falls within designated quiet hours.
+ * Handles both overnight windows (e.g. 20:00 to 09:00) and intraday windows.
+ */
+export function isWithinQuietHours(
+  currentHHmm: string,
+  startHHmm: string,
+  endHHmm: string
+): boolean {
+  if (!currentHHmm || !startHHmm || !endHHmm) return false;
+
+  const toMinutes = (time: string) => {
+    const [h, m] = time.split(':').map(Number);
+    return (h || 0) * 60 + (m || 0);
+  };
+
+  const cur = toMinutes(currentHHmm);
+  const start = toMinutes(startHHmm);
+  const end = toMinutes(endHHmm);
+
+  if (start > end) {
+    // Overnight window (e.g. 20:00 to 09:00)
+    return cur >= start || cur < end;
+  }
+  // Same-day window (e.g. 13:00 to 15:00)
+  return cur >= start && cur < end;
 }
 
 /**

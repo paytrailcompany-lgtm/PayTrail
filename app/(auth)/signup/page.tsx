@@ -30,7 +30,7 @@ function SignupForm() {
     process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder');
 
   return (
-    <div className="min-h-screen flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 bg-background text-foreground relative">
+    <div className="min-h-dvh flex flex-col justify-center py-8 sm:py-12 px-4 sm:px-6 lg:px-8 bg-background text-foreground relative">
       <div className="absolute top-4 right-4">
         <ThemeToggle variant="dropdown" />
       </div>
@@ -133,7 +133,7 @@ function SignupForm() {
                       autoComplete="name"
                       required
                       placeholder="e.g. Rohan Sharma"
-                      className="h-10 text-sm"
+                      className="h-11 md:h-10 text-base md:text-sm"
                     />
                     {state?.fieldErrors?.fullName && (
                       <p className="text-xs text-destructive">
@@ -152,7 +152,7 @@ function SignupForm() {
                       type="text"
                       required
                       placeholder="e.g. Rohan Studio / @rohancreates"
-                      className="h-10 text-sm"
+                      className="h-11 md:h-10 text-base md:text-sm"
                     />
                     {state?.fieldErrors?.businessName && (
                       <p className="text-xs text-destructive">
@@ -172,7 +172,7 @@ function SignupForm() {
                       autoComplete="email"
                       required
                       placeholder="creator@gmail.com"
-                      className="h-10 text-sm"
+                      className="h-11 md:h-10 text-base md:text-sm"
                     />
                     {state?.fieldErrors?.email && (
                       <p className="text-xs text-destructive">
@@ -192,7 +192,7 @@ function SignupForm() {
                       autoComplete="new-password"
                       required
                       placeholder="••••••••••••"
-                      className="h-10 text-sm"
+                      className="h-11 md:h-10 text-base md:text-sm"
                     />
                     {state?.fieldErrors?.password && (
                       <p className="text-xs text-destructive">
@@ -250,7 +250,7 @@ function SignupForm() {
 
 export default function SignupPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-background" />}>
+    <Suspense fallback={<div className="min-h-dvh bg-background" />}>
       <SignupForm />
     </Suspense>
   );

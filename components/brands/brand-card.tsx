@@ -74,10 +74,10 @@ export function BrandCard({ brand, currentUserId }: BrandCardProps) {
 
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="inline-flex size-7 items-center justify-center rounded-md text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100 dark:hover:text-zinc-200 dark:hover:bg-zinc-800 transition-colors"
+              className="inline-flex size-10 sm:size-7 items-center justify-center rounded-md text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100 dark:hover:text-zinc-200 dark:hover:bg-zinc-800 transition-colors touch-manipulation"
               aria-label="Brand actions"
             >
-              <MoreVertical className="size-3.5" />
+              <MoreVertical className="size-4 sm:size-3.5" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="text-xs">
               <DropdownMenuItem onClick={() => setAddContactOpen(true)} className="cursor-pointer">

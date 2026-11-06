@@ -159,7 +159,7 @@ export function InvoiceView({
           </Link>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {invoice.status === 'draft' && (
             <Button
               type="button"
@@ -167,7 +167,7 @@ export function InvoiceView({
               size="sm"
               disabled={isUpdatingStatus}
               onClick={() => handleStatusChange('sent')}
-              className="text-xs font-medium"
+              className="min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-medium touch-manipulation"
             >
               <Send className="size-3.5 mr-1.5 text-blue-500" />
               Mark as Sent
@@ -181,7 +181,7 @@ export function InvoiceView({
               size="sm"
               disabled={isUpdatingStatus}
               onClick={() => handleStatusChange('paid')}
-              className="text-xs font-semibold gap-1.5"
+              className="min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-semibold gap-1.5 touch-manipulation"
             >
               <CheckCircle2 className="size-3.5 mr-0.5" />
               Mark as Paid
@@ -194,9 +194,9 @@ export function InvoiceView({
               variant="ghost"
               size="sm"
               onClick={() => setDeleteDialogOpen(true)}
-              className="text-xs text-muted-foreground hover:text-destructive"
+              className="min-h-[44px] sm:min-h-8 px-3 text-sm sm:text-xs text-muted-foreground hover:text-destructive touch-manipulation"
             >
-              <Trash2 className="size-3.5" />
+              <Trash2 className="size-4 sm:size-3.5" />
             </Button>
           )}
 
@@ -205,7 +205,7 @@ export function InvoiceView({
             onClick={handlePrint}
             variant="neo"
             size="sm"
-            className="text-xs font-semibold gap-1.5"
+            className="min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-semibold gap-1.5 touch-manipulation"
           >
             <Printer className="size-3.5 mr-0.5" />
             Print / Save PDF
@@ -214,7 +214,7 @@ export function InvoiceView({
       </div>
 
       {/* Main Printable Invoice Paper (A4 proportions, clean white sheet) */}
-      <div className="bg-white text-zinc-900 rounded-2xl border-2 border-foreground shadow-hard print:shadow-none print:border-none print:p-0 print:m-0 max-w-4xl mx-auto p-8 sm:p-12 space-y-8 relative overflow-hidden">
+      <div className="bg-white text-zinc-900 rounded-2xl border-2 border-foreground shadow-hard print:shadow-none print:border-none print:p-0 print:m-0 max-w-4xl mx-auto p-4 sm:p-8 lg:p-12 space-y-8 relative overflow-hidden">
         {/* Header: Creator Identity & Invoice Classification */}
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 pb-6 border-b border-zinc-200">
           <div className="space-y-1">
@@ -304,8 +304,8 @@ export function InvoiceView({
         </div>
 
         {/* Line Items Table */}
-        <div className="space-y-2">
-          <table className="w-full text-xs">
+        <div className="space-y-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
+          <table className="w-full min-w-[480px] sm:min-w-0 text-xs">
             <thead>
               <tr className="border-b border-zinc-300 text-zinc-400 font-mono text-[10px] uppercase text-left">
                 <th className="py-2.5 w-10">#</th>
@@ -516,12 +516,13 @@ export function InvoiceView({
               Are you sure you want to delete invoice {invoice.invoice_number}? This cannot be undone.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter className="gap-2 sm:gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => setDeleteDialogOpen(false)}
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-medium touch-manipulation"
             >
               Cancel
             </Button>
@@ -531,6 +532,7 @@ export function InvoiceView({
               size="sm"
               disabled={isDeleting}
               onClick={handleDelete}
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-medium touch-manipulation"
             >
               {isDeleting ? <Loader2 className="size-3.5 animate-spin mr-1.5" /> : null}
               Confirm Delete

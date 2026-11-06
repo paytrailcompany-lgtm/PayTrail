@@ -378,13 +378,13 @@ export function SavedItemsClient({
       )}
 
       {/* 2. Primary Tabs: Saved Items vs Generation History */}
-      <div className="flex items-center justify-between border-b border-border pb-2 gap-4">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border pb-2 gap-3">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
           <button
             onClick={() => setActiveTab('saved')}
-            className={`flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+            className={`flex items-center gap-2 px-3.5 py-2 sm:px-3 sm:py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap min-h-[38px] sm:min-h-0 touch-manipulation ${
               activeTab === 'saved'
-                ? 'bg-foreground text-background'
+                ? 'bg-foreground text-background shadow-xs'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted'
             }`}
           >
@@ -393,9 +393,9 @@ export function SavedItemsClient({
           </button>
           <button
             onClick={() => setActiveTab('history')}
-            className={`flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+            className={`flex items-center gap-2 px-3.5 py-2 sm:px-3 sm:py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap min-h-[38px] sm:min-h-0 touch-manipulation ${
               activeTab === 'history'
-                ? 'bg-foreground text-background'
+                ? 'bg-foreground text-background shadow-xs'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted'
             }`}
           >
@@ -405,13 +405,13 @@ export function SavedItemsClient({
         </div>
 
         {activeTab === 'saved' && (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             {isPro ? (
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => setShowNewFolderModal(true)}
-                className="text-xs h-8 gap-1.5 border-dashed"
+                className="text-xs min-h-[38px] sm:h-8 gap-1.5 border-dashed touch-manipulation"
               >
                 <FolderPlus className="size-3.5 text-brand" />
                 New Folder
@@ -421,7 +421,7 @@ export function SavedItemsClient({
                 <Button
                   size="sm"
                   variant="outline"
-                  className="text-xs h-8 gap-1.5 opacity-80"
+                  className="text-xs min-h-[38px] sm:h-8 gap-1.5 opacity-80 touch-manipulation"
                   title="Custom folders require PayTrail Pro"
                 >
                   <Lock className="size-3 text-muted-foreground" />
@@ -448,12 +448,12 @@ export function SavedItemsClient({
               Cancel
             </button>
           </div>
-          <form onSubmit={handleCreateFolder} className="flex gap-2">
+          <form onSubmit={handleCreateFolder} className="flex flex-col sm:flex-row gap-2">
             <Input
               value={newFolderName}
               onChange={(e) => setNewFolderName(e.target.value)}
               placeholder="e.g. Finance Q4 Reels, SaaS Growth Hooks..."
-              className="text-xs h-9 bg-background"
+              className="text-base sm:text-xs h-11 sm:h-9 bg-background"
               maxLength={40}
               autoFocus
             />
@@ -461,7 +461,7 @@ export function SavedItemsClient({
               type="submit"
               size="sm"
               disabled={isPending || !newFolderName.trim()}
-              className="bg-brand hover:bg-brand-dark text-white text-xs h-9"
+              className="bg-brand hover:bg-brand-dark text-white text-xs min-h-[44px] sm:h-9 shrink-0"
             >
               Create
             </Button>
@@ -475,7 +475,7 @@ export function SavedItemsClient({
           {/* Filters Bar */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             {/* Type filters */}
-            <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 py-1">
               {(
                 [
                   { id: 'all', label: 'All Items', icon: null },
@@ -491,7 +491,7 @@ export function SavedItemsClient({
                   <button
                     key={tab.id}
                     onClick={() => setTypeFilter(tab.id)}
-                    className={`px-2.5 py-1 text-xs rounded-md font-medium transition-colors flex items-center gap-1 whitespace-nowrap ${
+                    className={`px-3 py-2 sm:px-2.5 sm:py-1 text-xs rounded-md font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap min-h-[38px] sm:min-h-0 touch-manipulation ${
                       isActive
                         ? 'bg-brand text-white'
                         : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -511,20 +511,20 @@ export function SavedItemsClient({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search saved..."
-                className="pl-8 text-xs h-8 bg-background"
+                className="pl-8 text-base sm:text-xs h-11 sm:h-8 bg-background"
               />
             </div>
           </div>
 
           {/* Folder Pills Bar (if user has folders) */}
           {folders.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto py-1 text-xs">
-              <span className="text-muted-foreground font-semibold text-[11px] uppercase mr-1">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 py-1 text-xs">
+              <span className="text-muted-foreground font-semibold text-[11px] uppercase mr-1 shrink-0">
                 Folder:
               </span>
               <button
                 onClick={() => setSelectedFolder('all')}
-                className={`px-2 py-0.5 rounded-full border text-[11px] font-medium transition-colors ${
+                className={`px-3 py-1.5 sm:px-2 sm:py-0.5 rounded-full border text-xs sm:text-[11px] font-medium transition-colors shrink-0 min-h-[32px] sm:min-h-0 touch-manipulation ${
                   selectedFolder === 'all'
                     ? 'bg-foreground text-background border-foreground'
                     : 'bg-background text-muted-foreground border-border hover:border-foreground/40'
@@ -534,7 +534,7 @@ export function SavedItemsClient({
               </button>
               <button
                 onClick={() => setSelectedFolder('unorganized')}
-                className={`px-2 py-0.5 rounded-full border text-[11px] font-medium transition-colors ${
+                className={`px-3 py-1.5 sm:px-2 sm:py-0.5 rounded-full border text-xs sm:text-[11px] font-medium transition-colors shrink-0 min-h-[32px] sm:min-h-0 touch-manipulation ${
                   selectedFolder === 'unorganized'
                     ? 'bg-foreground text-background border-foreground'
                     : 'bg-background text-muted-foreground border-border hover:border-foreground/40'
@@ -545,13 +545,13 @@ export function SavedItemsClient({
               {folders.map((f) => (
                 <div
                   key={f.id}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1 px-3 py-1.5 sm:px-2 sm:py-0.5 rounded-full border text-xs sm:text-[11px] font-medium transition-colors shrink-0 min-h-[32px] sm:min-h-0 ${
                     selectedFolder === f.id
                       ? 'bg-brand text-white border-brand'
                       : 'bg-background text-muted-foreground border-border hover:border-foreground/40'
                   }`}
                 >
-                  <button onClick={() => setSelectedFolder(f.id)} className="flex items-center gap-1">
+                  <button onClick={() => setSelectedFolder(f.id)} className="flex items-center gap-1 touch-manipulation">
                     <Folder className="size-2.5" />
                     {f.name}
                   </button>
@@ -559,7 +559,7 @@ export function SavedItemsClient({
                     <button
                       onClick={() => handleDeleteFolder(f.id)}
                       title="Delete folder"
-                      className="opacity-60 hover:opacity-100 ml-0.5"
+                      className="opacity-60 hover:opacity-100 ml-0.5 touch-manipulation p-1"
                     >
                       ×
                     </button>
@@ -640,20 +640,20 @@ export function SavedItemsClient({
                             size="icon"
                             variant="ghost"
                             onClick={() => handleCopy(item.id, textToCopy)}
-                            className="size-7 text-muted-foreground hover:text-foreground"
+                            className="size-9 sm:size-7 text-muted-foreground hover:text-foreground touch-manipulation"
                             title="Copy to clipboard"
                           >
-                            {isCopied ? <Check className="size-3 text-emerald-500" /> : <Copy className="size-3" />}
+                            {isCopied ? <Check className="size-3.5 sm:size-3 text-emerald-500" /> : <Copy className="size-3.5 sm:size-3" />}
                           </Button>
                           <Button
                             size="icon"
                             variant="ghost"
                             onClick={() => handleDeleteItem(item.id)}
                             disabled={isPending}
-                            className="size-7 text-muted-foreground hover:text-destructive"
+                            className="size-9 sm:size-7 text-muted-foreground hover:text-destructive touch-manipulation"
                             title="Delete saved item"
                           >
-                            <Trash2 className="size-3" />
+                            <Trash2 className="size-3.5 sm:size-3" />
                           </Button>
                         </div>
                       </div>
@@ -691,7 +691,7 @@ export function SavedItemsClient({
 
               return (
                 <Card key={gen.id} className="border-border p-4 space-y-3">
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
                         <Badge variant="outline" className="text-[10px] font-mono uppercase">
@@ -711,12 +711,12 @@ export function SavedItemsClient({
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0 flex-wrap">
                       <Button
                         size="sm"
                         variant="outline"
                         onClick={() => handleCopy(gen.id, outputJson)}
-                        className="text-xs h-7 gap-1"
+                        className="text-xs min-h-[38px] sm:h-7 px-3 sm:px-2.5 gap-1.5 touch-manipulation"
                       >
                         {isCopied ? <Check className="size-3 text-emerald-500" /> : <Copy className="size-3" />}
                         {isCopied ? 'Copied' : 'Copy Output'}
@@ -727,7 +727,7 @@ export function SavedItemsClient({
                           variant="ghost"
                           disabled={isPending || savedHistoryIds.includes(gen.id)}
                           onClick={() => handleSaveHistoryItem(gen)}
-                          className="text-xs h-7 gap-1 text-muted-foreground hover:text-brand"
+                          className="text-xs min-h-[38px] sm:h-7 px-3 sm:px-2.5 gap-1.5 text-muted-foreground hover:text-brand touch-manipulation"
                           title="Save this generation to your collection"
                         >
                           {savedHistoryIds.includes(gen.id) ? (

@@ -54,7 +54,7 @@ const roleBadgeMap: Record<
   agency: {
     label: 'Agency Partner',
     className:
-      'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800',
+      'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
   },
   manager: {
     label: 'Creator Manager',
@@ -97,10 +97,10 @@ export function ContactCard({ contact, brandName }: ContactCardProps) {
 
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="inline-flex size-7 items-center justify-center rounded-md text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100 dark:hover:text-zinc-200 dark:hover:bg-zinc-800 transition-colors"
+              className="inline-flex size-10 sm:size-7 items-center justify-center rounded-md text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100 dark:hover:text-zinc-200 dark:hover:bg-zinc-800 transition-colors touch-manipulation"
               aria-label="Contact actions"
             >
-              <MoreVertical className="size-3.5" />
+              <MoreVertical className="size-4 sm:size-3.5" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="text-xs">
               <DropdownMenuItem onClick={() => setEditOpen(true)} className="cursor-pointer">

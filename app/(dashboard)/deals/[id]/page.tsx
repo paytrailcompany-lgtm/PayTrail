@@ -77,7 +77,9 @@ export default async function DealDetailPage({ params }: PageProps) {
   // 3. Fetch milestones for this deal
   const { data: milestones } = await supabase
     .from('milestones')
-    .select('id, deal_id, label, custom_label, amount_paise, due_date, status, paid_amount_paise, paid_at')
+    .select(
+      'id, deal_id, label, custom_label, amount_paise, due_date, status, paid_amount_paise, paid_at, whatsapp_enabled, reminder_channel'
+    )
     .eq('deal_id', deal.id)
     .order('due_date', { ascending: true });
 
@@ -166,12 +168,12 @@ export default async function DealDetailPage({ params }: PageProps) {
   const hasRecordedPayments = payments.length > 0;
 
   return (
-    <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-6 sm:space-y-8">
       {/* Header */}
       <DealDetailHeader deal={typedDeal} />
 
       {/* Commercial Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
         <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
           <CardHeader className="pb-1">
             <CardTitle className="text-xs font-medium text-zinc-400 uppercase tracking-wider">
@@ -301,7 +303,7 @@ export default async function DealDetailPage({ params }: PageProps) {
 
           <Link
             href={`/invoices/new?dealId=${typedDeal.id}`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 transition-colors shadow-2xs"
+            className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-md text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 transition-colors shadow-2xs min-h-[38px] sm:min-h-0 touch-manipulation"
           >
             <PlusCircle className="size-3.5" />
             <span>Generate Invoice</span>
@@ -313,10 +315,10 @@ export default async function DealDetailPage({ params }: PageProps) {
               {dealInvoices?.map((inv) => (
                 <div
                   key={inv.id}
-                  className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                  className="py-3.5 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
                 >
                   <div className="space-y-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <Link
                         href={`/invoices/${inv.id}`}
                         className="font-mono font-bold text-zinc-900 dark:text-zinc-100 hover:underline hover:text-blue-600 dark:hover:text-blue-400"
@@ -332,13 +334,13 @@ export default async function DealDetailPage({ params }: PageProps) {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between sm:justify-end gap-4 text-right">
-                    <span className="font-mono font-bold text-zinc-900 dark:text-zinc-100">
+                  <div className="flex items-center justify-between sm:justify-end gap-3 text-right">
+                    <span className="font-mono font-bold text-sm sm:text-xs text-zinc-900 dark:text-zinc-100">
                       {formatINR(inv.total_paise)}
                     </span>
                     <Link
                       href={`/invoices/${inv.id}`}
-                      className="px-2.5 py-1 rounded text-xs font-medium border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                      className="px-3 py-1.5 sm:px-2.5 sm:py-1 rounded text-xs font-medium border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 min-h-[38px] sm:min-h-0 inline-flex items-center touch-manipulation"
                     >
                       View / Print
                     </Link>

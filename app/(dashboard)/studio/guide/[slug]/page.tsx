@@ -33,7 +33,7 @@ export default async function GuideReaderPage({
         summary: dbGuide.summary,
         readTimeMins: dbGuide.read_time_mins,
         tierRequired: dbGuide.tier_required as 'free' | 'basic' | 'pro',
-        published: dbGuide.published,
+        published: dbGuide.status === 'published',
         body: dbGuide.body,
       }
     : VIRAL_GUIDES.find((g) => g.slug === slug);
@@ -71,7 +71,7 @@ export default async function GuideReaderPage({
           href="/studio/guide"
           className={cn(
             buttonVariants({ variant: 'ghost', size: 'sm' }),
-            'text-xs font-mono font-medium text-muted-foreground hover:text-foreground gap-1 -ml-3'
+            'text-xs font-mono font-medium text-muted-foreground hover:text-foreground gap-1 -ml-3 min-h-[44px] sm:min-h-8 touch-manipulation'
           )}
         >
           <ArrowLeft className="size-3.5" />
@@ -186,17 +186,17 @@ export default async function GuideReaderPage({
       )}
 
       {/* 4. Footer Next Steps */}
-      <footer className="pt-8 border-t border-border flex items-center justify-between text-xs font-mono">
+      <footer className="pt-8 border-t border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs font-mono">
         <Link
           href="/studio/guide"
-          className="text-brand font-bold hover:underline inline-flex items-center gap-1"
+          className="text-brand font-bold hover:underline inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 touch-manipulation"
         >
           <ArrowLeft className="size-3" />
           More Playbooks
         </Link>
         <Link
           href="/studio/hooks"
-          className="text-brand font-bold hover:underline inline-flex items-center gap-1"
+          className="text-brand font-bold hover:underline inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 touch-manipulation"
         >
           Go to Hook Library
           <BookOpen className="size-3 ml-1" />

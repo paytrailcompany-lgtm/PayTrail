@@ -159,7 +159,7 @@ export function CaptionGeneratorClient({ quota }: CaptionGeneratorClientProps) {
                     rows={3}
                     maxLength={300}
                     required
-                    className="text-xs leading-relaxed"
+                    className="text-base sm:text-xs leading-relaxed min-h-[90px] touch-manipulation"
                   />
                   <span className="text-[10px] font-mono text-muted-foreground block text-right">
                     {topic.length}/300
@@ -183,7 +183,7 @@ export function CaptionGeneratorClient({ quota }: CaptionGeneratorClientProps) {
                         key={t.id}
                         type="button"
                         onClick={() => setTone(t.id as typeof tone)}
-                        className={`h-8 px-2 rounded-md border text-left truncate transition-colors ${
+                        className={`min-h-[38px] sm:min-h-8 h-8 px-2 rounded-md border text-left truncate transition-colors touch-manipulation ${
                           tone === t.id
                             ? 'bg-foreground text-background font-bold border-foreground shadow-xs'
                             : 'bg-secondary/40 text-muted-foreground border-border hover:bg-secondary'
@@ -204,7 +204,7 @@ export function CaptionGeneratorClient({ quota }: CaptionGeneratorClientProps) {
                     <select
                       value={platform}
                       onChange={(e) => setPlatform(e.target.value as typeof platform)}
-                      className="w-full h-9 rounded-md border border-input bg-background px-2.5 text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                      className="w-full h-11 sm:h-9 rounded-md border border-input bg-background px-2.5 text-base sm:text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring touch-manipulation"
                     >
                       <option value="instagram">Instagram</option>
                       <option value="youtube">YouTube</option>
@@ -220,7 +220,7 @@ export function CaptionGeneratorClient({ quota }: CaptionGeneratorClientProps) {
                     <select
                       value={length}
                       onChange={(e) => setLength(e.target.value as typeof length)}
-                      className="w-full h-9 rounded-md border border-input bg-background px-2.5 text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                      className="w-full h-11 sm:h-9 rounded-md border border-input bg-background px-2.5 text-base sm:text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring touch-manipulation"
                     >
                       <option value="short">Short (&lt; 50 words)</option>
                       <option value="medium">Medium (100–150)</option>
@@ -238,7 +238,7 @@ export function CaptionGeneratorClient({ quota }: CaptionGeneratorClientProps) {
                     value={callToAction}
                     onChange={(e) => setCallToAction(e.target.value)}
                     placeholder="e.g. Save for later, or Drop 'DEAL' in the comments"
-                    className="text-xs font-mono"
+                    className="h-11 sm:h-9 text-base sm:text-xs font-mono touch-manipulation"
                     maxLength={100}
                   />
                 </div>
@@ -246,7 +246,7 @@ export function CaptionGeneratorClient({ quota }: CaptionGeneratorClientProps) {
                 <Button
                   type="submit"
                   disabled={isGenerating || !topic.trim() || currentQuota.remaining <= 0}
-                  className="w-full bg-brand text-brand-foreground hover:bg-brand-dark font-bold text-xs gap-1.5 border-2 border-foreground shadow-hard h-10 mt-2"
+                  className="w-full bg-brand text-brand-foreground hover:bg-brand-dark font-bold text-sm sm:text-xs gap-1.5 border-2 border-foreground shadow-hard min-h-[44px] sm:h-10 mt-2 touch-manipulation"
                 >
                   {isGenerating ? (
                     <>
@@ -312,13 +312,13 @@ export function CaptionGeneratorClient({ quota }: CaptionGeneratorClientProps) {
                           size="sm"
                           disabled={isSaved}
                           onClick={() => handleSave(v, idx)}
-                          className="h-7 px-2 text-xs font-mono text-muted-foreground hover:text-foreground"
+                          className="min-h-[38px] sm:min-h-7 h-7 px-2.5 sm:px-2 text-xs font-mono text-muted-foreground hover:text-foreground touch-manipulation"
                           title="Save to Library"
                         >
                           {isSaved ? (
-                            <BookmarkCheck className="size-3.5 text-brand" />
+                            <BookmarkCheck className="size-4 sm:size-3.5 text-brand" />
                           ) : (
-                            <Bookmark className="size-3.5" />
+                            <Bookmark className="size-4 sm:size-3.5" />
                           )}
                         </Button>
 
@@ -327,7 +327,7 @@ export function CaptionGeneratorClient({ quota }: CaptionGeneratorClientProps) {
                           variant="outline"
                           size="sm"
                           onClick={() => handleCopy(v.text, v.cta, v.suggestedHashtags, idx)}
-                          className="h-7 px-2 text-xs font-mono font-bold border border-foreground gap-1"
+                          className="min-h-[38px] sm:min-h-7 h-7 px-3 sm:px-2 text-xs font-mono font-bold border border-foreground gap-1 touch-manipulation"
                         >
                           {isCopied ? (
                             <>

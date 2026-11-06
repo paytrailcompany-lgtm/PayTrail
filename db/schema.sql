@@ -43,7 +43,8 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     address TEXT NOT NULL DEFAULT '',
     upi_id TEXT NOT NULL DEFAULT '',
     bank_details JSONB,
-    plan TEXT NOT NULL DEFAULT 'free' CHECK (plan IN ('free', 'pro')),
+    plan TEXT NOT NULL DEFAULT 'free' CHECK (plan IN ('free', 'basic', 'pro', 'intermediate')),
+    preferred_locale TEXT NOT NULL DEFAULT 'en' CHECK (preferred_locale IN ('en', 'hi', 'hi-en')),
     theme_preference TEXT NOT NULL DEFAULT 'system' CHECK (theme_preference IN ('system', 'light', 'dark')),
     timezone TEXT NOT NULL DEFAULT 'Asia/Kolkata',
     onboarding_completed BOOLEAN NOT NULL DEFAULT FALSE,
@@ -224,6 +225,8 @@ CREATE TABLE IF NOT EXISTS public.milestones (
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'partially_paid', 'overdue', 'paid', 'disputed')),
     paid_amount_paise BIGINT NOT NULL DEFAULT 0 CHECK (paid_amount_paise >= 0),
     paid_at TIMESTAMPTZ,
+    whatsapp_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    reminder_channel TEXT NOT NULL DEFAULT 'email' CHECK (reminder_channel IN ('email', 'whatsapp', 'email_whatsapp')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
@@ -256,6 +259,8 @@ CREATE TABLE IF NOT EXISTS public.invoices (
     tax_paise BIGINT NOT NULL DEFAULT 0 CHECK (tax_paise >= 0),
     total_paise BIGINT NOT NULL CHECK (total_paise >= 0),
     pdf_url TEXT,
+    payment_claim JSONB,
+    brand_approval_status TEXT DEFAULT 'pending' CHECK (brand_approval_status IN ('pending', 'approved', 'changes_requested', 'disputed', 'payment_claimed', 'paid')),
     status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'sent', 'paid', 'overdue', 'cancelled')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
@@ -438,6 +443,124 @@ DROP TRIGGER IF EXISTS trg_prevent_unauthorized_plan_update ON public.profiles;
 CREATE TRIGGER trg_prevent_unauthorized_plan_update
     BEFORE UPDATE ON public.profiles
     FOR EACH ROW EXECUTE FUNCTION public.prevent_unauthorized_plan_update();
+
+-- ==============================================================================
+-- 13.1. SINGLE-OWNER IDENTITY TABLE & AUTHORITATIVE FUNCTION
+-- Enforces an immutable single-owner model (exactly one admin: the platform owner).
+-- Singleton design: is_singleton boolean PK constrained strictly to TRUE.
+-- Direct table access is completely revoked from anon, authenticated, and service_role.
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.owner_identity (
+    is_singleton BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (is_singleton = TRUE),
+    owner_user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+-- Revoke all table permissions from all roles (can ONLY be manipulated in Supabase SQL editor by postgres)
+REVOKE ALL ON TABLE public.owner_identity FROM anon, authenticated, service_role, PUBLIC;
+
+-- is_owner(): SECURITY DEFINER function with fixed search_path
+CREATE OR REPLACE FUNCTION public.is_owner()
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_owner_id UUID;
+BEGIN
+    SELECT owner_user_id INTO v_owner_id
+    FROM public.owner_identity
+    WHERE is_singleton = TRUE;
+
+    IF v_owner_id IS NULL THEN
+        RETURN FALSE;
+    END IF;
+
+    RETURN auth.uid() = v_owner_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.is_owner() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_owner() TO authenticated;
+
+DROP TRIGGER IF EXISTS set_owner_identity_updated_at ON public.owner_identity;
+CREATE TRIGGER set_owner_identity_updated_at
+    BEFORE UPDATE ON public.owner_identity
+    FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+-- Audit log immutability trigger & controlled DPDP anonymization function
+CREATE OR REPLACE FUNCTION public.prevent_audit_log_mutation()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF (current_setting('app.allow_audit_anonymize', true) = 'on') THEN
+        RETURN NEW;
+    END IF;
+    RAISE EXCEPTION 'Audit log entries are immutable and append-only. Modification or deletion is strictly prohibited.';
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
+
+DROP TRIGGER IF EXISTS trg_prevent_audit_log_mutation ON public.audit_log;
+CREATE TRIGGER trg_prevent_audit_log_mutation
+    BEFORE UPDATE OR DELETE ON public.audit_log
+    FOR EACH ROW EXECUTE FUNCTION public.prevent_audit_log_mutation();
+
+CREATE OR REPLACE FUNCTION public.anonymize_audit_log_user(target_user_id UUID)
+RETURNS VOID AS $$
+BEGIN
+    PERFORM set_config('app.allow_audit_anonymize', 'on', true);
+
+    UPDATE public.audit_log
+    SET
+        user_id = NULL,
+        entity_id = CASE WHEN entity_id = target_user_id::text THEN '[REDACTED_USER_ID]' ELSE entity_id END,
+        ip_address = '0.0.0.0',
+        user_agent = '[REDACTED]',
+        metadata = jsonb_build_object('anonymized', true, 'anonymized_at', now())
+    WHERE user_id = target_user_id;
+
+    PERFORM set_config('app.allow_audit_anonymize', 'off', true);
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
+
+REVOKE ALL ON FUNCTION public.anonymize_audit_log_user(UUID) FROM PUBLIC, anon, authenticated;
+
+-- ==============================================================================
+-- 13.2. ADMIN SETTINGS & PLATFORM KILL SWITCHES TABLE (SINGLETON)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.admin_settings (
+    is_singleton BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (is_singleton = TRUE),
+    whatsapp_kill_switch BOOLEAN NOT NULL DEFAULT FALSE,
+    reminders_kill_switch BOOLEAN NOT NULL DEFAULT FALSE,
+    maintenance_mode BOOLEAN NOT NULL DEFAULT FALSE,
+    announcement_banner JSONB DEFAULT NULL,
+    feature_flags JSONB NOT NULL DEFAULT '{"invoice_generator": true, "tds_calculator": true, "late_fee_calculator": true}'::jsonb,
+    updated_by UUID REFERENCES auth.users(id),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+INSERT INTO public.admin_settings (is_singleton)
+VALUES (TRUE)
+ON CONFLICT (is_singleton) DO NOTHING;
+
+DROP TRIGGER IF EXISTS set_admin_settings_updated_at ON public.admin_settings;
+CREATE TRIGGER set_admin_settings_updated_at
+    BEFORE UPDATE ON public.admin_settings
+    FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+-- Admin blocked attempts ledger
+CREATE TABLE IF NOT EXISTS public.admin_blocked_attempts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    ip_address TEXT NOT NULL,
+    attempt_type TEXT NOT NULL DEFAULT 'unauthorized_route',
+    path TEXT NOT NULL,
+    user_agent TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_admin_blocked_attempts_created ON public.admin_blocked_attempts(created_at);
+CREATE INDEX IF NOT EXISTS idx_admin_blocked_attempts_ip ON public.admin_blocked_attempts(ip_address, created_at);
 
 -- ==============================================================================
 -- 14. ROW LEVEL SECURITY (RLS) POLICIES
@@ -936,6 +1059,37 @@ CREATE POLICY "Users can insert own audit logs"
 
 -- Explicitly NO UPDATE policy and NO DELETE policy created for audit_log.
 
+-- ------------------------------------------------------------------------------
+-- ADMIN SETTINGS & BLOCKED ATTEMPTS POLICIES
+-- ------------------------------------------------------------------------------
+ALTER TABLE public.admin_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.admin_blocked_attempts ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Authenticated users can read admin settings" ON public.admin_settings;
+CREATE POLICY "Authenticated users can read admin settings"
+    ON public.admin_settings FOR SELECT
+    TO authenticated
+    USING (TRUE);
+
+DROP POLICY IF EXISTS "Only verified owner can update admin settings" ON public.admin_settings;
+CREATE POLICY "Only verified owner can update admin settings"
+    ON public.admin_settings FOR UPDATE
+    TO authenticated
+    USING (public.is_owner() = TRUE)
+    WITH CHECK (public.is_owner() = TRUE);
+
+DROP POLICY IF EXISTS "Only verified owner can read blocked attempts" ON public.admin_blocked_attempts;
+CREATE POLICY "Only verified owner can read blocked attempts"
+    ON public.admin_blocked_attempts FOR SELECT
+    TO authenticated
+    USING (public.is_owner() = TRUE);
+
+DROP POLICY IF EXISTS "Service role can insert blocked attempts" ON public.admin_blocked_attempts;
+CREATE POLICY "Service role can insert blocked attempts"
+    ON public.admin_blocked_attempts FOR INSERT
+    TO authenticated
+    WITH CHECK (TRUE);
+
 -- ==============================================================================
 -- 15. REVOKE UNNECESSARY PRIVILEGES FROM ANON ROLE
 -- ==============================================================================
@@ -1071,3 +1225,542 @@ BEGIN
     WHERE user_id = target_user_id AND status = 'draft';
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- ==============================================================================
+-- 18. VIRAL CONTENT STUDIO (PHASE 8)
+-- Playbook guides, hook library, creator folders, saved items, AI generation logs,
+-- and concurrency-safe atomic monthly usage quota tracking.
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.studio_guides (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    slug TEXT UNIQUE NOT NULL,
+    title TEXT NOT NULL,
+    topic TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    body TEXT NOT NULL,
+    read_time_mins INT NOT NULL DEFAULT 4,
+    tier_required TEXT NOT NULL DEFAULT 'basic' CHECK (tier_required IN ('free', 'basic', 'pro')),
+    sort_order INT NOT NULL DEFAULT 0,
+    published BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_studio_guides_slug ON public.studio_guides(slug);
+CREATE INDEX IF NOT EXISTS idx_studio_guides_topic ON public.studio_guides(topic);
+CREATE INDEX IF NOT EXISTS idx_studio_guides_tier ON public.studio_guides(tier_required);
+CREATE INDEX IF NOT EXISTS idx_studio_guides_fts ON public.studio_guides 
+    USING gin(to_tsvector('english', title || ' ' || summary));
+
+CREATE TABLE IF NOT EXISTS public.studio_hooks (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    text TEXT NOT NULL,
+    is_template BOOLEAN NOT NULL DEFAULT false,
+    niche TEXT NOT NULL,
+    platform TEXT NOT NULL,
+    goal TEXT NOT NULL,
+    style TEXT NOT NULL,
+    tier_required TEXT NOT NULL DEFAULT 'basic' CHECK (tier_required IN ('free', 'basic', 'pro')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_studio_hooks_niche ON public.studio_hooks(niche);
+CREATE INDEX IF NOT EXISTS idx_studio_hooks_platform ON public.studio_hooks(platform);
+CREATE INDEX IF NOT EXISTS idx_studio_hooks_goal ON public.studio_hooks(goal);
+CREATE INDEX IF NOT EXISTS idx_studio_hooks_style ON public.studio_hooks(style);
+CREATE INDEX IF NOT EXISTS idx_studio_hooks_tier ON public.studio_hooks(tier_required);
+CREATE INDEX IF NOT EXISTS idx_studio_hooks_fts ON public.studio_hooks 
+    USING gin(to_tsvector('english', text));
+
+CREATE TABLE IF NOT EXISTS public.studio_folders (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    UNIQUE(user_id, name)
+);
+
+CREATE INDEX IF NOT EXISTS idx_studio_folders_user ON public.studio_folders(user_id);
+
+CREATE TABLE IF NOT EXISTS public.studio_saved_items (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    type TEXT NOT NULL CHECK (type IN ('hook', 'idea', 'caption', 'hashtag')),
+    title TEXT NOT NULL DEFAULT '',
+    content JSONB NOT NULL,
+    folder_id UUID REFERENCES public.studio_folders(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_studio_saved_user ON public.studio_saved_items(user_id);
+CREATE INDEX IF NOT EXISTS idx_studio_saved_type ON public.studio_saved_items(type);
+CREATE INDEX IF NOT EXISTS idx_studio_saved_folder ON public.studio_saved_items(folder_id);
+
+CREATE TABLE IF NOT EXISTS public.studio_generations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    tool TEXT NOT NULL CHECK (tool IN ('ideas', 'captions', 'hashtags')),
+    input JSONB NOT NULL,
+    output JSONB NOT NULL,
+    prompt_tokens INT DEFAULT 0,
+    completion_tokens INT DEFAULT 0,
+    estimated_cost_inr NUMERIC(10, 4) DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_studio_generations_user ON public.studio_generations(user_id);
+CREATE INDEX IF NOT EXISTS idx_studio_generations_tool ON public.studio_generations(tool);
+
+CREATE TABLE IF NOT EXISTS public.studio_usage_counters (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    feature TEXT NOT NULL CHECK (feature IN ('captions', 'hashtags', 'ideas')),
+    period_start DATE NOT NULL,
+    count INT NOT NULL DEFAULT 0,
+    UNIQUE(user_id, feature, period_start)
+);
+
+CREATE INDEX IF NOT EXISTS idx_studio_usage_lookup ON public.studio_usage_counters(user_id, feature, period_start);
+
+CREATE OR REPLACE FUNCTION public.increment_studio_usage(
+    p_user_id UUID,
+    p_feature TEXT,
+    p_period_start DATE,
+    p_max_allowed INT
+) RETURNS JSONB AS $$
+DECLARE
+    v_current INT;
+    v_new INT;
+BEGIN
+    SELECT count INTO v_current
+    FROM public.studio_usage_counters
+    WHERE user_id = p_user_id AND feature = p_feature AND period_start = p_period_start
+    FOR UPDATE;
+
+    IF v_current IS NULL THEN
+        INSERT INTO public.studio_usage_counters (user_id, feature, period_start, count)
+        VALUES (p_user_id, p_feature, p_period_start, 1);
+        RETURN jsonb_build_object('success', true, 'remaining', p_max_allowed - 1, 'used', 1);
+    ELSIF v_current >= p_max_allowed THEN
+        RETURN jsonb_build_object('success', false, 'remaining', 0, 'used', v_current);
+    ELSE
+        UPDATE public.studio_usage_counters
+        SET count = count + 1
+        WHERE user_id = p_user_id AND feature = p_feature AND period_start = p_period_start
+        RETURNING count INTO v_new;
+        RETURN jsonb_build_object('success', true, 'remaining', p_max_allowed - v_new, 'used', v_new);
+    END IF;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+ALTER TABLE public.studio_guides ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.studio_hooks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.studio_folders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.studio_saved_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.studio_generations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.studio_usage_counters ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "studio_guides_read" ON public.studio_guides;
+CREATE POLICY "studio_guides_read" ON public.studio_guides
+    FOR SELECT TO authenticated USING (published = true);
+
+DROP POLICY IF EXISTS "studio_hooks_read" ON public.studio_hooks;
+CREATE POLICY "studio_hooks_read" ON public.studio_hooks
+    FOR SELECT TO authenticated USING (true);
+
+DROP POLICY IF EXISTS "studio_folders_user_isolation" ON public.studio_folders;
+CREATE POLICY "studio_folders_user_isolation" ON public.studio_folders
+    FOR ALL TO authenticated USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+
+DROP POLICY IF EXISTS "studio_saved_items_user_isolation" ON public.studio_saved_items;
+CREATE POLICY "studio_saved_items_user_isolation" ON public.studio_saved_items
+    FOR ALL TO authenticated USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+
+DROP POLICY IF EXISTS "studio_generations_user_isolation" ON public.studio_generations;
+CREATE POLICY "studio_generations_user_isolation" ON public.studio_generations
+    FOR SELECT TO authenticated USING (user_id = auth.uid());
+
+DROP POLICY IF EXISTS "studio_usage_counters_user_isolation" ON public.studio_usage_counters;
+CREATE POLICY "studio_usage_counters_user_isolation" ON public.studio_usage_counters
+    FOR SELECT TO authenticated USING (user_id = auth.uid());
+
+-- ==============================================================================
+-- 19. CREATOR "GET PAID" PUBLIC LINK PAGES (PHASE 10)
+-- Public portfolio, rate card, UPI QR display toggle, and abuse reporting.
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.creator_link_pages (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL UNIQUE REFERENCES public.profiles(id) ON DELETE CASCADE,
+    handle TEXT NOT NULL UNIQUE,
+    is_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    display_name TEXT NOT NULL,
+    bio TEXT,
+    avatar_url TEXT,
+    upi_id TEXT,
+    show_upi BOOLEAN NOT NULL DEFAULT TRUE,
+    rate_card JSONB NOT NULL DEFAULT '[]'::jsonb,
+    noindex BOOLEAN NOT NULL DEFAULT FALSE,
+    hide_branding BOOLEAN NOT NULL DEFAULT FALSE,
+    view_count INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_creator_link_pages_handle ON public.creator_link_pages(handle);
+CREATE INDEX IF NOT EXISTS idx_creator_link_pages_user_id ON public.creator_link_pages(user_id);
+CREATE INDEX IF NOT EXISTS idx_creator_link_pages_enabled ON public.creator_link_pages(is_enabled);
+
+DROP TRIGGER IF EXISTS set_creator_link_pages_updated_at ON public.creator_link_pages;
+CREATE TRIGGER set_creator_link_pages_updated_at
+    BEFORE UPDATE ON public.creator_link_pages
+    FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+CREATE TABLE IF NOT EXISTS public.link_page_abuse_reports (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    handle TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    details TEXT,
+    reporter_ip_hash TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_link_page_abuse_reports_handle ON public.link_page_abuse_reports(handle);
+
+CREATE OR REPLACE FUNCTION public.increment_link_page_views(p_handle TEXT)
+RETURNS VOID AS $$
+BEGIN
+    UPDATE public.creator_link_pages
+    SET view_count = view_count + 1
+    WHERE handle = lower(trim(p_handle)) AND is_enabled = TRUE;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+ALTER TABLE public.creator_link_pages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.link_page_abuse_reports ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public can view active creator link pages" ON public.creator_link_pages;
+CREATE POLICY "Public can view active creator link pages"
+    ON public.creator_link_pages FOR SELECT
+    USING (is_enabled = TRUE);
+
+DROP POLICY IF EXISTS "Users can manage own link page" ON public.creator_link_pages;
+CREATE POLICY "Users can manage own link page"
+    ON public.creator_link_pages FOR ALL
+    TO authenticated
+    USING (auth.uid() = user_id)
+    WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Anyone can submit abuse reports" ON public.link_page_abuse_reports;
+CREATE POLICY "Anyone can submit abuse reports"
+    ON public.link_page_abuse_reports FOR INSERT
+    WITH CHECK (TRUE);
+
+DROP POLICY IF EXISTS "Service role can view abuse reports" ON public.link_page_abuse_reports;
+CREATE POLICY "Service role can view abuse reports"
+    ON public.link_page_abuse_reports FOR SELECT
+    TO service_role
+    USING (TRUE);
+
+-- ==============================================================================
+-- 20. WHATSAPP VOICE-NOTE DEAL LOGGING (PHASE 11)
+-- Creator verified phone links and interactive deal session parsing.
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.creator_whatsapp_accounts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL UNIQUE REFERENCES public.profiles(id) ON DELETE CASCADE,
+    phone TEXT NOT NULL UNIQUE,
+    is_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    verification_code_hash TEXT,
+    code_expires_at TIMESTAMPTZ,
+    consent_given_at TIMESTAMPTZ,
+    is_opted_out BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_creator_whatsapp_accounts_phone ON public.creator_whatsapp_accounts(phone);
+CREATE INDEX IF NOT EXISTS idx_creator_whatsapp_accounts_user_id ON public.creator_whatsapp_accounts(user_id);
+
+DROP TRIGGER IF EXISTS set_creator_whatsapp_accounts_updated_at ON public.creator_whatsapp_accounts;
+CREATE TRIGGER set_creator_whatsapp_accounts_updated_at
+    BEFORE UPDATE ON public.creator_whatsapp_accounts
+    FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+CREATE TABLE IF NOT EXISTS public.whatsapp_deal_sessions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    phone TEXT NOT NULL,
+    session_type TEXT NOT NULL DEFAULT 'voice_deal' CHECK (session_type IN ('voice_deal', 'text_deal')),
+    extracted_data JSONB NOT NULL,
+    transcript_snippet TEXT,
+    status TEXT NOT NULL DEFAULT 'pending_confirmation' CHECK (status IN ('pending_confirmation', 'confirmed', 'cancelled', 'expired')),
+    created_deal_id UUID REFERENCES public.deals(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    expires_at TIMESTAMPTZ NOT NULL DEFAULT (timezone('utc'::text, now()) + interval '24 hours')
+);
+
+CREATE INDEX IF NOT EXISTS idx_whatsapp_deal_sessions_phone ON public.whatsapp_deal_sessions(phone);
+CREATE INDEX IF NOT EXISTS idx_whatsapp_deal_sessions_user_id ON public.whatsapp_deal_sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_whatsapp_deal_sessions_status ON public.whatsapp_deal_sessions(status);
+
+ALTER TABLE public.creator_whatsapp_accounts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.whatsapp_deal_sessions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Creators can manage their own WhatsApp account" ON public.creator_whatsapp_accounts;
+CREATE POLICY "Creators can manage their own WhatsApp account"
+    ON public.creator_whatsapp_accounts FOR ALL
+    TO authenticated
+    USING (auth.uid() = user_id)
+    WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Service role has full access to creator_whatsapp_accounts" ON public.creator_whatsapp_accounts;
+CREATE POLICY "Service role has full access to creator_whatsapp_accounts"
+    ON public.creator_whatsapp_accounts FOR ALL
+    TO service_role
+    USING (TRUE)
+    WITH CHECK (TRUE);
+
+DROP POLICY IF EXISTS "Creators can view their own WhatsApp deal sessions" ON public.whatsapp_deal_sessions;
+CREATE POLICY "Creators can view their own WhatsApp deal sessions"
+    ON public.whatsapp_deal_sessions FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Service role has full access to whatsapp_deal_sessions" ON public.whatsapp_deal_sessions;
+CREATE POLICY "Service role has full access to whatsapp_deal_sessions"
+    ON public.whatsapp_deal_sessions FOR ALL
+    TO service_role
+    USING (TRUE)
+    WITH CHECK (TRUE);
+
+-- ==============================================================================
+-- 21. BRAND APPROVAL PORTAL & PAYMENT CLAIMS (PHASE 13)
+-- Tokenized brand review portal, dispute management, and forensic audit activity logs.
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.invoice_portal_tokens (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    invoice_id UUID NOT NULL REFERENCES public.invoices(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TIMESTAMPTZ NOT NULL DEFAULT (timezone('utc'::text, now()) + interval '30 days'),
+    is_revoked BOOLEAN NOT NULL DEFAULT FALSE,
+    last_accessed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_invoice_portal_tokens_hash ON public.invoice_portal_tokens(token_hash);
+CREATE INDEX IF NOT EXISTS idx_invoice_portal_tokens_invoice_id ON public.invoice_portal_tokens(invoice_id);
+CREATE INDEX IF NOT EXISTS idx_invoice_portal_tokens_user_id ON public.invoice_portal_tokens(user_id);
+
+CREATE TABLE IF NOT EXISTS public.invoice_portal_activities (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    invoice_id UUID NOT NULL REFERENCES public.invoices(id) ON DELETE CASCADE,
+    portal_token_id UUID REFERENCES public.invoice_portal_tokens(id) ON DELETE SET NULL,
+    activity_type TEXT NOT NULL CHECK (
+        activity_type IN (
+            'viewed',
+            'approved',
+            'changes_requested',
+            'dispute_raised',
+            'payment_claimed',
+            'payment_confirmed',
+            'payment_rejected'
+        )
+    ),
+    details JSONB NOT NULL DEFAULT '{}'::jsonb,
+    ip_hash TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_portal_activities_invoice_id ON public.invoice_portal_activities(invoice_id);
+CREATE INDEX IF NOT EXISTS idx_portal_activities_created_at ON public.invoice_portal_activities(created_at);
+
+ALTER TABLE public.invoice_portal_tokens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.invoice_portal_activities ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Creators can manage their invoice portal tokens" ON public.invoice_portal_tokens;
+CREATE POLICY "Creators can manage their invoice portal tokens"
+    ON public.invoice_portal_tokens FOR ALL
+    TO authenticated
+    USING (auth.uid() = user_id)
+    WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Service role full access to invoice_portal_tokens" ON public.invoice_portal_tokens;
+CREATE POLICY "Service role full access to invoice_portal_tokens"
+    ON public.invoice_portal_tokens FOR ALL
+    TO service_role
+    USING (TRUE)
+    WITH CHECK (TRUE);
+
+DROP POLICY IF EXISTS "Creators can view activities on their invoices" ON public.invoice_portal_activities;
+CREATE POLICY "Creators can view activities on their invoices"
+    ON public.invoice_portal_activities FOR SELECT
+    TO authenticated
+    USING (
+        EXISTS (
+            SELECT 1 FROM public.invoices
+            WHERE invoices.id = invoice_portal_activities.invoice_id
+              AND invoices.user_id = auth.uid()
+        )
+    );
+
+DROP POLICY IF EXISTS "Service role full access to invoice_portal_activities" ON public.invoice_portal_activities;
+CREATE POLICY "Service role full access to invoice_portal_activities"
+    ON public.invoice_portal_activities FOR ALL
+    TO service_role
+    USING (TRUE)
+    WITH CHECK (TRUE);
+
+-- ==============================================================================
+-- 22. OFFICIAL META WHATSAPP BUSINESS INTEGRATION (PHASE 14)
+-- Creator WABA connections, AES-256 encrypted tokens, approved template registry,
+-- and automated reminder delivery audit logs.
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.creator_waba_connections (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL UNIQUE REFERENCES public.profiles(id) ON DELETE CASCADE,
+    waba_id TEXT NOT NULL,
+    phone_number_id TEXT NOT NULL,
+    phone_number TEXT NOT NULL,
+    business_name TEXT NOT NULL,
+    encrypted_access_token TEXT NOT NULL,
+    connection_status TEXT NOT NULL DEFAULT 'connected' CHECK (
+        connection_status IN (
+            'connected',
+            'disconnected',
+            'expired',
+            'reauth_required',
+            'pending_verification'
+        )
+    ),
+    quality_rating TEXT DEFAULT 'GREEN',
+    verified_name TEXT,
+    code_verification_status TEXT DEFAULT 'VERIFIED',
+    settings JSONB NOT NULL DEFAULT '{
+        "auto_send": true,
+        "fallback_to_email": true,
+        "quiet_hours_start": "20:00",
+        "quiet_hours_end": "09:00"
+    }'::jsonb,
+    last_verified_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_waba_connections_user_id ON public.creator_waba_connections(user_id);
+CREATE INDEX IF NOT EXISTS idx_waba_connections_status ON public.creator_waba_connections(connection_status);
+
+DROP TRIGGER IF EXISTS set_creator_waba_connections_updated_at ON public.creator_waba_connections;
+CREATE TRIGGER set_creator_waba_connections_updated_at
+    BEFORE UPDATE ON public.creator_waba_connections
+    FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+CREATE TABLE IF NOT EXISTS public.waba_templates (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    waba_id TEXT NOT NULL,
+    template_name TEXT NOT NULL,
+    language TEXT NOT NULL DEFAULT 'en',
+    category TEXT NOT NULL DEFAULT 'UTILITY',
+    status TEXT NOT NULL DEFAULT 'APPROVED' CHECK (
+        status IN ('APPROVED', 'PENDING', 'REJECTED', 'PAUSED')
+    ),
+    body_text TEXT NOT NULL,
+    variables_schema JSONB DEFAULT '[]'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    UNIQUE(user_id, template_name, language)
+);
+
+CREATE INDEX IF NOT EXISTS idx_waba_templates_user_id ON public.waba_templates(user_id);
+CREATE INDEX IF NOT EXISTS idx_waba_templates_status ON public.waba_templates(status);
+
+CREATE TABLE IF NOT EXISTS public.whatsapp_reminder_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    deal_id UUID NOT NULL REFERENCES public.deals(id) ON DELETE CASCADE,
+    milestone_id UUID NOT NULL REFERENCES public.milestones(id) ON DELETE CASCADE,
+    invoice_id UUID REFERENCES public.invoices(id) ON DELETE SET NULL,
+    contact_id UUID REFERENCES public.contacts(id) ON DELETE SET NULL,
+    meta_message_id TEXT UNIQUE,
+    recipient_phone TEXT NOT NULL,
+    recipient_name TEXT,
+    brand_name TEXT,
+    template_name TEXT NOT NULL,
+    idempotency_key TEXT UNIQUE NOT NULL,
+    status TEXT NOT NULL CHECK (
+        status IN (
+            'scheduled',
+            'queued',
+            'sent',
+            'delivered',
+            'read',
+            'failed',
+            'cancelled'
+        )
+    ),
+    error_message TEXT,
+    retry_count INT NOT NULL DEFAULT 0,
+    scheduled_for DATE NOT NULL,
+    sent_at TIMESTAMPTZ,
+    delivered_at TIMESTAMPTZ,
+    read_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_wa_reminder_logs_user_id ON public.whatsapp_reminder_logs(user_id);
+CREATE INDEX IF NOT EXISTS idx_wa_reminder_logs_deal_id ON public.whatsapp_reminder_logs(deal_id);
+CREATE INDEX IF NOT EXISTS idx_wa_reminder_logs_milestone_id ON public.whatsapp_reminder_logs(milestone_id);
+CREATE INDEX IF NOT EXISTS idx_wa_reminder_logs_status ON public.whatsapp_reminder_logs(status);
+CREATE INDEX IF NOT EXISTS idx_wa_reminder_logs_idempotency ON public.whatsapp_reminder_logs(idempotency_key);
+CREATE INDEX IF NOT EXISTS idx_wa_reminder_logs_meta_id ON public.whatsapp_reminder_logs(meta_message_id);
+
+DROP TRIGGER IF EXISTS set_whatsapp_reminder_logs_updated_at ON public.whatsapp_reminder_logs;
+CREATE TRIGGER set_whatsapp_reminder_logs_updated_at
+    BEFORE UPDATE ON public.whatsapp_reminder_logs
+    FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+ALTER TABLE public.creator_waba_connections ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.waba_templates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.whatsapp_reminder_logs ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Creators can manage their own WABA connection" ON public.creator_waba_connections;
+CREATE POLICY "Creators can manage their own WABA connection"
+    ON public.creator_waba_connections FOR ALL
+    TO authenticated
+    USING (auth.uid() = user_id)
+    WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Service role full access to creator_waba_connections" ON public.creator_waba_connections;
+CREATE POLICY "Service role full access to creator_waba_connections"
+    ON public.creator_waba_connections FOR ALL
+    TO service_role
+    USING (TRUE)
+    WITH CHECK (TRUE);
+
+DROP POLICY IF EXISTS "Creators can manage their own templates" ON public.waba_templates;
+CREATE POLICY "Creators can manage their own templates"
+    ON public.waba_templates FOR ALL
+    TO authenticated
+    USING (auth.uid() = user_id)
+    WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Service role full access to waba_templates" ON public.waba_templates;
+CREATE POLICY "Service role full access to waba_templates"
+    ON public.waba_templates FOR ALL
+    TO service_role
+    USING (TRUE)
+    WITH CHECK (TRUE);
+
+DROP POLICY IF EXISTS "Creators can view their own WhatsApp reminder logs" ON public.whatsapp_reminder_logs;
+CREATE POLICY "Creators can view their own WhatsApp reminder logs"
+    ON public.whatsapp_reminder_logs FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Service role full access to whatsapp_reminder_logs" ON public.whatsapp_reminder_logs;
+CREATE POLICY "Service role full access to whatsapp_reminder_logs"
+    ON public.whatsapp_reminder_logs FOR ALL
+    TO service_role
+    USING (TRUE)
+    WITH CHECK (TRUE);
+

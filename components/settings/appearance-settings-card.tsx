@@ -5,7 +5,8 @@ import { useState, useEffect } from 'react';
 import { useTheme } from 'next-themes';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { updateThemePreferenceAction } from '@/app/(dashboard)/settings/actions';
-import { Monitor, Sun, Moon, Check, Sparkles } from 'lucide-react';
+import { Monitor, Sun, Moon, Check, Sparkles, Languages } from 'lucide-react';
+import { LocaleSwitcher } from '@/components/shared/locale-switcher';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/components/ui/toast';
 
@@ -199,6 +200,22 @@ export function AppearanceSettingsCard({ initialTheme }: AppearanceSettingsCardP
         <p className="text-[11px] text-muted-foreground font-mono pt-1">
           <strong>Tip:</strong> Default mode automatically adopts macOS / Windows / iOS / Android dark mode schedules. Invoices and tax PDFs always render on pure white A4 paper regardless of chosen mode.
         </p>
+
+        {/* Language & Multilingual Locale */}
+        <div className="pt-6 border-t border-border space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                <Languages className="size-4 text-brand" />
+                Language &amp; Locale (भाषा)
+              </h3>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Switch your interface language between English, हिन्दी (Devanagari), and Hinglish.
+              </p>
+            </div>
+            <LocaleSwitcher variant="pills" />
+          </div>
+        </div>
       </CardContent>
     </Card>
   );

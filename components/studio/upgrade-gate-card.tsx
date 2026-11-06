@@ -72,7 +72,7 @@ export function UpgradeGateCard({
             href="/#pricing"
             className={cn(
               buttonVariants({ size: 'default' }),
-              'w-full sm:w-auto bg-brand text-brand-foreground hover:bg-brand-dark font-bold text-xs gap-1.5 shadow-hard border-2 border-foreground'
+              'w-full sm:w-auto bg-brand text-brand-foreground hover:bg-brand-dark font-bold text-xs gap-1.5 shadow-hard border-2 border-foreground min-h-[44px] sm:min-h-9 touch-manipulation'
             )}
           >
             <Sparkles className="size-3.5" />

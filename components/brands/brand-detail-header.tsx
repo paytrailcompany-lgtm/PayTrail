@@ -68,13 +68,13 @@ export function BrandDetailHeader({ brand, isOwner }: BrandDetailHeaderProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
             <Button
               onClick={() => setAddContactOpen(true)}
               size="sm"
-              className="h-9 px-3 text-xs font-medium bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 shadow-xs"
+              className="flex-1 sm:flex-none min-h-[44px] sm:min-h-9 h-11 sm:h-9 px-3.5 text-base sm:text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 shadow-xs touch-manipulation"
             >
-              <UserPlus className="size-3.5 mr-1.5" />
+              <UserPlus className="size-4 sm:size-3.5 mr-1.5" />
               Add Contact
             </Button>
 
@@ -84,18 +84,18 @@ export function BrandDetailHeader({ brand, isOwner }: BrandDetailHeaderProps) {
                   variant="outline"
                   size="sm"
                   onClick={() => setEditBrandOpen(true)}
-                  className="h-9 text-xs"
+                  className="flex-1 sm:flex-none min-h-[44px] sm:min-h-9 h-11 sm:h-9 text-base sm:text-xs touch-manipulation"
                 >
-                  <Edit2 className="size-3.5 mr-1.5" />
+                  <Edit2 className="size-4 sm:size-3.5 mr-1.5" />
                   Edit
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => setDeleteBrandOpen(true)}
-                  className="h-9 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 border-zinc-200 dark:border-zinc-800"
+                  className="flex-1 sm:flex-none min-h-[44px] sm:min-h-9 h-11 sm:h-9 text-base sm:text-xs text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 border-zinc-200 dark:border-zinc-800 touch-manipulation"
                 >
-                  <Trash2 className="size-3.5 mr-1.5" />
+                  <Trash2 className="size-4 sm:size-3.5 mr-1.5" />
                   Delete
                 </Button>
               </>
