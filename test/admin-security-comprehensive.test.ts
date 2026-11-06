@@ -261,8 +261,6 @@ describe('Single-Owner Admin Hardening: Comprehensive Security Test Suite', () =
         session_started_at: now - 4 * 60 * 60 * 1000 - 1000, // 4h and 1s ago
         last_activity_at: now - 5 * 60 * 1000,
         mfa_verified_at: now - 5 * 60 * 1000,
-        aal: 'aal2',
-        created_at: now - 4 * 60 * 60 * 1000 - 1000,
       };
 
       const result = validateAdminSession(expiredPayload);
@@ -277,8 +275,6 @@ describe('Single-Owner Admin Hardening: Comprehensive Security Test Suite', () =
         session_started_at: now - 1 * 60 * 60 * 1000, // started 1h ago
         last_activity_at: now - 31 * 60 * 1000, // inactive for 31 mins
         mfa_verified_at: now - 31 * 60 * 1000,
-        aal: 'aal2',
-        created_at: now - 1 * 60 * 60 * 1000,
       };
 
       const result = validateAdminSession(idlePayload);
@@ -293,8 +289,6 @@ describe('Single-Owner Admin Hardening: Comprehensive Security Test Suite', () =
         session_started_at: now - 20 * 60 * 1000,
         last_activity_at: now - 1 * 60 * 1000,
         mfa_verified_at: now - 6 * 60 * 1000, // verified 6 mins ago (> 5m)
-        aal: 'aal2',
-        created_at: now - 20 * 60 * 1000,
       };
 
       const result = validateAdminSession(staleMfaPayload);
@@ -309,8 +303,6 @@ describe('Single-Owner Admin Hardening: Comprehensive Security Test Suite', () =
         session_started_at: now - 20 * 60 * 1000,
         last_activity_at: now - 1 * 60 * 1000,
         mfa_verified_at: now - 2 * 60 * 1000, // verified 2 mins ago
-        aal: 'aal2',
-        created_at: now - 20 * 60 * 1000,
       };
 
       const result = validateAdminSession(freshMfaPayload);

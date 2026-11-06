@@ -1,7 +1,7 @@
 -- ==============================================================================
 -- PayTrail Database & Authentication Schema
--- Project Dashboard: https://supabase.com/dashboard/project/xfexlwjauryxzxrfsjxp
--- SQL Editor: https://supabase.com/dashboard/project/xfexlwjauryxzxrfsjxp/sql/new
+-- Project Dashboard: https://supabase.com/dashboard/project/vtanunddnletdcemnxya
+-- SQL Editor: https://supabase.com/dashboard/project/vtanunddnletdcemnxya/sql/new
 --
 -- INSTRUCTIONS:
 -- 1. Open your Supabase Dashboard at the link above.
@@ -130,11 +130,18 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
--- Bind trigger to auth.users
-DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
-CREATE TRIGGER on_auth_user_created
-    AFTER INSERT ON auth.users
-    FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+-- Bind trigger to auth.users (wrapped defensively for Supabase permission isolation)
+DO $$
+BEGIN
+    DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+    CREATE TRIGGER on_auth_user_created
+        AFTER INSERT ON auth.users
+        FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+EXCEPTION
+    WHEN OTHERS THEN
+        RAISE NOTICE 'Trigger on auth.users deferred or skipped: %', SQLERRM;
+END;
+$$;
 
 -- ------------------------------------------------------------------------------
 -- 4. BRANDS TABLE
@@ -462,6 +469,16 @@ CREATE TABLE IF NOT EXISTS public.owner_identity (
 
 -- Revoke all table permissions from all roles (can ONLY be manipulated in Supabase SQL editor by postgres)
 REVOKE ALL ON TABLE public.owner_identity FROM anon, authenticated, service_role, PUBLIC;
+
+-- ------------------------------------------------------------------------------
+-- ONE-TIME OWNER IDENTITY PROVISIONING:
+-- Once you sign up in Supabase Authentication, run this one-time query in SQL editor:
+--
+-- INSERT INTO public.owner_identity (is_singleton, owner_user_id)
+-- VALUES (TRUE, 'YOUR_SUPABASE_USER_UUID_HERE')
+-- ON CONFLICT (is_singleton) DO UPDATE
+-- SET owner_user_id = EXCLUDED.owner_user_id, updated_at = now();
+-- ------------------------------------------------------------------------------
 
 -- is_owner(): SECURITY DEFINER function with fixed search_path
 CREATE OR REPLACE FUNCTION public.is_owner()
@@ -1093,62 +1110,15 @@ CREATE POLICY "Service role can insert blocked attempts"
     TO authenticated
     WITH CHECK (TRUE);
 
--- ------------------------------------------------------------------------------
--- SUPPORT INQUIRIES & STUDIO CONTENT POLICIES
--- ------------------------------------------------------------------------------
-ALTER TABLE public.support_inquiries ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "Owner can manage all support inquiries" ON public.support_inquiries;
-CREATE POLICY "Owner can manage all support inquiries"
-    ON public.support_inquiries FOR ALL
-    TO authenticated
-    USING (public.is_owner() = TRUE)
-    WITH CHECK (public.is_owner() = TRUE);
-
-DROP POLICY IF EXISTS "Creators can insert own support inquiries" ON public.support_inquiries;
-CREATE POLICY "Creators can insert own support inquiries"
-    ON public.support_inquiries FOR INSERT
-    TO authenticated
-    WITH CHECK (auth.uid() = user_id OR user_id IS NULL);
-
-ALTER TABLE public.studio_guides ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "Anyone can read published guides" ON public.studio_guides;
-CREATE POLICY "Anyone can read published guides"
-    ON public.studio_guides FOR SELECT
-    TO authenticated
-    USING (status = 'published' OR public.is_owner() = TRUE);
-
-DROP POLICY IF EXISTS "Only owner can mutate guides" ON public.studio_guides;
-CREATE POLICY "Only owner can mutate guides"
-    ON public.studio_guides FOR ALL
-    TO authenticated
-    USING (public.is_owner() = TRUE)
-    WITH CHECK (public.is_owner() = TRUE);
-
-ALTER TABLE public.studio_hooks ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "Anyone can read published hooks" ON public.studio_hooks;
-CREATE POLICY "Anyone can read published hooks"
-    ON public.studio_hooks FOR SELECT
-    TO authenticated
-    USING (status = 'published' OR public.is_owner() = TRUE);
-
-DROP POLICY IF EXISTS "Only owner can mutate hooks" ON public.studio_hooks;
-CREATE POLICY "Only owner can mutate hooks"
-    ON public.studio_hooks FOR ALL
-    TO authenticated
-    USING (public.is_owner() = TRUE)
-    WITH CHECK (public.is_owner() = TRUE);
 
 -- ==============================================================================
--- 15. REVOKE UNNECESSARY PRIVILEGES FROM ANON ROLE
+-- 15. PUBLIC PRIVILEGES & GLOBAL BRAND DISCOVERY
+-- All PayTrail tables enforce strict Row Level Security (RLS) policies.
+-- Prevent automatic execution privileges for anonymous callers on future functions.
 -- ==============================================================================
-REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon;
-REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon;
-REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM anon;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM anon;
 
--- Explicitly allow anon only to view the global brand directory for public discovery
+-- Explicitly allow anon to view the global brand directory for public discovery
 GRANT SELECT ON public.brands TO anon;
 
 -- ==============================================================================
@@ -1171,60 +1141,74 @@ ON CONFLICT DO NOTHING;
 -- ==============================================================================
 -- 15. PRIVATE STORAGE BUCKET CONFIGURATION (INVOICE PDFS)
 -- ==============================================================================
-INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES (
-    'invoices',
-    'invoices',
-    false,
-    10485760, -- 10MB limit
-    ARRAY['application/pdf']::text[]
-)
-ON CONFLICT (id) DO UPDATE SET
-    public = false,
-    file_size_limit = 10485760,
-    allowed_mime_types = ARRAY['application/pdf']::text[];
-
-ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "Creator can read own invoice files" ON storage.objects;
-CREATE POLICY "Creator can read own invoice files"
-    ON storage.objects FOR SELECT
-    TO authenticated
-    USING (
-        bucket_id = 'invoices' AND
-        (storage.foldername(name))[1] = auth.uid()::text
-    );
-
-DROP POLICY IF EXISTS "Creator can upload own invoice files" ON storage.objects;
-CREATE POLICY "Creator can upload own invoice files"
-    ON storage.objects FOR INSERT
-    TO authenticated
-    WITH CHECK (
-        bucket_id = 'invoices' AND
-        (storage.foldername(name))[1] = auth.uid()::text
-    );
-
-DROP POLICY IF EXISTS "Creator can update own invoice files" ON storage.objects;
-CREATE POLICY "Creator can update own invoice files"
-    ON storage.objects FOR UPDATE
-    TO authenticated
-    USING (
-        bucket_id = 'invoices' AND
-        (storage.foldername(name))[1] = auth.uid()::text
+DO $$
+BEGIN
+    INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    VALUES (
+        'invoices',
+        'invoices',
+        false,
+        10485760, -- 10MB limit
+        ARRAY['application/pdf']::text[]
     )
-    WITH CHECK (
-        bucket_id = 'invoices' AND
-        (storage.foldername(name))[1] = auth.uid()::text
-    );
+    ON CONFLICT (id) DO UPDATE SET
+        public = false,
+        file_size_limit = 10485760,
+        allowed_mime_types = ARRAY['application/pdf']::text[];
+EXCEPTION
+    WHEN OTHERS THEN
+        RAISE NOTICE 'Storage bucket initialization skipped or handled via dashboard: %', SQLERRM;
+END;
+$$;
 
-DROP POLICY IF EXISTS "Creator can delete own invoice files" ON storage.objects;
-CREATE POLICY "Creator can delete own invoice files"
-    ON storage.objects FOR DELETE
-    TO authenticated
-    USING (
-        bucket_id = 'invoices' AND
-        (storage.foldername(name))[1] = auth.uid()::text
-    );
+-- Storage Policies: Isolated by Top-Level Folder = User ID
+-- Note: Do NOT execute "ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY" as it is already enabled and owned by supabase_storage_admin.
+DO $$
+BEGIN
+    DROP POLICY IF EXISTS "Creator can read own invoice files" ON storage.objects;
+    CREATE POLICY "Creator can read own invoice files"
+        ON storage.objects FOR SELECT
+        TO authenticated
+        USING (
+            bucket_id = 'invoices' AND
+            (storage.foldername(name))[1] = auth.uid()::text
+        );
+
+    DROP POLICY IF EXISTS "Creator can upload own invoice files" ON storage.objects;
+    CREATE POLICY "Creator can upload own invoice files"
+        ON storage.objects FOR INSERT
+        TO authenticated
+        WITH CHECK (
+            bucket_id = 'invoices' AND
+            (storage.foldername(name))[1] = auth.uid()::text
+        );
+
+    DROP POLICY IF EXISTS "Creator can update own invoice files" ON storage.objects;
+    CREATE POLICY "Creator can update own invoice files"
+        ON storage.objects FOR UPDATE
+        TO authenticated
+        USING (
+            bucket_id = 'invoices' AND
+            (storage.foldername(name))[1] = auth.uid()::text
+        )
+        WITH CHECK (
+            bucket_id = 'invoices' AND
+            (storage.foldername(name))[1] = auth.uid()::text
+        );
+
+    DROP POLICY IF EXISTS "Creator can delete own invoice files" ON storage.objects;
+    CREATE POLICY "Creator can delete own invoice files"
+        ON storage.objects FOR DELETE
+        TO authenticated
+        USING (
+            bucket_id = 'invoices' AND
+            (storage.foldername(name))[1] = auth.uid()::text
+        );
+EXCEPTION
+    WHEN OTHERS THEN
+        RAISE NOTICE 'Storage policies setup skipped: %', SQLERRM;
+END;
+$$;
 
 -- ==============================================================================
 -- 16. PROCESSED WEBHOOKS LEDGER (REPLAY ATTACK PROTECTION)
@@ -1430,20 +1414,74 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
+-- Automatic updated_at triggers for studio & support tables
+DROP TRIGGER IF EXISTS set_studio_guides_updated_at ON public.studio_guides;
+CREATE TRIGGER set_studio_guides_updated_at
+    BEFORE UPDATE ON public.studio_guides
+    FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+DROP TRIGGER IF EXISTS set_studio_hooks_updated_at ON public.studio_hooks;
+CREATE TRIGGER set_studio_hooks_updated_at
+    BEFORE UPDATE ON public.studio_hooks
+    FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+DROP TRIGGER IF EXISTS set_support_inquiries_updated_at ON public.support_inquiries;
+CREATE TRIGGER set_support_inquiries_updated_at
+    BEFORE UPDATE ON public.support_inquiries
+    FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+-- Enable RLS across all Section 18 tables
 ALTER TABLE public.studio_guides ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.studio_hooks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.support_inquiries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.studio_folders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.studio_saved_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.studio_generations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.studio_usage_counters ENABLE ROW LEVEL SECURITY;
 
+-- Viral Studio Guides Policies (Owner can mutate, creators can read published)
+DROP POLICY IF EXISTS "Anyone can read published guides" ON public.studio_guides;
 DROP POLICY IF EXISTS "studio_guides_read" ON public.studio_guides;
-CREATE POLICY "studio_guides_read" ON public.studio_guides
-    FOR SELECT TO authenticated USING (published = true);
+CREATE POLICY "Anyone can read published guides"
+    ON public.studio_guides FOR SELECT
+    TO authenticated
+    USING (status = 'published' OR public.is_owner() = TRUE);
 
+DROP POLICY IF EXISTS "Only owner can mutate guides" ON public.studio_guides;
+CREATE POLICY "Only owner can mutate guides"
+    ON public.studio_guides FOR ALL
+    TO authenticated
+    USING (public.is_owner() = TRUE)
+    WITH CHECK (public.is_owner() = TRUE);
+
+-- Viral Studio Hooks Policies (Owner can mutate, creators can read published)
+DROP POLICY IF EXISTS "Anyone can read published hooks" ON public.studio_hooks;
 DROP POLICY IF EXISTS "studio_hooks_read" ON public.studio_hooks;
-CREATE POLICY "studio_hooks_read" ON public.studio_hooks
-    FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Anyone can read published hooks"
+    ON public.studio_hooks FOR SELECT
+    TO authenticated
+    USING (status = 'published' OR public.is_owner() = TRUE);
+
+DROP POLICY IF EXISTS "Only owner can mutate hooks" ON public.studio_hooks;
+CREATE POLICY "Only owner can mutate hooks"
+    ON public.studio_hooks FOR ALL
+    TO authenticated
+    USING (public.is_owner() = TRUE)
+    WITH CHECK (public.is_owner() = TRUE);
+
+-- Support Inquiries Policies (Owner manages all, users can insert inquiries)
+DROP POLICY IF EXISTS "Owner can manage all support inquiries" ON public.support_inquiries;
+CREATE POLICY "Owner can manage all support inquiries"
+    ON public.support_inquiries FOR ALL
+    TO authenticated
+    USING (public.is_owner() = TRUE)
+    WITH CHECK (public.is_owner() = TRUE);
+
+DROP POLICY IF EXISTS "Creators and visitors can insert support inquiries" ON public.support_inquiries;
+DROP POLICY IF EXISTS "Creators can insert own support inquiries" ON public.support_inquiries;
+CREATE POLICY "Creators and visitors can insert support inquiries"
+    ON public.support_inquiries FOR INSERT
+    WITH CHECK (auth.uid() = user_id OR user_id IS NULL);
 
 DROP POLICY IF EXISTS "studio_folders_user_isolation" ON public.studio_folders;
 CREATE POLICY "studio_folders_user_isolation" ON public.studio_folders
@@ -1540,6 +1578,11 @@ CREATE POLICY "Service role can view abuse reports"
     ON public.link_page_abuse_reports FOR SELECT
     TO service_role
     USING (TRUE);
+
+-- Explicitly grant public discovery access for enabled creator link pages & abuse reporting
+GRANT SELECT ON public.creator_link_pages TO anon;
+GRANT INSERT ON public.link_page_abuse_reports TO anon;
+GRANT EXECUTE ON FUNCTION public.increment_link_page_views(TEXT) TO anon, authenticated;
 
 -- ==============================================================================
 -- 20. WHATSAPP VOICE-NOTE DEAL LOGGING (PHASE 11)
