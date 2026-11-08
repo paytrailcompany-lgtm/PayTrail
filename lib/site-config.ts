@@ -35,10 +35,25 @@ export type RawSiteConfig = z.infer<typeof rawSiteConfigSchema>;
 
 /**
  * Normalizes phone string into clean E.164 digits for wa.me / tel links
+ * Automatically handles formatting, spaces, + signs, and adds India +91 country
+ * code if a 10-digit mobile number starting with 6-9 is provided.
  */
 export function normalizePhoneDigits(phone?: string | null): string {
   if (!phone) return '';
-  return phone.replace(/\D/g, '');
+  let digits = phone.replace(/\D/g, '');
+  if (!digits) return '';
+
+  // Strip leading 0 often entered for domestic Indian numbers (e.g. 09876543210 -> 9876543210)
+  if (digits.length === 11 && digits.startsWith('0') && /^[6-9]/.test(digits.slice(1))) {
+    digits = digits.slice(1);
+  }
+
+  // If a 10-digit Indian mobile number was entered without country code, prefix with 91
+  if (digits.length === 10 && /^[6-9]/.test(digits)) {
+    return `91${digits}`;
+  }
+
+  return digits;
 }
 
 /**

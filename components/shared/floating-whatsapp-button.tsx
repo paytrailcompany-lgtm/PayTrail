@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { useState, useSyncExternalStore } from 'react';
 import { X } from 'lucide-react';
-import { siteConfig } from '@/lib/site-config';
+import { siteConfig, getWhatsAppChatUrl } from '@/lib/site-config';
 import { WhatsAppIcon } from '@/components/shared/social-icons';
 import { cn } from '@/lib/utils';
 
@@ -42,9 +42,8 @@ export function FloatingWhatsAppButton({
   if (!siteConfig.hasWhatsApp) return null;
 
   const chatUrl =
-    siteConfig.whatsappNumber
-      ? `https://wa.me/${siteConfig.whatsappNumber}?text=${encodeURIComponent(customMessage)}`
-      : siteConfig.defaultWhatsAppUrl;
+    getWhatsAppChatUrl(siteConfig.whatsappNumber, customMessage) ||
+    siteConfig.defaultWhatsAppUrl;
 
   if (!chatUrl) return null;
 

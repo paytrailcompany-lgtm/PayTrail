@@ -18,6 +18,9 @@ describe('siteConfig and contact helpers', () => {
     it('strips all non-digit characters from phone strings', () => {
       expect(normalizePhoneDigits('+91 98765-43210')).toBe('919876543210');
       expect(normalizePhoneDigits('(+91) 98765 43210')).toBe('919876543210');
+      expect(normalizePhoneDigits('9876543210')).toBe('919876543210');
+      expect(normalizePhoneDigits('09876543210')).toBe('919876543210');
+      expect(normalizePhoneDigits('14155552671')).toBe('14155552671');
       expect(normalizePhoneDigits(null)).toBe('');
       expect(normalizePhoneDigits(undefined)).toBe('');
     });
