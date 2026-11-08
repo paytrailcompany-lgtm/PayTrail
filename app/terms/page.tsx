@@ -1,5 +1,8 @@
 import Link from 'next/link';
 import { ArrowLeft, FileText, CheckCircle2, AlertOctagon, HelpCircle } from 'lucide-react';
+import { siteConfig } from '@/lib/site-config';
+import { LandingFooter } from '@/components/landing/landing-footer';
+import { SupportEmailLink } from '@/components/shared/support-email-link';
 
 export const metadata = {
   title: 'Terms of Service | PayTrail',
@@ -41,7 +44,7 @@ export default function TermsPage() {
               1. Agreement to Terms
             </h2>
             <p>
-              By creating an account, logging in, or accessing PayTrail (&quot;the Platform&quot;, &quot;we&quot;, &quot;us&quot;), you agree to be bound by these Terms of Service (&quot;Terms&quot;). If you do not agree to all terms, you must not use or access the Platform.
+              By creating an account, logging in, or accessing {siteConfig.productName} (&quot;the Platform&quot;, &quot;we&quot;, &quot;us&quot;, operated by {siteConfig.businessName}), you agree to be bound by these Terms of Service (&quot;Terms&quot;). If you do not agree to all terms, you must not use or access the Platform.
             </p>
           </section>
 
@@ -98,7 +101,7 @@ export default function TermsPage() {
                 <strong>&bull; End-of-Cycle Access:</strong> We do not provide prorated refunds for partial billing months. You retain full access to all paid plan features and data exports until the paid period concludes.
               </p>
               <p>
-                <strong>&bull; Annual Plan 7-Day Money-Back Guarantee:</strong> First-time subscribers purchasing an annual plan are eligible for a 100% full refund if requested within 7 calendar days of initial purchase, provided no automated brand reminder emails or WhatsApp messages have been dispatched. Refund requests must be directed to <span className="font-mono text-zinc-900 dark:text-zinc-100">billing@paytrail.in</span>.
+                <strong>&bull; Annual Plan 7-Day Money-Back Guarantee:</strong> First-time subscribers purchasing an annual plan are eligible for a 100% full refund if requested within 7 calendar days of initial purchase, provided no automated brand reminder emails or WhatsApp messages have been dispatched. Refund requests must be directed to <SupportEmailLink variant="minimal" showIcon={false} /> or requested through our <Link href="/contact" className="text-brand font-semibold underline">Contact Desk</Link>. Review our full <Link href="/refund-cancellation" className="text-brand font-semibold underline">Cancellation &amp; Refund Policy</Link>.
               </p>
             </div>
           </section>
@@ -139,16 +142,24 @@ export default function TermsPage() {
           {/* Section 7: Governing Law & Jurisdiction */}
           <section className="space-y-2 pt-4 border-t border-zinc-200 dark:border-zinc-800">
             <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100">
-              7. Governing Law & Dispute Resolution
+              7. Governing Law &amp; Dispute Resolution
             </h2>
             <p className="text-xs">
-              These Terms shall be governed by and construed in accordance with the laws of the Republic of India. Any legal dispute, controversy, or claim arising out of or relating to these Terms shall be subject to the exclusive jurisdiction of the competent courts in Mumbai, Maharashtra, India.
+              These Terms shall be governed by and construed in accordance with the laws of the Republic of India. Any legal dispute, controversy, or claim arising out of or relating to these Terms shall be subject to the exclusive jurisdiction of the competent courts in India.
             </p>
-            <p className="text-xs font-mono text-zinc-500 pt-2">
-              Questions regarding these Terms? Contact legal@paytrail.in
-            </p>
+            <div className="text-xs font-mono text-zinc-500 pt-2 flex flex-wrap items-center gap-1.5">
+              <span>Questions regarding these Terms? Contact</span>
+              <SupportEmailLink variant="minimal" showIcon={false} />
+              <span>or visit our</span>
+              <Link href="/contact" className="text-brand underline">Contact Desk</Link>
+            </div>
           </section>
         </div>
+      </div>
+
+      {/* Global Footer */}
+      <div className="mt-12">
+        <LandingFooter />
       </div>
     </div>
   );

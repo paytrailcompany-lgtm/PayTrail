@@ -1,5 +1,8 @@
 import Link from 'next/link';
-import { ArrowLeft, ShieldCheck, Lock, Database, Mail, Landmark, MessageSquare } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, Lock, Database, Mail, Landmark, MessageSquare, MapPin } from 'lucide-react';
+import { siteConfig } from '@/lib/site-config';
+import { LandingFooter } from '@/components/landing/landing-footer';
+import { SupportEmailLink } from '@/components/shared/support-email-link';
 
 export const metadata = {
   title: 'Privacy Policy | PayTrail',
@@ -41,10 +44,16 @@ export default function PrivacyPage() {
               1. Introduction & Data Fiduciary Details
             </h2>
             <p>
-              PayTrail (&quot;PayTrail&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;) provides a workflow and automated payment tracking platform designed specifically for Indian digital creators, influencers, and creative agencies. We operate as a <strong>Data Fiduciary</strong> under India&apos;s <strong>Digital Personal Data Protection (DPDP) Act, 2023</strong>.
+              {siteConfig.businessName} (&quot;{siteConfig.productName}&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;) provides a workflow and automated payment tracking platform designed specifically for Indian digital creators, influencers, and creative agencies. We operate as a <strong>Data Fiduciary</strong> under India&apos;s <strong>Digital Personal Data Protection (DPDP) Act, 2023</strong>.
             </p>
+            {siteConfig.hasAddress && (
+              <p className="text-xs text-muted-foreground flex items-center gap-1.5 font-mono">
+                <MapPin className="size-3.5 text-brand shrink-0" />
+                <span>Registered Address: {siteConfig.businessAddress}</span>
+              </p>
+            )}
             <p>
-              This Privacy Policy describes our transparent policies regarding the collection, encryption, processing, storage, and retention of personal, business, and financial data when you use PayTrail.
+              This Privacy Policy describes our transparent policies regarding the collection, encryption, processing, storage, and retention of personal, business, and financial data when you use {siteConfig.productName}.
             </p>
           </section>
 
@@ -178,16 +187,32 @@ export default function PrivacyPage() {
           {/* Section 7: Grievance Officer */}
           <section className="space-y-2 pt-4 border-t border-zinc-200 dark:border-zinc-800">
             <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100">
-              7. Grievance Redressal & Contact
+              7. Grievance Redressal &amp; Contact
             </h2>
             <p className="text-xs">
-              In accordance with the DPDP Act 2023 and Information Technology (Intermediary Guidelines) Rules, our designated Grievance Officer may be contacted at:
+              In accordance with the DPDP Act 2023 and Information Technology (Intermediary Guidelines) Rules, our designated Grievance Officer may be contacted for any privacy or data rights notice:
             </p>
-            <p className="text-xs font-mono text-zinc-800 dark:text-zinc-200">
-              Email: privacy@paytrail.in &bull; Subject: DPDP Grievance Notice
-            </p>
+            {siteConfig.grievanceOfficerName && (
+              <p className="text-xs font-semibold text-foreground">
+                Grievance Officer: {siteConfig.grievanceOfficerName}
+              </p>
+            )}
+            <div className="text-xs font-mono text-zinc-800 dark:text-zinc-200 space-y-1">
+              <div className="flex items-center gap-1.5">
+                <span>Grievance Email:</span>
+                <SupportEmailLink variant="minimal" showIcon={false} label={siteConfig.grievanceEmail || siteConfig.supportEmail} />
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                General inquiries and creator support: <Link href="/contact" className="text-brand underline">PayTrail Contact Center</Link>
+              </p>
+            </div>
           </section>
         </div>
+      </div>
+
+      {/* Global Footer */}
+      <div className="mt-12">
+        <LandingFooter />
       </div>
     </div>
   );

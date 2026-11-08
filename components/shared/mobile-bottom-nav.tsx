@@ -322,6 +322,23 @@ export function MobileBottomNav({ user, profile }: MobileBottomNavProps) {
               </Link>
 
               <Link
+                href="/help"
+                onClick={() => setSheetOpen(false)}
+                className="flex items-center justify-between p-3 rounded-xl hover:bg-secondary/70 transition-colors text-foreground"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="size-9 rounded-lg bg-secondary flex items-center justify-center text-foreground">
+                    <HelpCircle className="size-4 text-brand" />
+                  </div>
+                  <div className="flex flex-col text-left">
+                    <span className="text-sm font-semibold">Help &amp; Support</span>
+                    <span className="text-xs text-muted-foreground">Contact desk, WhatsApp, FAQs &amp; guides</span>
+                  </div>
+                </div>
+                <ChevronRight className="size-4 text-muted-foreground/60" />
+              </Link>
+
+              <Link
                 href="/tools"
                 onClick={() => setSheetOpen(false)}
                 className="flex items-center justify-between p-3 rounded-xl hover:bg-secondary/70 transition-colors text-foreground"

@@ -26,6 +26,8 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { siteConfig } from '@/lib/site-config';
+import { SupportEmailLink } from '@/components/shared/support-email-link';
 import {
   ShieldCheck,
   Lock,
@@ -196,7 +198,7 @@ export function CheckoutForm({
           } else {
             setGeneralError(
               verifyRes.error ||
-                'Payment confirmation encountered an issue. Please contact support@paytrail.in.'
+                `Payment confirmation encountered an issue. Please contact support at ${siteConfig.supportEmail || 'our support desk'}.`
             );
           }
         },
@@ -511,10 +513,8 @@ export function CheckoutForm({
                     <code className="font-bold text-foreground">{gatewayActivation.subscriptionId}</code>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    To activate your Pro tier access immediately or settle via direct invoice, please reach out to{' '}
-                    <a href="mailto:support@paytrail.in" className="text-brand font-bold underline underline-offset-2">
-                      support@paytrail.in
-                    </a>.
+                    To activate your Pro tier access immediately or settle via direct invoice, please reach out to our desk:{' '}
+                    <SupportEmailLink variant="minimal" showIcon={false} />.
                   </p>
                 </div>
               )}

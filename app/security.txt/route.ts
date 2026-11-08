@@ -1,18 +1,18 @@
 import { NextResponse } from 'next/server';
+import { siteConfig } from '@/lib/site-config';
 
 export const dynamic = 'force-static';
 
 export async function GET() {
+  const contactEmail = siteConfig.supportEmail || 'support@notifications.paytrail.today';
   const content = `# PayTrail Security Contact and Responsible Disclosure Policy
 # RFC 9116 Compliant: https://www.rfc-editor.org/rfc/rfc9116
 
-Contact: mailto:security@paytrail.in
-Contact: https://paytrail.in/security
-Encryption: https://paytrail.in/.well-known/pgp-key.txt
-Acknowledgments: https://paytrail.in/security#acknowledgments
-Policy: https://paytrail.in/security
+Contact: mailto:${contactEmail}
+Contact: https://paytrail.today/contact
+Policy: https://paytrail.today/privacy
 Preferred-Languages: en, hi
-Canonical: https://paytrail.in/.well-known/security.txt
+Canonical: https://paytrail.today/.well-known/security.txt
 Expires: 2027-11-04T00:00:00.000Z
 `;
 

@@ -18,6 +18,7 @@ import {
   Sparkles,
   Palette,
   Settings,
+  HelpCircle,
   LogOut,
   Menu,
   X,
@@ -242,7 +243,17 @@ export function Navbar({ user, profile }: NavbarProps) {
             </div>
           </Link>
 
-          {/* 4. Settings Quick Action Button */}
+          {/* 4. Help & Support Action Button */}
+          <Link
+            href="/help"
+            className="hidden sm:flex size-8 rounded-lg border border-border/60 dark:border-white/[0.08] bg-secondary/30 dark:bg-white/[0.02] hover:bg-secondary dark:hover:bg-white/[0.08] text-muted-foreground hover:text-foreground items-center justify-center transition-colors"
+            title="Help & Support Center"
+            aria-label="Help & Support Center"
+          >
+            <HelpCircle className="size-4" />
+          </Link>
+
+          {/* 5. Settings Quick Action Button */}
           <Link
             href="/settings"
             className="hidden sm:flex size-8 rounded-lg border border-border/60 dark:border-white/[0.08] bg-secondary/30 dark:bg-white/[0.02] hover:bg-secondary dark:hover:bg-white/[0.08] text-muted-foreground hover:text-foreground items-center justify-center transition-colors"

@@ -86,6 +86,8 @@ export async function updateSession(request: NextRequest) {
     path === '/' ||
     path === '/terms' ||
     path === '/privacy' ||
+    path === '/contact' ||
+    path === '/refund-cancellation' ||
     path === '/design-system' ||
     path === '/offline';
 

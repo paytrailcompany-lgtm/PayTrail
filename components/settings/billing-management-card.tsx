@@ -19,8 +19,12 @@ import {
   ArrowRight,
   ShieldAlert,
   RotateCcw,
+  HelpCircle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { siteConfig } from '@/lib/site-config';
+import { SupportEmailLink } from '@/components/shared/support-email-link';
+import { WhatsAppIcon } from '@/components/shared/social-icons';
 
 interface PaymentHistoryItem {
   id: string;
@@ -346,6 +350,32 @@ export function BillingManagementCard({
           )}
         </CardContent>
       </Card>
+
+      {/* 3.5. QUIET BILLING & REFUND SUPPORT LINE */}
+      <div className="text-center p-4 rounded-xl border border-border/80 bg-card/60 text-xs text-muted-foreground flex flex-wrap items-center justify-center gap-1.5">
+        <span>Need help with billing or a refund?</span>
+        <span>Contact support at</span>
+        <SupportEmailLink variant="minimal" showIcon={false} />
+        {siteConfig.hasWhatsApp && siteConfig.defaultWhatsAppUrl && (
+          <>
+            <span>or via</span>
+            <a
+              href={siteConfig.defaultWhatsAppUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-semibold hover:underline"
+            >
+              <WhatsAppIcon className="size-3.5 inline shrink-0" />
+              <span>WhatsApp</span>
+            </a>
+          </>
+        )}
+        <span>&bull;</span>
+        <Link href="/help" className="text-brand font-semibold hover:underline inline-flex items-center gap-0.5">
+          <HelpCircle className="size-3 inline shrink-0" />
+          <span>Visit Help &amp; Support</span>
+        </Link>
+      </div>
 
       {/* 4. CANCEL CONFIRMATION MODAL */}
       {showCancelModal && (

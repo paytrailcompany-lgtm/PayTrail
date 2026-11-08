@@ -7,6 +7,7 @@ import { logAuditEvent } from '@/lib/audit';
 import { sendAdminSecurityAlert } from '@/lib/security/admin-alerts';
 import { Resend } from 'resend';
 import { revalidatePath } from 'next/cache';
+import { siteConfig } from '@/lib/site-config';
 
 /**
  * 1. Toggle Emergency Kill Switch (WhatsApp or Reminders)
@@ -157,7 +158,8 @@ export async function replyToSupportInquiryAction(
 
   // Dispatch email via Resend from configurable domain
   const resendApiKey = process.env.RESEND_API_KEY;
-  const fromEmail = process.env.SUPPORT_REPLY_EMAIL || process.env.RESEND_FROM_EMAIL || 'PayTrail Support <support@paytrail.in>';
+  const fromEmail = process.env.SUPPORT_REPLY_EMAIL || process.env.RESEND_FROM_EMAIL || 'PayTrail Support <billing@notifications.paytrail.today>';
+  const replyToEmail = siteConfig.supportEmail || undefined;
 
   if (resendApiKey && !resendApiKey.includes('placeholder')) {
     try {
@@ -165,8 +167,9 @@ export async function replyToSupportInquiryAction(
       await resend.emails.send({
         from: fromEmail,
         to: [inquiry.email],
+        replyTo: replyToEmail,
         subject: `Re: ${inquiry.subject}`,
-        text: `${replyText}\n\n---\nPayTrail Creator Support\nsupport@paytrail.in`,
+        text: `${replyText}\n\n---\n${siteConfig.productName} Creator Support\n${siteConfig.supportEmail}\n${siteConfig.supportHours}`,
       });
     } catch (err) {
       return { error: 'Failed to dispatch reply email through email provider.' };

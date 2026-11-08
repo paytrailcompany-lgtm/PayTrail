@@ -1,14 +1,17 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { HelpCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PRICING_PLANS } from '@/lib/plans';
+import { siteConfig } from '@/lib/site-config';
+import { SupportEmailLink } from '@/components/shared/support-email-link';
 
 interface FAQItem {
   question: string;
   answer: string;
-  category: 'whatsapp' | 'payments' | 'invoicing' | 'plans';
+  category: 'whatsapp' | 'payments' | 'invoicing' | 'plans' | 'support';
 }
 
 const FAQS: FAQItem[] = [
@@ -64,6 +67,11 @@ const FAQS: FAQItem[] = [
     question: 'Can I cancel or switch my subscription at any time?',
     answer:
       'Yes. There are no lock-in contracts or cancellation penalties. You can upgrade, downgrade, or cancel your subscription at any time directly from your billing settings. If you cancel, your plan remains active until the end of the paid billing period.',
+  },
+  {
+    category: 'support',
+    question: 'How do I contact PayTrail customer support?',
+    answer: `You can reach our team directly via email at ${siteConfig.supportEmail || 'support@notifications.paytrail.today'}, message us on WhatsApp, or submit a request through our Contact page (/contact). Our support desk operates ${siteConfig.supportHours}, and ${siteConfig.responseTimeNote.toLowerCase()}.`,
   },
 ];
 
@@ -154,14 +162,26 @@ export function FAQSection() {
         </div>
 
         {/* Bottom Help Note */}
-        <div className="rounded-xl border border-border bg-secondary/40 p-4 text-center text-xs text-muted-foreground">
-          Have a specific integration question? Write to us anytime at{' '}
-          <a
-            href="mailto:support@paytrail.com"
-            className="text-foreground font-bold underline hover:text-brand-dark"
-          >
-            support@paytrail.com
-          </a>
+        <div className="rounded-xl border border-border bg-secondary/40 p-4 text-center text-xs text-muted-foreground flex flex-wrap items-center justify-center gap-1.5">
+          <span>Have a specific integration question? Write to us at</span>
+          <SupportEmailLink variant="minimal" showIcon={false} />
+          {siteConfig.hasWhatsApp && siteConfig.defaultWhatsAppUrl && (
+            <>
+              <span>or message us on</span>
+              <a
+                href={siteConfig.defaultWhatsAppUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
+              >
+                WhatsApp
+              </a>
+            </>
+          )}
+          <span>&bull;</span>
+          <Link href="/contact" className="text-brand font-bold hover:underline">
+            Visit Contact Center &rarr;
+          </Link>
         </div>
       </div>
     </section>

@@ -7,6 +7,7 @@ import { LocaleProvider } from "@/components/providers/locale-provider";
 import { PwaRegister } from "@/components/providers/pwa-register";
 import { NetworkStatusBanner } from "@/components/errors/network-status-banner";
 import { isValidLocale, DEFAULT_LOCALE, type Locale } from "@/lib/i18n";
+import { siteConfig } from "@/lib/site-config";
 import "./globals.css";
 
 const spaceGrotesk = Space_Grotesk({
@@ -69,12 +70,55 @@ export default async function RootLayout({
   const rawLocale = cookieStore.get("paytrail_locale")?.value;
   const initialLocale: Locale = isValidLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
 
+  const appBaseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://paytrail.today";
+  const sameAsProfiles = [
+    siteConfig.instagramUrl,
+    siteConfig.youtubeUrl,
+    siteConfig.xUrl,
+    siteConfig.linkedinUrl,
+  ].filter(Boolean);
+
+  const organizationJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: siteConfig.businessName,
+    alternateName: siteConfig.productName,
+    url: appBaseUrl,
+    logo: `${appBaseUrl}/images/logo-mark.webp`,
+    contactPoint: [
+      {
+        "@type": "ContactPoint",
+        email: siteConfig.supportEmail || undefined,
+        telephone: siteConfig.supportPhoneE164 || siteConfig.whatsappNumber || undefined,
+        contactType: "customer support",
+        areaServed: "IN",
+        availableLanguage: ["en", "hi"],
+      },
+    ],
+    ...(siteConfig.hasAddress
+      ? {
+          address: {
+            "@type": "PostalAddress",
+            streetAddress: siteConfig.businessAddress,
+            addressCountry: "IN",
+          },
+        }
+      : {}),
+    ...(sameAsProfiles.length > 0 ? { sameAs: sameAsProfiles } : {}),
+  };
+
   return (
     <html
       lang={initialLocale === "hi-en" ? "en" : initialLocale}
       suppressHydrationWarning
       className={`${spaceGrotesk.variable} ${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
+        />
+      </head>
       <body className="min-h-full w-full max-w-full overflow-x-hidden flex flex-col font-sans bg-background text-foreground selection:bg-brand selection:text-brand-foreground">
         <ThemeProvider
           attribute="class"

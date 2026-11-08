@@ -1,12 +1,31 @@
 'use client';
 
+import * as React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowRight, MessageSquare, ShieldCheck, Sparkles } from 'lucide-react';
+import {
+  ArrowRight,
+  Clock,
+  FileCheck,
+  MapPin,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button';
+import { siteConfig } from '@/lib/site-config';
+import { SupportEmailLink } from '@/components/shared/support-email-link';
+import {
+  WhatsAppIcon,
+  InstagramIcon,
+  YouTubeIcon,
+  XIcon,
+  LinkedInIcon,
+} from '@/components/shared/social-icons';
 
 export function LandingFooter() {
+  const currentYear = new Date().getFullYear();
+
   return (
     <>
       {/* Final Call to Action Section */}
@@ -58,13 +77,13 @@ export function LandingFooter() {
       {/* Main Footer Links */}
       <footer className="border-t-2 border-foreground/15 bg-card py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8">
-          {/* Brand Column */}
+          {/* Column 1: Brand & Statutory Identity */}
           <div className="space-y-4 md:col-span-1">
             <Link href="/" className="flex items-center gap-3 group">
               <div className="size-10 rounded-xl bg-white border-2 border-foreground shadow-hard flex items-center justify-center p-1 transition-transform group-hover:-translate-y-0.5 overflow-hidden">
                 <Image
                   src="/images/logo-mark.webp"
-                  alt="PayTrail Logo"
+                  alt={`${siteConfig.productName} Logo`}
                   width={36}
                   height={36}
                   className="w-full h-full object-contain"
@@ -74,11 +93,33 @@ export function LandingFooter() {
                 Pay<span className="text-brand">Trail</span>
               </span>
             </Link>
+
             <p className="text-xs text-muted-foreground leading-relaxed">
               The creator-first finance and payment automation platform for Indian creators, influencers, and digital talent.
             </p>
-            <div className="text-[11px] font-mono text-muted-foreground">
-              &copy; {new Date().getFullYear()} PayTrail. All rights reserved.
+
+            <div className="space-y-1.5 pt-1 text-xs">
+              <div className="font-semibold text-foreground">
+                {siteConfig.businessName}
+              </div>
+
+              {siteConfig.hasAddress && (
+                <div className="text-[11px] text-muted-foreground flex items-start gap-1.5">
+                  <MapPin className="size-3.5 shrink-0 mt-0.5 text-brand" />
+                  <span>{siteConfig.businessAddress}</span>
+                </div>
+              )}
+
+              {siteConfig.hasGstin && (
+                <div className="text-[11px] font-mono text-muted-foreground flex items-center gap-1.5">
+                  <FileCheck className="size-3.5 shrink-0 text-emerald-600" />
+                  <span>GSTIN: {siteConfig.gstin}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="text-[11px] font-mono text-muted-foreground pt-1">
+              &copy; {currentYear} {siteConfig.businessName}. All rights reserved.
             </div>
           </div>
 
@@ -175,34 +216,6 @@ export function LandingFooter() {
                   Late Fee &amp; Follow-up Templates
                 </Link>
               </li>
-            </ul>
-          </div>
-
-          {/* Column 4: Compliance & Legal */}
-          <div className="space-y-3">
-            <span className="font-display font-bold text-xs uppercase tracking-wider text-foreground">
-              Tax &amp; Legal Compliance
-            </span>
-            <p className="text-[11px] text-muted-foreground leading-relaxed">
-              All tax estimates, TDS calculations, and GST breakdowns adhere to the Indian Income Tax Act (1961) and CBDT guidelines.
-            </p>
-            <ul className="space-y-1.5 text-xs pt-1">
-              <li>
-                <Link
-                  href="/privacy"
-                  className="text-muted-foreground hover:text-brand transition-colors font-medium"
-                >
-                  Privacy Policy (DPDP 2023)
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/terms"
-                  className="text-muted-foreground hover:text-brand transition-colors font-medium"
-                >
-                  Terms of Service &amp; Refunds
-                </Link>
-              </li>
               <li>
                 <Link
                   href="/design-system"
@@ -213,17 +226,141 @@ export function LandingFooter() {
               </li>
             </ul>
           </div>
+
+          {/* Column 4: Support & Contact */}
+          <div className="space-y-3">
+            <span className="font-display font-bold text-xs uppercase tracking-wider text-foreground">
+              Support &amp; Contact
+            </span>
+
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              Questions or need help with brand payments? Our team is here for you.
+            </p>
+
+            <div className="space-y-2.5 pt-1">
+              {/* Anti-scraping Support Email */}
+              {siteConfig.hasSupportEmail && (
+                <div>
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground mb-1">
+                    Support Email
+                  </div>
+                  <SupportEmailLink variant="pill" allowCopy={true} />
+                </div>
+              )}
+
+              {/* WhatsApp Click-to-Chat Button */}
+              {siteConfig.hasWhatsApp && siteConfig.defaultWhatsAppUrl && (
+                <div>
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground mb-1">
+                    Direct WhatsApp
+                  </div>
+                  <a
+                    href={siteConfig.defaultWhatsAppUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-emerald-600/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/20 text-xs font-semibold transition-colors shadow-xs touch-manipulation"
+                    aria-label="Chat with PayTrail Support on WhatsApp"
+                  >
+                    <WhatsAppIcon className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    <span>Chat on WhatsApp</span>
+                  </a>
+                </div>
+              )}
+
+              {/* Operating Hours */}
+              {siteConfig.supportHours && (
+                <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 pt-1">
+                  <Clock className="size-3.5 shrink-0 text-brand" />
+                  <span>{siteConfig.supportHours}</span>
+                </div>
+              )}
+
+              {/* Social Channels (Only rendered if URL provided) */}
+              {siteConfig.hasSocials && (
+                <div className="pt-2">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground mb-1.5">
+                    Connect With Us
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {siteConfig.hasInstagram && (
+                      <a
+                        href={siteConfig.instagramUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-2 rounded-lg border border-border bg-card hover:border-brand hover:text-brand text-muted-foreground transition-colors"
+                        title={`PayTrail on Instagram ${siteConfig.instagramHandle ? `(${siteConfig.instagramHandle})` : ''}`}
+                        aria-label="PayTrail on Instagram"
+                      >
+                        <InstagramIcon className="size-4" />
+                      </a>
+                    )}
+                    {siteConfig.hasYouTube && (
+                      <a
+                        href={siteConfig.youtubeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-2 rounded-lg border border-border bg-card hover:border-brand hover:text-brand text-muted-foreground transition-colors"
+                        title="PayTrail on YouTube"
+                        aria-label="PayTrail on YouTube"
+                      >
+                        <YouTubeIcon className="size-4" />
+                      </a>
+                    )}
+                    {siteConfig.hasX && (
+                      <a
+                        href={siteConfig.xUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-2 rounded-lg border border-border bg-card hover:border-brand hover:text-brand text-muted-foreground transition-colors"
+                        title="PayTrail on X"
+                        aria-label="PayTrail on X"
+                      >
+                        <XIcon className="size-4" />
+                      </a>
+                    )}
+                    {siteConfig.hasLinkedIn && (
+                      <a
+                        href={siteConfig.linkedinUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-2 rounded-lg border border-border bg-card hover:border-brand hover:text-brand text-muted-foreground transition-colors"
+                        title="PayTrail on LinkedIn"
+                        aria-label="PayTrail on LinkedIn"
+                      >
+                        <LinkedInIcon className="size-4" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Link to Contact Page */}
+              <div className="pt-1">
+                <Link
+                  href="/contact"
+                  className="text-xs font-bold text-brand hover:underline inline-flex items-center gap-1 group"
+                >
+                  <span>Contact &amp; Help Center</span>
+                  <ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" />
+                </Link>
+              </div>
+            </div>
+          </div>
         </div>
 
-        {/* Sub-footer Copyright Bar */}
+        {/* Sub-footer Copyright & Legal Bar */}
         <div className="max-w-7xl mx-auto mt-10 pt-6 border-t border-foreground/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono text-muted-foreground text-center sm:text-left">
           <div>
-            &copy; {new Date().getFullYear()} PayTrail India. Non-custodial creator workflow &bull; Direct settlement.
+            &copy; {currentYear} {siteConfig.businessName}. Non-custodial creator workflow &bull; Direct settlement.
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
             <Link href="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>
             <span>&bull;</span>
             <Link href="/terms" className="hover:text-foreground transition-colors">Terms</Link>
+            <span>&bull;</span>
+            <Link href="/refund-cancellation" className="hover:text-foreground transition-colors">Refund &amp; Cancellation</Link>
+            <span>&bull;</span>
+            <Link href="/contact" className="hover:text-foreground transition-colors">Contact</Link>
             <span>&bull;</span>
             <Link href="/tools" className="hover:text-foreground transition-colors">Free Tools</Link>
           </div>

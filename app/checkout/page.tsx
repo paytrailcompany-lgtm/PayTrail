@@ -10,6 +10,9 @@ import { ArrowLeft, ShieldCheck, Sparkles } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { siteConfig } from '@/lib/site-config';
+import { SupportEmailLink } from '@/components/shared/support-email-link';
+import { WhatsAppIcon } from '@/components/shared/social-icons';
 
 export const metadata = {
   title: 'Secure Checkout | PayTrail',
@@ -154,9 +157,24 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
       {/* Footer */}
       <footer className="max-w-6xl mx-auto w-full pt-10 text-center text-xs text-muted-foreground font-mono space-y-1">
         <p>PayTrail Creator Finance &bull; 256-bit SSL Encrypted &bull; Direct Settlement</p>
-        <p className="text-[11px] text-muted-foreground/80">
-          Need help with your subscription? Reach us directly at support@paytrail.in
-        </p>
+        <div className="text-[11px] text-muted-foreground/80 flex flex-wrap items-center justify-center gap-1.5">
+          <span>Need help with your subscription? Reach us directly at</span>
+          <SupportEmailLink variant="minimal" showIcon={false} />
+          {siteConfig.hasWhatsApp && siteConfig.defaultWhatsAppUrl && (
+            <>
+              <span>or via</span>
+              <a
+                href={siteConfig.defaultWhatsAppUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-semibold hover:underline"
+              >
+                <WhatsAppIcon className="size-3 inline shrink-0" />
+                <span>WhatsApp</span>
+              </a>
+            </>
+          )}
+        </div>
       </footer>
     </div>
   );

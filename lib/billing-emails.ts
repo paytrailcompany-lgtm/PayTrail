@@ -4,6 +4,7 @@ import { PRICING_PLANS, NormalizedPlanId, BillingCycle } from '@/lib/plans';
 import { createServiceClient } from '@/lib/supabase/service';
 import { escapeHtml } from '@/lib/security/sanitize';
 import { logger } from '@/lib/logger';
+import { siteConfig } from '@/lib/site-config';
 
 export interface CustomerWelcomeEmailParams {
   customerName: string;
@@ -179,9 +180,14 @@ export async function sendCustomerWelcomeEmail(
       </div>
 
       <!-- Footer Info -->
-      <p style="font-size: 11px; color: #737373; margin-top: 32px; border-top: 1px solid #262626; padding-top: 16px; line-height: 1.6;">
-        Manage your plan, payment methods, and billing details anytime at <a href="${appUrl}/settings/billing" style="color: #FF5A1F; text-decoration: none;">Account Settings &rarr; Billing</a>. Subscriptions renew automatically until cancelled. For assistance, write to support@paytrail.in.
-      </p>
+      <div style="font-size: 11px; color: #737373; margin-top: 32px; border-top: 1px solid #262626; padding-top: 16px; line-height: 1.6;">
+        <p style="margin: 0 0 4px;">
+          Manage your plan, payment methods, and billing details anytime at <a href="${appUrl}/settings/billing" style="color: #FF5A1F; text-decoration: none;">Account Settings &rarr; Billing</a>. Subscriptions renew automatically until cancelled.
+        </p>
+        <p style="margin: 0; color: #555555;">
+          ${escapeHtml(siteConfig.businessName)} &bull; Support: <a href="mailto:${escapeHtml(siteConfig.supportEmail)}" style="color: #888888;">${escapeHtml(siteConfig.supportEmail)}</a> &bull; ${escapeHtml(siteConfig.supportHours)}
+        </p>
+      </div>
     </div>
   </div>
 </body>
@@ -210,7 +216,9 @@ Dashboard: ${appUrl}/dashboard
 Viral Studio: ${appUrl}/studio
 Manage subscription: ${appUrl}/settings/billing
 
-Questions? Contact us at support@paytrail.in.
+Questions or need assistance? Contact support: ${siteConfig.supportEmail || 'support'}
+Support Hours: ${siteConfig.supportHours}
+${siteConfig.businessName}
   `.trim();
 
   return dispatchEmail({
@@ -320,6 +328,11 @@ export async function sendPaymentFailedEmail(
     <div style="margin: 24px 0;">
       <a href="${params.retryUrl}" style="background-color: #EF4444; color: #FFFFFF; font-weight: bold; font-size: 13px; padding: 12px 20px; border-radius: 6px; text-decoration: none;">Update Payment Method &rarr;</a>
     </div>
+    <div style="font-size: 11px; color: #737373; margin-top: 24px; border-top: 1px solid #262626; padding-top: 14px;">
+      <p style="margin: 0; color: #666666;">
+        ${escapeHtml(siteConfig.businessName)} &bull; Need help? Contact <a href="mailto:${escapeHtml(siteConfig.supportEmail)}" style="color: #888888;">${escapeHtml(siteConfig.supportEmail)}</a>
+      </p>
+    </div>
   </div>
 </body>
 </html>
@@ -372,6 +385,11 @@ export async function sendSubscriptionCancelledEmail(
     <p style="font-size: 13px; color: #A3A3A3;">
       You will retain full access to all ${escapeHtml(plan.name)} features until <strong>${escapeHtml(params.effectiveEndDate)}</strong>. After this date, your account will gently transition to the Free plan. None of your past invoices or deal records will be deleted.
     </p>
+    <div style="font-size: 11px; color: #737373; margin-top: 24px; border-top: 1px solid #262626; padding-top: 14px;">
+      <p style="margin: 0; color: #666666;">
+        ${escapeHtml(siteConfig.businessName)} &bull; Questions or refund requests? Contact <a href="mailto:${escapeHtml(siteConfig.supportEmail)}" style="color: #888888;">${escapeHtml(siteConfig.supportEmail)}</a>
+      </p>
+    </div>
   </div>
 </body>
 </html>
@@ -426,9 +444,11 @@ async function dispatchEmail(params: {
 
   try {
     const resend = new Resend(apiKey);
+    const replyToEmail = siteConfig.supportEmail || undefined;
     const { data, error } = await resend.emails.send({
       from: fromEmail,
       to: params.to,
+      replyTo: replyToEmail,
       subject: params.subject,
       html: params.html,
       text: params.text,

@@ -33,6 +33,7 @@ export function LandingNavbar({ isAuthenticated = false }: LandingNavbarProps) {
     { label: 'Pricing', href: '/#pricing' },
     { label: 'FAQ', href: '/#faq' },
     { label: 'Free Tools', href: '/tools' },
+    { label: 'Contact', href: '/contact' },
   ];
 
   return (

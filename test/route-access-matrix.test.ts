@@ -72,6 +72,8 @@ describe('Authoritative Route Access Matrix (FIX 1 Verification)', () => {
       '/',
       '/terms',
       '/privacy',
+      '/contact',
+      '/refund-cancellation',
       '/design-system',
       '/offline',
       '/tools',
@@ -137,6 +139,7 @@ describe('Authoritative Route Access Matrix (FIX 1 Verification)', () => {
       '/checkout',
       '/checkout?plan=pro&billing=yearly',
       '/onboarding',
+      '/help',
     ];
 
     PROTECTED_CREATOR_ROUTES.forEach((route) => {

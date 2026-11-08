@@ -11,6 +11,7 @@ import { SecurityTrustSection } from '@/components/landing/security-trust-sectio
 import { PricingSection } from '@/components/landing/pricing-section';
 import { FAQSection } from '@/components/landing/faq-section';
 import { LandingFooter } from '@/components/landing/landing-footer';
+import { FloatingWhatsAppButton } from '@/components/shared/floating-whatsapp-button';
 
 export const metadata = {
   title: 'PayTrail | Automated WhatsApp & Email Payment Reminders for Creators',
@@ -73,6 +74,9 @@ export default async function HomePage() {
       <div className="border-t-2 border-foreground/15 py-4 bg-secondary/80 text-center font-mono text-xs text-muted-foreground">
         <span>PayTrail Official Landing Page &bull; 12 Live Sections Built in Order &bull; Ready for User Review</span>
       </div>
+
+      {/* Floating WhatsApp Quick Action (Landing & Pricing) */}
+      <FloatingWhatsAppButton />
     </div>
   );
 }
