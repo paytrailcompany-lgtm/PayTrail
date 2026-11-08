@@ -149,11 +149,12 @@ export async function processIncomingWhatsAppMessage(
   const planId = normalizePlanId(profile?.plan);
   const planLimits = PRICING_PLANS[planId].limits;
   const quota = planLimits.whatsappVoiceDealsPerMonth;
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://paytrail.today';
 
   if (quota <= 0) {
     await sendWhatsAppTextMessage(
       phone,
-      `🎙️ WhatsApp Voice Logging is available on Basic & Pro plans.\n\nYour current tier (${PRICING_PLANS[planId].name}) does not include voice deal extraction.\n\nUpgrade your plan to unlock: https://paytrail.today/#pricing`
+      `🎙️ WhatsApp Voice Logging is available on Basic & Pro plans.\n\nYour current tier (${PRICING_PLANS[planId].name}) does not include voice deal extraction.\n\nUpgrade your plan to unlock: ${appUrl}/checkout?plan=basic`
     );
     return { success: true, action: 'quota_blocked_free_tier' };
   }
@@ -172,7 +173,7 @@ export async function processIncomingWhatsAppMessage(
   if (sessionCount !== null && sessionCount >= quota) {
     await sendWhatsAppTextMessage(
       phone,
-      `⚠️ Monthly Voice Deal Limit Reached\n\nYou have used your ${quota} voice deal logs for this month on the ${PRICING_PLANS[planId].name} plan.\n\nUpgrade to Pro for 60 logs/month at https://paytrail.today/#pricing`
+      `⚠️ Monthly Voice Deal Limit Reached\n\nYou have used your ${quota} voice deal logs for this month on the ${PRICING_PLANS[planId].name} plan.\n\nUpgrade to Pro for ${PRICING_PLANS.pro.limits.whatsappVoiceDealsPerMonth} logs/month at ${appUrl}/checkout?plan=pro`
     );
     return { success: true, action: 'monthly_quota_exceeded' };
   }

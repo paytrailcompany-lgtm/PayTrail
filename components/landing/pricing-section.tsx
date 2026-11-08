@@ -3,7 +3,7 @@
 import { useState, Fragment } from 'react';
 import Link from 'next/link';
 import { Check, X, ArrowRight, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
-import { PRICING_PLANS, COMPARISON_TABLE, BillingCycle, PlanConfig } from '@/lib/plans';
+import { PRICING_PLANS, PRICING_CONFIG, COMPARISON_TABLE, BillingCycle, PlanConfig } from '@/lib/plans';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -76,10 +76,10 @@ export function PricingSection() {
                 : plan.priceMonthlyFormatted;
             const periodText = plan.id === 'free' ? 'forever' : '/month';
 
-            const signupUrl =
+            const targetUrl =
               plan.id === 'free'
                 ? '/signup?plan=free'
-                : `/signup?plan=${plan.id}&billing=${billingCycle}`;
+                : `/checkout?plan=${plan.id}&billing=${billingCycle}`;
 
             return (
               <div
@@ -167,7 +167,7 @@ export function PricingSection() {
                 {/* Plan CTA */}
                 <div className="pt-6 mt-6 border-t border-border">
                   <Link
-                    href={signupUrl}
+                    href={targetUrl}
                     className={cn(
                       buttonVariants({
                         variant: isMiddlePopular ? 'brand' : 'neo',
@@ -188,13 +188,16 @@ export function PricingSection() {
         {/* Short Legal & Tax Disclaimer Note */}
         <div className="text-center space-y-1 text-xs text-muted-foreground font-mono">
           <p>
-            No hidden fees. Cancel anytime. Prices in INR, exclusive of 18% GST.
+            No hidden fees. Cancel anytime.{' '}
+            {PRICING_CONFIG.pricesIncludeGst
+              ? 'Prices in INR, inclusive of GST.'
+              : `Prices in INR, exclusive of ${PRICING_CONFIG.gstRatePercent}% GST (applied at checkout).`}
           </p>
           <p className="text-[11px] text-brand-dark font-semibold">
-            WhatsApp message limits apply. Messages are sent through the official WhatsApp Business Platform.
+            WhatsApp reminder quotas apply per calendar month. Dispatched via official Meta WhatsApp Business Platform.
           </p>
           <p className="text-[11px] text-muted-foreground/80">
-            GST invoices with your business GSTIN are automatically provided for input tax credit.
+            GST tax invoices with your business GSTIN are automatically provided for Input Tax Credit (ITC).
           </p>
         </div>
 
@@ -226,10 +229,10 @@ export function PricingSection() {
                     <th className="p-4 font-bold text-foreground w-2/5">Feature</th>
                     <th className="p-4 font-bold text-foreground text-center w-1/5">Free (₹0)</th>
                     <th className="p-4 font-bold text-brand-dark text-center w-1/5 bg-brand-tint/30">
-                      Basic (₹299/mo)
+                      {PRICING_PLANS.basic.name} ({PRICING_PLANS.basic.priceMonthlyFormatted}/mo)
                     </th>
                     <th className="p-4 font-bold text-foreground text-center w-1/5">
-                      Pro (₹599/mo)
+                      {PRICING_PLANS.pro.name} ({PRICING_PLANS.pro.priceMonthlyFormatted}/mo)
                     </th>
                   </tr>
                 </thead>

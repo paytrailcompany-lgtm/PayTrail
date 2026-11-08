@@ -19,7 +19,8 @@ import {
   buildWabaTemplateParameters,
   type WabaTemplateKey,
 } from '@/lib/whatsapp/business-client';
-import { canAccessWhatsAppBusinessReminders } from '@/lib/plans';
+import { canAccessWhatsAppBusinessReminders, PRICING_PLANS, normalizePlanId } from '@/lib/plans';
+import { logger } from '@/lib/logger';
 import type { Database } from '@/lib/types/database';
 
 export const dynamic = 'force-dynamic';
@@ -203,6 +204,7 @@ async function handleCronRun(request: NextRequest) {
     });
     const currentISTTime = istFormatter.format(new Date());
     let whatsappSent = 0;
+    const userWaCountMap = new Map<string, number>();
 
     if (milestoneIds.length > 0) {
       const { data: remData } = await supabase
@@ -353,7 +355,77 @@ async function handleCronRun(request: NextRequest) {
           const isPlanEntitled = canAccessWhatsAppBusinessReminders(creator?.plan);
           const wabaConnection = wabaMap.get(deal.user_id);
 
-          if (isPlanEntitled && wabaConnection) {
+          const planId = normalizePlanId(creator?.plan);
+          const monthlyLimit = PRICING_PLANS[planId].limits.whatsappBusinessReminders.monthlyLimit;
+
+          let waCount = userWaCountMap.get(deal.user_id);
+          if (waCount === undefined) {
+            const now = new Date();
+            const periodStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+            const { count } = await supabase
+              .from('whatsapp_reminder_logs')
+              .select('id', { count: 'exact', head: true })
+              .eq('user_id', deal.user_id)
+              .neq('status', 'failed')
+              .gte('created_at', periodStart);
+            waCount = count || 0;
+            userWaCountMap.set(deal.user_id, waCount);
+          }
+
+          const hasWaQuota = typeof monthlyLimit === 'number' ? waCount < monthlyLimit : true;
+
+          if (isPlanEntitled && !hasWaQuota && !emailSentInThisStep && recipient.email) {
+            // Quota reached: fall back to email so payment timeline is uninterrupted
+            logger.info('Creator WhatsApp reminder monthly quota reached; falling back to email', {
+              userId: deal.user_id,
+              waCount,
+              monthlyLimit,
+            });
+            const fallbackResult = await sendReminderEmail({
+              recipient: {
+                name: recipient.name,
+                email: recipient.email,
+                role: recipient.role,
+              },
+              creator: {
+                full_name: creator?.full_name || 'Creator',
+                business_name: creator?.business_name || 'Creator Studio',
+                upi_id: creator?.upi_id || '',
+                bank_details: decryptBankDetails(creator?.bank_details),
+              },
+              deal: {
+                id: deal.id,
+                campaign_name: deal.campaign_name,
+                deliverables: deal.deliverables,
+              },
+              milestone: {
+                id: m.id,
+                label: m.label,
+                custom_label: m.custom_label,
+                amount_paise: m.amount_paise,
+                due_date: m.due_date,
+                daysDiff,
+              },
+              invoice: invoice || null,
+              offsetDays: step.offset_days,
+            });
+
+            if (fallbackResult.success) {
+              sent += 1;
+              emailSentInThisStep = true;
+              await supabase.from('reminders').insert({
+                user_id: deal.user_id,
+                milestone_id: m.id,
+                contact_id: recipient.id,
+                channel: 'email',
+                template: step.template_id,
+                scheduled_for: today,
+                sent_at: new Date().toISOString(),
+                status: 'sent',
+                error: `Quota fallback: WhatsApp limit (${monthlyLimit}/mo) reached`,
+              });
+            }
+          } else if (isPlanEntitled && hasWaQuota && wabaConnection) {
             const settings = (wabaConnection.settings || {}) as {
               auto_send?: boolean;
               fallback_to_email?: boolean;
@@ -422,6 +494,7 @@ async function handleCronRun(request: NextRequest) {
               if (waResult.success) {
                 whatsappSent += 1;
                 existingWaKeys.add(waIdempotencyKey);
+                userWaCountMap.set(deal.user_id, (userWaCountMap.get(deal.user_id) || 0) + 1);
               } else {
                 errors.push(
                   `Failed sending WhatsApp for milestone ${m.id}: ${waResult.error || 'Unknown'}`

@@ -8,6 +8,7 @@ export type SecurityAlertType =
   | 'FAILED_LOGIN_SPIKE'
   | 'WEBHOOK_SIGNATURE_FAILURE'
   | 'RATE_LIMIT_SPIKE'
+  | 'PAYMENT_FAILURE'
   | 'JOB_FAILURE';
 
 export interface SecurityAlertPayload {

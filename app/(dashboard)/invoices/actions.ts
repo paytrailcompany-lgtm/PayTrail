@@ -8,6 +8,7 @@ import { rupeesToPaise } from '@/lib/utils';
 import { rateLimitInvoices } from '@/lib/security/ratelimit';
 import { logAuditEvent } from '@/lib/audit';
 import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
+import { PRICING_PLANS, normalizePlanId } from '@/lib/plans';
 import type { InvoiceStatus, Json } from '@/lib/types/database';
 
 export type InvoiceActionResult = {
@@ -40,6 +41,33 @@ export async function createInvoiceAction(
     return {
       error: 'Invoice creation limit reached. Please wait a minute before creating additional invoices.',
     };
+  }
+
+  // Quota enforcement: Verify monthly invoice generation limit per creator plan tier
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('plan')
+    .eq('id', user.id)
+    .single();
+
+  const planId = normalizePlanId(profile?.plan);
+  const planLimits = PRICING_PLANS[planId].limits;
+
+  if (typeof planLimits.invoicesPerMonth === 'number') {
+    const now = new Date();
+    const periodStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+
+    const { count: monthlyInvoicesCount, error: countError } = await supabase
+      .from('invoices')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id)
+      .gte('created_at', periodStart);
+
+    if (!countError && (monthlyInvoicesCount ?? 0) >= planLimits.invoicesPerMonth) {
+      return {
+        error: `Monthly invoice limit reached (${monthlyInvoicesCount}/${planLimits.invoicesPerMonth}) for the ${PRICING_PLANS[planId].name} plan. Upgrade your plan to generate more tax invoices this month.`,
+      };
+    }
   }
 
   // Validate form payload

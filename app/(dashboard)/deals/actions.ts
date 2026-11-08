@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { dealSchema, transformDealInputToDb } from '@/lib/validations/deal';
 import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
+import { PRICING_PLANS, normalizePlanId } from '@/lib/plans';
 
 export type DealActionResult = {
   success?: boolean;
@@ -55,6 +56,30 @@ export async function createDealAction(formData: FormData): Promise<DealActionRe
       fieldErrors: { brandId: ['The selected brand does not exist.'] },
       error: 'Selected brand could not be verified.',
     };
+  }
+
+  // Quota enforcement: Verify active deals limit per creator plan tier
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('plan')
+    .eq('id', user.id)
+    .single();
+
+  const planId = normalizePlanId(profile?.plan);
+  const planLimits = PRICING_PLANS[planId].limits;
+
+  if (typeof planLimits.activeDeals === 'number') {
+    const { count: activeDealsCount, error: countError } = await supabase
+      .from('deals')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id)
+      .neq('status', 'paid');
+
+    if (!countError && (activeDealsCount ?? 0) >= planLimits.activeDeals) {
+      return {
+        error: `Active brand deals limit reached (${activeDealsCount}/${planLimits.activeDeals}) for the ${PRICING_PLANS[planId].name} plan. Upgrade your plan to track additional active campaigns.`,
+      };
+    }
   }
 
   const dbPayload = transformDealInputToDb(validation.data, user.id);

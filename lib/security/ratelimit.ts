@@ -135,6 +135,14 @@ export async function rateLimitInvoices(userId: string): Promise<RateLimitResult
 }
 
 /**
+ * Checkout & Subscription Creation Limiter
+ * 10 checkout attempts per 60 seconds per user
+ */
+export async function rateLimitCheckout(userId: string): Promise<RateLimitResult> {
+  return checkRateLimit(`checkout:${userId}`, 10, 60);
+}
+
+/**
  * Brand Reliability Report Submission Limiter
  * 5 reports per 60 seconds per user
  */

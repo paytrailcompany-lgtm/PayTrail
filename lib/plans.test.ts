@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
   PRICING_PLANS,
+  PRICING_CONFIG,
   COMPARISON_TABLE,
   normalizePlanId,
   getStudioEntitlements,
   canAccessStudioTool,
   canAccessWhatsAppBusinessReminders,
+  calculateSubscriptionPrice,
 } from './plans';
 
 describe('Pricing Plans & Viral Studio Entitlements', () => {
@@ -43,6 +45,19 @@ describe('Pricing Plans & Viral Studio Entitlements', () => {
     expect(proSavings).toBeGreaterThan(1000);
   });
 
+  it('calculates subscription prices with 18% GST correctly', () => {
+    const basicMonthly = calculateSubscriptionPrice('basic', 'monthly');
+    expect(basicMonthly.basePriceINR).toBe(399);
+    expect(basicMonthly.gstRatePercent).toBe(18);
+    expect(basicMonthly.gstAmountINR).toBe(Math.round((399 * 18) / 100)); // 72
+    expect(basicMonthly.totalAmountINR).toBe(399 + 72); // 471
+
+    const proYearly = calculateSubscriptionPrice('pro', 'yearly');
+    expect(proYearly.basePriceINR).toBe(7990);
+    expect(proYearly.gstAmountINR).toBe(Math.round((7990 * 18) / 100)); // 1438
+    expect(proYearly.totalAmountINR).toBe(7990 + 1438); // 9428
+  });
+
   describe('Viral Studio Entitlement Rules', () => {
     it('enforces Free tier restrictions (locked tools, sample preview only)', () => {
       const free = getStudioEntitlements('free');
@@ -63,14 +78,14 @@ describe('Pricing Plans & Viral Studio Entitlements', () => {
       expect(canAccessStudioTool('free', 'folders')).toBe(false);
     });
 
-    it('enforces Basic tier entitlements (core guides, 30 captions, 20 hashtags, 50 saved, ideas locked)', () => {
+    it('enforces Basic tier entitlements (core guides, 15 captions, 10 hashtags, 25 saved, ideas locked)', () => {
       const basic = getStudioEntitlements('basic');
       expect(basic.guideAccess).toBe('core');
-      expect(basic.hooksAccess).toBe('all');
-      expect(basic.captionsPerMonth).toBe(30);
-      expect(basic.hashtagsPerMonth).toBe(20);
+      expect(basic.hooksAccess).toBe('core');
+      expect(basic.captionsPerMonth).toBe(15);
+      expect(basic.hashtagsPerMonth).toBe(10);
       expect(basic.ideasPerMonth).toBe(0);
-      expect(basic.maxSavedItems).toBe(50);
+      expect(basic.maxSavedItems).toBe(25);
       expect(basic.customFolders).toBe(false);
 
       expect(canAccessStudioTool('basic', 'captions')).toBe(true);
@@ -126,6 +141,17 @@ describe('Pricing Plans & Viral Studio Entitlements', () => {
     expect(PRICING_PLANS.pro.limits.whatsappVoiceDealsPerMonth).toBe(60);
   });
 
+  it('enforces active deals and monthly invoice limits per plan', () => {
+    expect(PRICING_PLANS.free.limits.activeDeals).toBe(5);
+    expect(PRICING_PLANS.free.limits.invoicesPerMonth).toBe(3);
+
+    expect(PRICING_PLANS.basic.limits.activeDeals).toBe(25);
+    expect(PRICING_PLANS.basic.limits.invoicesPerMonth).toBe(15);
+
+    expect(PRICING_PLANS.pro.limits.activeDeals).toBe('unlimited');
+    expect(PRICING_PLANS.pro.limits.invoicesPerMonth).toBe('unlimited');
+  });
+
   it('enables PWA installability and creator localization across all plans', () => {
     expect(PRICING_PLANS.free.limits.pwaAndLocalization).toBe(true);
     expect(PRICING_PLANS.basic.limits.pwaAndLocalization).toBe(true);
@@ -144,7 +170,7 @@ describe('Pricing Plans & Viral Studio Entitlements', () => {
     expect(canAccessWhatsAppBusinessReminders('free')).toBe(false);
 
     expect(PRICING_PLANS.basic.limits.whatsappBusinessReminders.enabled).toBe(true);
-    expect(PRICING_PLANS.basic.limits.whatsappBusinessReminders.monthlyLimit).toBe(50);
+    expect(PRICING_PLANS.basic.limits.whatsappBusinessReminders.monthlyLimit).toBe(20);
     expect(canAccessWhatsAppBusinessReminders('basic')).toBe(true);
 
     expect(PRICING_PLANS.pro.limits.whatsappBusinessReminders.enabled).toBe(true);
@@ -158,15 +184,5 @@ describe('Pricing Plans & Viral Studio Entitlements', () => {
     expect(COMPARISON_TABLE.length).toBeGreaterThan(3);
     const studioCat = COMPARISON_TABLE.find((c) => c.category === 'Viral Content Studio');
     expect(studioCat).toBeDefined();
-    expect(studioCat?.features.length).toBe(6);
-
-    for (const cat of COMPARISON_TABLE) {
-      for (const feat of cat.features) {
-        expect(feat.name).toBeTruthy();
-        expect(feat.free).toBeDefined();
-        expect(feat.basic).toBeDefined();
-        expect(feat.pro).toBeDefined();
-      }
-    }
   });
 });

@@ -19,11 +19,15 @@ export const metadata = {
 };
 
 export default async function HomePage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  let user = null;
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getUser();
+    user = data?.user || null;
+  } catch {
+    // If Supabase credentials are missing or unreachable, render landing page in unauthenticated state
+    user = null;
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col selection:bg-brand selection:text-brand-foreground">

@@ -214,11 +214,9 @@ export async function signupAction(
 
   // If session is already created (e.g. email confirmations disabled or instant session)
   if (data.session && data.user) {
-    if (plan === 'basic' || plan === 'intermediate') {
-      await supabase
-        .from('profiles')
-        .update({ plan })
-        .eq('id', data.user.id);
+    if (plan === 'basic' || plan === 'pro' || plan === 'intermediate') {
+      const cleanPlan = plan === 'intermediate' ? 'pro' : plan;
+      redirect(`/checkout?plan=${cleanPlan}&billing=${billing}`);
     }
     redirect('/onboarding');
   }

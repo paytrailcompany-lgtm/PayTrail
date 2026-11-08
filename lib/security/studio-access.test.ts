@@ -60,12 +60,12 @@ describe('Studio Access Gatekeeper & Quota Rules', () => {
       expect(canAccessStudioTool('free', 'hooks')).toBe(true);
     });
 
-    it('grants Basic users Captions (30), Hashtags (20), 50 saves, but locks Ideas and Folders', () => {
+    it('grants Basic users Captions (15), Hashtags (10), 25 saves, but locks Ideas and Folders', () => {
       const basicEntitlements = getStudioEntitlements('basic');
-      expect(basicEntitlements.captionsPerMonth).toBe(30);
-      expect(basicEntitlements.hashtagsPerMonth).toBe(20);
+      expect(basicEntitlements.captionsPerMonth).toBe(15);
+      expect(basicEntitlements.hashtagsPerMonth).toBe(10);
       expect(basicEntitlements.ideasPerMonth).toBe(0);
-      expect(basicEntitlements.maxSavedItems).toBe(50);
+      expect(basicEntitlements.maxSavedItems).toBe(25);
       expect(basicEntitlements.customFolders).toBe(false);
 
       expect(canAccessStudioTool('basic', 'captions')).toBe(true);
@@ -116,8 +116,8 @@ describe('Studio Access Gatekeeper & Quota Rules', () => {
       // Idea generator is immediately locked
       expect(canAccessStudioTool(downgradedPlan, 'ideas')).toBe(false);
       // Captions & hashtags are capped to Basic tier limits
-      expect(entitlements.captionsPerMonth).toBe(30);
-      expect(entitlements.hashtagsPerMonth).toBe(20);
+      expect(entitlements.captionsPerMonth).toBe(15);
+      expect(entitlements.hashtagsPerMonth).toBe(10);
     });
 
     it('immediately enforces 403 StudioAccessError when a downgraded creator attempts to call locked endpoints', () => {

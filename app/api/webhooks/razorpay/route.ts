@@ -3,6 +3,13 @@ import { verifyRazorpaySignature, recordProcessedWebhook } from '@/lib/security/
 import { createServiceClient } from '@/lib/supabase/service';
 import { logger } from '@/lib/logger';
 import { sendSecurityAlert } from '@/lib/security/alerts';
+import { normalizePlanId, BillingCycle, type NormalizedPlanId } from '@/lib/plans';
+import {
+  sendCustomerWelcomeEmail,
+  sendOwnerSubscriberAlert,
+  sendPaymentFailedEmail,
+  sendSubscriptionCancelledEmail,
+} from '@/lib/billing-emails';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,16 +47,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ status: 'duplicate_ignored' }, { status: 200 });
     }
 
-    // 3. Process Verified Event
+    // 3. Process Verified Event with Service Role
     const supabase = createServiceClient();
 
+    // --------------------------------------------------------------------------
+    // A. DEAL INVOICE PAYMENT CAPTURE
+    // --------------------------------------------------------------------------
     if (eventType === 'payment.captured' || eventType === 'order.paid') {
       const paymentEntity = payload.payload?.payment?.entity;
       const notes = paymentEntity?.notes || {};
       const invoiceId = notes.invoice_id;
 
       if (invoiceId) {
-        // Mark corresponding invoice as paid
         await supabase
           .from('invoices')
           .update({
@@ -58,7 +67,275 @@ export async function POST(request: NextRequest) {
           })
           .eq('id', invoiceId);
 
-        logger.info('Invoice reconciled via Razorpay webhook', { invoiceId, paymentId: paymentEntity?.id });
+        logger.info('Invoice reconciled via Razorpay webhook', {
+          invoiceId,
+          paymentId: paymentEntity?.id,
+        });
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // B. SUBSCRIPTION LIFECYCLE MANAGEMENT
+    // --------------------------------------------------------------------------
+    const subEntity = payload.payload?.subscription?.entity;
+    const paymentEntity = payload.payload?.payment?.entity;
+
+    if (subEntity) {
+      const subId = subEntity.id;
+      const notes = subEntity.notes || {};
+      let userId = notes.user_id;
+
+      // Fallback: look up pending_checkout or existing subscription if notes are empty
+      if (!userId) {
+        const { data: pending } = await supabase
+          .from('pending_checkout')
+          .select('user_id, plan, billing_cycle')
+          .eq('subscription_id', subId)
+          .maybeSingle();
+
+        if (pending) {
+          userId = pending.user_id;
+        } else {
+          const { data: existingSub } = await supabase
+            .from('subscriptions')
+            .select('user_id')
+            .eq('razorpay_subscription_id', subId)
+            .maybeSingle();
+          userId = existingSub?.user_id;
+        }
+      }
+
+      const rawPlan = normalizePlanId(notes.plan || 'basic');
+      const planId: 'basic' | 'pro' = rawPlan === 'pro' ? 'pro' : 'basic';
+      const billingCycle: BillingCycle = notes.billing_cycle === 'yearly' ? 'yearly' : 'monthly';
+
+      const currentPeriodStart = subEntity.current_start
+        ? new Date(subEntity.current_start * 1000).toISOString()
+        : new Date().toISOString();
+
+      const currentPeriodEnd = subEntity.current_end
+        ? new Date(subEntity.current_end * 1000).toISOString()
+        : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+
+      // --- EVENT: subscription.activated or subscription.charged ---
+      if (
+        eventType === 'subscription.activated' ||
+        eventType === 'subscription.charged' ||
+        eventType === 'subscription.authenticated'
+      ) {
+        if (userId) {
+          // 1. Authoritatively update creator tier in profiles
+          await supabase
+            .from('profiles')
+            .update({
+              plan: planId,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', userId);
+
+          // 2. Upsert subscription record
+          await supabase.from('subscriptions').upsert(
+            {
+              user_id: userId,
+              razorpay_subscription_id: subId,
+              razorpay_customer_id: subEntity.customer_id || null,
+              plan: planId,
+              billing_cycle: billingCycle,
+              status: 'active',
+              current_period_start: currentPeriodStart,
+              current_period_end: currentPeriodEnd,
+              cancel_at_period_end: false,
+              latest_payment_id: paymentEntity?.id || null,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'razorpay_subscription_id' }
+          );
+
+          // 3. Complete pending checkout session
+          await supabase
+            .from('pending_checkout')
+            .update({
+              status: 'completed',
+              updated_at: new Date().toISOString(),
+            })
+            .eq('subscription_id', subId);
+
+          // 4. Fetch billing profile for customer receipt & notifications
+          const { data: billingProfile } = await supabase
+            .from('billing_profiles')
+            .select('*')
+            .eq('user_id', userId)
+            .maybeSingle();
+
+          const customerEmail =
+            billingProfile?.email || paymentEntity?.email || 'customer@paytrail.in';
+          const customerName = billingProfile?.full_name || 'Creator';
+          const amountPaise = paymentEntity?.amount || (planId === 'pro' ? 79900 : 39900);
+          const paymentId = paymentEntity?.id || subId;
+
+          const formattedRenewal = new Date(currentPeriodEnd).toLocaleDateString('en-IN', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          });
+
+          // Dispatches idempotent welcome email to customer
+          await sendCustomerWelcomeEmail({
+            customerName,
+            customerEmail,
+            planId,
+            billingCycle,
+            amountPaise,
+            paymentId,
+            subscriptionId: subId,
+            nextRenewalDate: formattedRenewal,
+          });
+
+          // Dispatches alert to platform owner
+          await sendOwnerSubscriberAlert({
+            customerName,
+            customerEmail,
+            customerPhone: billingProfile?.phone || paymentEntity?.contact || 'N/A',
+            businessName: billingProfile?.business_name,
+            planId,
+            billingCycle,
+            amountPaise,
+            paymentId,
+            subscriptionId: subId,
+            city: billingProfile?.city || 'Unknown',
+            state: billingProfile?.state || 'Unknown',
+            timestamp: new Date().toISOString(),
+          });
+
+          logger.info(`[Subscription] Activated & verified: ${planId} (${billingCycle})`, {
+            userId,
+            subId,
+          });
+        }
+      }
+
+      // --- EVENT: subscription.pending or subscription.halted ---
+      else if (
+        eventType === 'subscription.pending' ||
+        eventType === 'subscription.halted'
+      ) {
+        if (userId) {
+          await supabase
+            .from('subscriptions')
+            .update({
+              status: eventType === 'subscription.halted' ? 'halted' : 'pending',
+              updated_at: new Date().toISOString(),
+            })
+            .eq('razorpay_subscription_id', subId);
+
+          logger.warn(`[Subscription] Status changed to ${eventType}`, { userId, subId });
+        }
+      }
+
+      // --- EVENT: subscription.cancelled or subscription.completed ---
+      else if (
+        eventType === 'subscription.cancelled' ||
+        eventType === 'subscription.completed'
+      ) {
+        if (userId) {
+          const now = new Date();
+          const periodEnd = new Date(currentPeriodEnd);
+          const hasRemainingPeriod = periodEnd > now;
+
+          await supabase
+            .from('subscriptions')
+            .update({
+              status: 'cancelled',
+              cancel_at_period_end: hasRemainingPeriod,
+              cancelled_at: now.toISOString(),
+              updated_at: now.toISOString(),
+            })
+            .eq('razorpay_subscription_id', subId);
+
+          // If the billing period has concluded, immediately downgrade profile to free
+          if (!hasRemainingPeriod) {
+            await supabase
+              .from('profiles')
+              .update({
+                plan: 'free',
+                updated_at: now.toISOString(),
+              })
+              .eq('id', userId);
+          }
+
+          const { data: billingProfile } = await supabase
+            .from('billing_profiles')
+            .select('email, full_name')
+            .eq('user_id', userId)
+            .maybeSingle();
+
+          if (billingProfile) {
+            await sendSubscriptionCancelledEmail({
+              customerName: billingProfile.full_name,
+              customerEmail: billingProfile.email,
+              planId,
+              effectiveEndDate: periodEnd.toLocaleDateString('en-IN', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+              }),
+              subscriptionId: subId,
+            });
+          }
+
+          logger.info('[Subscription] Cancelled event processed', {
+            userId,
+            subId,
+            hasRemainingPeriod,
+          });
+        }
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // C. PAYMENT FAILED ALERT
+    // --------------------------------------------------------------------------
+    if (eventType === 'payment.failed') {
+      const paymentEntity = payload.payload?.payment?.entity;
+      const subId = paymentEntity?.subscription_id;
+
+      if (subId) {
+        const { data: sub } = await supabase
+          .from('subscriptions')
+          .select('user_id, plan')
+          .eq('razorpay_subscription_id', subId)
+          .maybeSingle();
+
+        if (sub) {
+          const { data: billingProfile } = await supabase
+            .from('billing_profiles')
+            .select('email, full_name')
+            .eq('user_id', sub.user_id)
+            .maybeSingle();
+
+          const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://paytrail.in';
+
+          if (billingProfile) {
+            await sendPaymentFailedEmail({
+              customerName: billingProfile.full_name,
+              customerEmail: billingProfile.email,
+              planId: sub.plan as NormalizedPlanId,
+              subscriptionId: subId,
+              retryUrl: `${appUrl}/settings/billing`,
+            });
+          }
+
+          await sendSecurityAlert({
+            type: 'PAYMENT_FAILURE',
+            severity: 'MEDIUM',
+            source: 'razorpay_webhook',
+            details: {
+              subscriptionId: subId,
+              userId: sub.user_id,
+              errorDescription: paymentEntity?.error_description || 'Payment rejected',
+            },
+          });
+        }
       }
     }
 
@@ -68,4 +345,3 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Webhook processing failure' }, { status: 500 });
   }
 }
-

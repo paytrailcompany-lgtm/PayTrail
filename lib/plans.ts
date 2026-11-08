@@ -2,6 +2,13 @@ export type PlanId = 'free' | 'basic' | 'pro' | 'intermediate';
 export type NormalizedPlanId = 'free' | 'basic' | 'pro';
 export type BillingCycle = 'monthly' | 'yearly';
 
+export const PRICING_CONFIG = {
+  pricesIncludeGst: false, // Set to true if prices should include 18% GST by default
+  gstRatePercent: 18,      // Standard Indian GST rate for SaaS/software services
+  currency: 'INR',
+  currencySymbol: '₹',
+} as const;
+
 export interface PlanFeature {
   text: string;
   included: boolean;
@@ -13,7 +20,7 @@ export interface StudioEntitlements {
   guideAccess: 'preview' | 'core' | 'all'; // preview = 1 guide, core = foundational, all = advanced
   
   // Hook Library
-  hooksAccess: 'sample' | 'all'; // sample = 3 curated hooks, all = 60+ hooks & templates
+  hooksAccess: 'sample' | 'core' | 'all'; // sample = 3 curated hooks, core = core library, all = 60+ hooks & templates
   
   // AI Tool Monthly Quotas (0 = locked)
   captionsPerMonth: number;
@@ -21,7 +28,7 @@ export interface StudioEntitlements {
   ideasPerMonth: number;
   
   // Storage & Organization
-  maxSavedItems: number; // 0 on Free, 50 on Basic, Infinity on Pro
+  maxSavedItems: number; // 0 on Free, 25 on Basic, Infinity on Pro
   customFolders: boolean;
   
   // Experimental & Early Access
@@ -68,11 +75,11 @@ const PRO_PLAN_CONFIG: PlanConfig = {
   name: 'Pro',
   tagline: 'High-volume deal operations, collection analytics, and the full Viral Studio AI suite.',
   popular: false,
-  priceMonthlyINR: 599,
-  priceYearlyINR: 5990,
-  priceMonthlyFormatted: '₹599',
-  priceYearlyFormatted: '₹5,990',
-  priceYearlyPerMonthFormatted: '₹499',
+  priceMonthlyINR: 799,
+  priceYearlyINR: 7990,
+  priceMonthlyFormatted: '₹799',
+  priceYearlyFormatted: '₹7,990',
+  priceYearlyPerMonthFormatted: '₹666',
   limits: {
     activeDeals: 'unlimited',
     invoicesPerMonth: 'unlimited',
@@ -104,15 +111,16 @@ const PRO_PLAN_CONFIG: PlanConfig = {
     earlyAccessTools: true,
   },
   features: [
-    { text: 'Everything included in Basic', included: true },
+    { text: 'Everything in Basic, with no limits on deals & invoices', included: true },
     { text: '300 automated WhatsApp reminders / month', included: true },
-    { text: 'Viral Studio: AI Content Idea Generator (150/mo)', included: true },
-    { text: 'Viral Studio: 200 Captions & 150 Hashtag sets/mo', included: true },
-    { text: 'Viral Studio: All Viral Guides & Unlimited Saved Folders', included: true },
     { text: 'Custom reminder rules, schedules & quiet hours', included: true },
-    { text: 'Multiple reminder contacts per deal (Finance + Agency)', included: true },
-    { text: 'Collection cycle analytics & average days-to-pay', included: true },
-    { text: 'Priority creator WhatsApp support', included: true },
+    { text: 'Multiple reminder contacts per deal (Finance & Agency)', included: true },
+    { text: 'Collection analytics & average days-to-pay', included: true },
+    { text: 'Viral Studio: All playbooks (core + advanced) & full hooks', included: true },
+    { text: 'Viral Studio: AI Ideas (150/mo), Captions (200/mo), Hashtags (150/mo)', included: true },
+    { text: 'Viral Studio: Unlimited saved items & custom folders', included: true },
+    { text: 'Priority creator support', included: true },
+    { text: 'Early access to new tools', included: true },
     { text: 'Brand Payment Reliability Scores', included: true, comingSoon: true },
   ],
   ctaText: 'Choose Pro',
@@ -162,13 +170,12 @@ export const PRICING_PLANS: Record<PlanId, PlanConfig> = {
     features: [
       { text: 'Up to 5 active deals simultaneously', included: true },
       { text: 'Deal & milestone payout tracker', included: true },
-      { text: 'Up to 3 GST-ready invoices / month', included: true },
-      { text: 'Email reminders only (manual)', included: true },
-      { text: 'Viral Studio: 1 Sample Playbook preview', included: true },
-      { text: 'Viral Studio: 3 Sample Hook templates', included: true },
-      { text: 'Automated WhatsApp reminders', included: false },
+      { text: '3 GST-ready invoices / month', included: true },
+      { text: 'Manual email reminders only', included: true },
+      { text: 'Viral Studio: 1 Playbook preview & 3 sample hooks', included: true },
       { text: 'Dynamic UPI QR on invoices', included: false },
-      { text: 'AI Idea & Caption Generators', included: false },
+      { text: 'Automated WhatsApp reminders', included: false },
+      { text: 'AI Idea, Caption & Hashtag Generators', included: false },
     ],
     ctaText: 'Start free',
   },
@@ -177,14 +184,14 @@ export const PRICING_PLANS: Record<PlanId, PlanConfig> = {
     name: 'Basic',
     tagline: 'Automated invoicing, payment follow-ups, and core Viral Studio creation tools.',
     popular: true,
-    priceMonthlyINR: 299,
-    priceYearlyINR: 2990,
-    priceMonthlyFormatted: '₹299',
-    priceYearlyFormatted: '₹2,990',
-    priceYearlyPerMonthFormatted: '₹249',
+    priceMonthlyINR: 399,
+    priceYearlyINR: 3990,
+    priceMonthlyFormatted: '₹399',
+    priceYearlyFormatted: '₹3,990',
+    priceYearlyPerMonthFormatted: '₹333',
     limits: {
-      activeDeals: 'unlimited',
-      invoicesPerMonth: 'unlimited',
+      activeDeals: 25,
+      invoicesPerMonth: 15,
       customReminderRules: false,
       multipleContactsPerDeal: false,
       analytics: 'basic',
@@ -199,36 +206,68 @@ export const PRICING_PLANS: Record<PlanId, PlanConfig> = {
       brandApprovalPortal: true,
       whatsappBusinessReminders: {
         enabled: true,
-        monthlyLimit: 50,
+        monthlyLimit: 20,
       },
     },
     studio: {
       guideAccess: 'core',
-      hooksAccess: 'all',
-      captionsPerMonth: 30,
-      hashtagsPerMonth: 20,
+      hooksAccess: 'core',
+      captionsPerMonth: 15,
+      hashtagsPerMonth: 10,
       ideasPerMonth: 0,
-      maxSavedItems: 50,
+      maxSavedItems: 25,
       customFolders: false,
       earlyAccessTools: false,
     },
     features: [
-      { text: 'Unlimited active deals & deliverables', included: true },
-      { text: 'Unlimited GST/TDS tax invoices with PDF export', included: true },
+      { text: 'Up to 25 active brand deals', included: true },
+      { text: '15 GST/TDS-ready invoices / month with PDF export', included: true },
       { text: 'Dynamic UPI payment links & on-invoice QR codes', included: true },
       { text: 'Automated email reminders on default schedule', included: true },
-      { text: '50 automated WhatsApp reminders / month', included: true },
-      { text: 'Viral Studio: Full Core Playbook Guides', included: true },
-      { text: 'Viral Studio: Full Hook Library (60+ hooks & templates)', included: true },
-      { text: 'Viral Studio: AI Captions (30/mo) & Hashtags (20/mo)', included: true },
-      { text: 'Viral Studio: Save up to 50 items', included: true },
+      { text: '20 automated WhatsApp reminders / month', included: true },
+      { text: 'Viral Studio: Core playbook guides & core hook library', included: true },
+      { text: 'Viral Studio: AI Captions (15/mo) & Hashtags (10/mo)', included: true },
+      { text: 'Viral Studio: Save up to 25 items', included: true },
       { text: 'Viral Studio: AI Idea Generator', included: false },
+      { text: 'Custom reminder rules & collection analytics', included: false },
     ],
     ctaText: 'Choose Basic',
   },
   pro: PRO_PLAN_CONFIG,
   intermediate: PRO_PLAN_CONFIG,
 };
+
+/**
+ * Calculates base price, GST, and total for checkout and invoice calculations
+ */
+export function calculateSubscriptionPrice(
+  planId: NormalizedPlanId,
+  billing: BillingCycle
+): {
+  basePriceINR: number;
+  gstAmountINR: number;
+  totalAmountINR: number;
+  gstRatePercent: number;
+  pricesIncludeGst: boolean;
+  renewalCycleLabel: string;
+} {
+  const plan = PRICING_PLANS[planId];
+  const basePriceINR = billing === 'yearly' ? plan.priceYearlyINR : plan.priceMonthlyINR;
+  const gstRate = PRICING_CONFIG.pricesIncludeGst ? 0 : PRICING_CONFIG.gstRatePercent;
+  const gstAmountINR = PRICING_CONFIG.pricesIncludeGst
+    ? 0
+    : Math.round((basePriceINR * gstRate) / 100);
+  const totalAmountINR = basePriceINR + gstAmountINR;
+
+  return {
+    basePriceINR,
+    gstAmountINR,
+    totalAmountINR,
+    gstRatePercent: gstRate,
+    pricesIncludeGst: PRICING_CONFIG.pricesIncludeGst,
+    renewalCycleLabel: billing === 'yearly' ? 'year' : 'month',
+  };
+}
 
 /**
  * Normalizes any legacy or variant plan ID to a supported tier.
@@ -262,7 +301,7 @@ export function canAccessStudioTool(
   switch (tool) {
     case 'guide':
     case 'hooks':
-      return true; // Visible to all tiers (content is gated internally: preview vs all)
+      return true; // Visible to all tiers (content is gated internally: preview vs core vs all)
     case 'ideas':
       return entitlements.ideasPerMonth > 0;
     case 'captions':
@@ -299,7 +338,7 @@ export const COMPARISON_TABLE: ComparisonRow[] = [
         name: 'Viral Guide Playbooks',
         description: 'Step-by-step guides on hook writing, retention, pacing & consistency',
         free: '1 Preview Guide',
-        basic: 'Full Core Guides',
+        basic: 'Core Guides',
         pro: 'All Guides (Core + Adv)',
         intermediate: 'All Guides (Core + Adv)',
       },
@@ -307,7 +346,7 @@ export const COMPARISON_TABLE: ComparisonRow[] = [
         name: 'Hook & Template Library',
         description: 'High-conversion hooks & fill-in templates filterable by niche & style',
         free: '3 Sample Hooks',
-        basic: 'Full Library (60+)',
+        basic: 'Core Library',
         pro: 'Full Library (60+)',
         intermediate: 'Full Library (60+)',
       },
@@ -315,7 +354,7 @@ export const COMPARISON_TABLE: ComparisonRow[] = [
         name: 'AI Caption Generator',
         description: 'Tonal captions with call-to-actions, hooks, and Hinglish support',
         free: false,
-        basic: '30 / month',
+        basic: '15 / month',
         pro: '200 / month',
         intermediate: '200 / month',
       },
@@ -323,7 +362,7 @@ export const COMPARISON_TABLE: ComparisonRow[] = [
         name: 'AI Hashtag Generator',
         description: 'Balanced broad, mid-tier, and niche sets grouped by purpose',
         free: false,
-        basic: '20 / month',
+        basic: '10 / month',
         pro: '150 / month',
         intermediate: '150 / month',
       },
@@ -339,7 +378,7 @@ export const COMPARISON_TABLE: ComparisonRow[] = [
         name: 'Saved Library & Folders',
         description: 'Save favorite hooks, generated ideas, and organize into custom folders',
         free: false,
-        basic: 'Up to 50 items',
+        basic: 'Up to 25 items',
         pro: 'Unlimited + Folders',
         intermediate: 'Unlimited + Folders',
       },
@@ -352,7 +391,7 @@ export const COMPARISON_TABLE: ComparisonRow[] = [
         name: 'Active Brand Deals',
         description: 'Simultaneous sponsor campaigns tracked in pipeline',
         free: 'Up to 5',
-        basic: 'Unlimited',
+        basic: 'Up to 25',
         pro: 'Unlimited',
         intermediate: 'Unlimited',
       },
@@ -381,7 +420,7 @@ export const COMPARISON_TABLE: ComparisonRow[] = [
         name: 'Invoices Generated',
         description: 'Downloadable GST-compliant PDF invoices',
         free: '3 / month',
-        basic: 'Unlimited',
+        basic: '15 / month',
         pro: 'Unlimited',
         intermediate: 'Unlimited',
       },
@@ -406,8 +445,9 @@ export const COMPARISON_TABLE: ComparisonRow[] = [
         description: 'Official earnings summaries for visa or loan applications',
         free: false,
         basic: false,
-        pro: true,
-        intermediate: true,
+        pro: 'Coming soon',
+        intermediate: 'Coming soon',
+        comingSoon: true,
       },
     ],
   },
@@ -417,7 +457,7 @@ export const COMPARISON_TABLE: ComparisonRow[] = [
       {
         name: 'Email Follow-up Reminders',
         description: 'Dispatched directly via verified Resend infrastructure',
-        free: false,
+        free: 'Manual only',
         basic: 'Default Schedule',
         pro: 'Custom Schedules',
         intermediate: 'Custom Schedules',
@@ -449,8 +489,8 @@ export const COMPARISON_TABLE: ComparisonRow[] = [
       {
         name: 'WhatsApp Reminders',
         description: 'Official WhatsApp Business Platform reminders from your own verified number',
-        free: 'Email only (manual)',
-        basic: '50 / month',
+        free: false,
+        basic: '20 / month',
         pro: '300 / month',
         intermediate: '300 / month',
       },
@@ -464,8 +504,8 @@ export const COMPARISON_TABLE: ComparisonRow[] = [
         description: 'Crowdsourced payment promptness ratings per brand',
         free: false,
         basic: false,
-        pro: 'Early Access',
-        intermediate: 'Early Access',
+        pro: 'Coming soon',
+        intermediate: 'Coming soon',
         comingSoon: true,
       },
       {
@@ -473,8 +513,8 @@ export const COMPARISON_TABLE: ComparisonRow[] = [
         description: 'Custom tonal messaging for sensitive brand relations',
         free: false,
         basic: false,
-        pro: 'Early Access',
-        intermediate: 'Early Access',
+        pro: 'Coming soon',
+        intermediate: 'Coming soon',
         comingSoon: true,
       },
       {

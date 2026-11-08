@@ -15,13 +15,13 @@ import { Badge } from '@/components/ui/badge';
 import { GoogleSignInButton } from '@/components/auth/google-button';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { ArrowRight, CheckCircle2, ShieldCheck, Loader2, Sparkles } from 'lucide-react';
-import { PRICING_PLANS, type PlanId } from '@/lib/plans';
+import { PRICING_PLANS, normalizePlanId, type PlanId } from '@/lib/plans';
 
 function SignupForm() {
   const [state, formAction, isPending] = useActionState(signupAction, null);
   const searchParams = useSearchParams();
   const rawPlan = searchParams.get('plan') || 'free';
-  const planId: PlanId = rawPlan === 'basic' || rawPlan === 'intermediate' ? rawPlan : 'free';
+  const planId = normalizePlanId(rawPlan);
   const billing = searchParams.get('billing') === 'yearly' ? 'yearly' : 'monthly';
   const planInfo = PRICING_PLANS[planId];
 

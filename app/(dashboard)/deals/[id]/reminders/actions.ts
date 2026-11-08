@@ -11,7 +11,7 @@ import {
 import { sendReminderEmail } from '@/lib/resend';
 import { decrypt, decryptBankDetails } from '@/lib/security/encryption';
 import { rateLimitReminders } from '@/lib/security/ratelimit';
-import { canAccessWhatsAppBusinessReminders } from '@/lib/plans';
+import { canAccessWhatsAppBusinessReminders, PRICING_PLANS, normalizePlanId } from '@/lib/plans';
 import {
   sendWabaTemplateMessage,
   buildWabaTemplateParameters,
@@ -245,8 +245,31 @@ export async function sendManualWhatsAppReminderAction(
   if (!canAccessWhatsAppBusinessReminders(profile?.plan)) {
     return {
       error:
-        'Official WhatsApp Business reminders are exclusive to Pro subscribers. Upgrade your plan to send WhatsApp follow-ups.',
+        'Official WhatsApp Business reminders are available on Basic & Pro plans. Upgrade your plan to send WhatsApp follow-ups.',
     };
+  }
+
+  // Quota enforcement: Verify monthly WhatsApp reminder limit
+  const planId = normalizePlanId(profile?.plan);
+  const planConfig = PRICING_PLANS[planId];
+  const monthlyLimit = planConfig.limits.whatsappBusinessReminders.monthlyLimit;
+
+  if (typeof monthlyLimit === 'number' && monthlyLimit > 0) {
+    const now = new Date();
+    const periodStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+
+    const { count: waCount } = await supabase
+      .from('whatsapp_reminder_logs')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id)
+      .neq('status', 'failed')
+      .gte('created_at', periodStart);
+
+    if ((waCount ?? 0) >= monthlyLimit) {
+      return {
+        error: `Monthly WhatsApp reminder limit reached (${waCount}/${monthlyLimit}) for the ${planConfig.name} plan. Upgrade to Pro for 300 reminders/month.`,
+      };
+    }
   }
 
   // 5. Fetch WABA connection

@@ -9,7 +9,7 @@ import { DEFAULT_REMINDER_STEPS } from '@/lib/reminder-engine';
 import { type ReminderStepConfig } from '@/lib/validations/settings';
 import { decryptPan, decryptGstin, decryptBankDetails } from '@/lib/security/encryption';
 import { maskPAN, maskBankAccount } from '@/lib/logger';
-import { Settings, ShieldCheck, Database, KeyRound, Globe, ArrowRight, MessageSquare } from 'lucide-react';
+import { Settings, ShieldCheck, Database, KeyRound, Globe, ArrowRight, MessageSquare, CreditCard } from 'lucide-react';
 import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { buttonVariants } from '@/components/ui/button';
@@ -119,6 +119,36 @@ export default async function SettingsPage() {
 
         {/* Right Column: Security, Account & Plan Information (1 Col) */}
         <div className="space-y-6">
+          {/* Subscription & Billing Card */}
+          <Card className="border-2 border-foreground bg-card shadow-hard">
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
+                  <CreditCard className="size-4 text-brand" />
+                  Subscription &amp; Billing
+                </CardTitle>
+                <span className="font-mono text-[10px] uppercase font-black px-2 py-0.5 rounded bg-brand text-brand-foreground border border-foreground/20">
+                  {profile.plan || 'Free'}
+                </span>
+              </div>
+              <CardDescription className="text-xs text-muted-foreground mt-1">
+                Manage your plan tier, Razorpay renewal cycle, and download GST receipts.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pt-0 space-y-3">
+              <Link
+                href="/settings/billing"
+                className={cn(
+                  buttonVariants({ variant: 'brand', size: 'sm' }),
+                  'w-full font-bold text-xs justify-center gap-1.5 shadow-hard border-2 border-foreground min-h-[40px]'
+                )}
+              >
+                Manage Subscription
+                <ArrowRight className="size-3.5" />
+              </Link>
+            </CardContent>
+          </Card>
+
           {/* Public Get Paid Page Card */}
           <Card className="border-2 border-brand/30 bg-card shadow-soft">
             <CardHeader className="pb-3">

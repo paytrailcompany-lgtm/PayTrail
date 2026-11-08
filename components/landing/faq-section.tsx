@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { HelpCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { PRICING_PLANS } from '@/lib/plans';
 
 interface FAQItem {
   question: string;
@@ -56,8 +57,7 @@ const FAQS: FAQItem[] = [
   {
     category: 'plans',
     question: 'What happens if I exceed my monthly WhatsApp reminder quota?',
-    answer:
-      'If you reach your plan’s monthly WhatsApp limit (50 on Basic, 300 on Pro), PayTrail automatically falls back to dispatching scheduled follow-ups via automated email so your payment timeline is never interrupted. You can also upgrade your plan or adjust reminder rules at any time.',
+    answer: `If you reach your plan’s monthly WhatsApp limit (${PRICING_PLANS.basic.limits.whatsappBusinessReminders.monthlyLimit} on Basic, ${PRICING_PLANS.pro.limits.whatsappBusinessReminders.monthlyLimit} on Pro), PayTrail automatically falls back to dispatching scheduled follow-ups via automated email so your payment timeline is never interrupted. You can also upgrade your plan or adjust reminder rules at any time.`,
   },
   {
     category: 'plans',

@@ -3,7 +3,7 @@ import { Lock, Sparkles, Check, ArrowRight } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import type { NormalizedPlanId } from '@/lib/plans';
+import { PRICING_PLANS, type NormalizedPlanId } from '@/lib/plans';
 
 interface UpgradeGateCardProps {
   toolTitle: string;
@@ -18,8 +18,9 @@ export function UpgradeGateCard({
   requiredPlan,
   benefits,
 }: UpgradeGateCardProps) {
-  const planLabel = requiredPlan === 'pro' ? 'Pro' : 'Basic';
-  const priceLabel = requiredPlan === 'pro' ? '₹599/mo' : '₹299/mo';
+  const planConfig = PRICING_PLANS[requiredPlan];
+  const planLabel = planConfig.name;
+  const priceLabel = `${planConfig.priceMonthlyFormatted}/mo`;
 
   return (
     <Card className="max-w-2xl mx-auto border-2 border-foreground shadow-hard bg-card my-8 overflow-hidden">
@@ -69,7 +70,7 @@ export function UpgradeGateCard({
             Cancel or change plans anytime. No long-term lock-in.
           </p>
           <Link
-            href="/#pricing"
+            href={`/checkout?plan=${requiredPlan}&billing=monthly`}
             className={cn(
               buttonVariants({ size: 'default' }),
               'w-full sm:w-auto bg-brand text-brand-foreground hover:bg-brand-dark font-bold text-xs gap-1.5 shadow-hard border-2 border-foreground min-h-[44px] sm:min-h-9 touch-manipulation'

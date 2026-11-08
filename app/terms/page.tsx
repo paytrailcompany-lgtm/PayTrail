@@ -75,9 +75,9 @@ export default function TermsPage() {
               PayTrail offers tiered monthly and annual subscription plans:
             </p>
             <ul className="list-disc pl-5 space-y-1.5 text-xs text-zinc-600 dark:text-zinc-400">
-              <li><strong>Free Plan:</strong> ₹0/month &bull; Up to 5 active brand deals, basic invoice generation, manual payment tracking, and Viral Guide preview.</li>
-              <li><strong>Basic Plan:</strong> ₹299/month (or ₹2,990/year) &bull; Unlimited brand deals, GST/TDS-ready invoices with PDF download, dynamic UPI QR codes, automated email follow-ups, full Hook Library, and core Viral Studio tools.</li>
-              <li><strong>Pro Plan:</strong> ₹599/month (or ₹5,990/year) &bull; Custom cadence rules, quiet hours, multiple reminder contacts, collection analytics, income proof reports, and full Viral Content Studio AI tools.</li>
+              <li><strong>Free Plan:</strong> ₹0/month &bull; Up to 5 active brand deals, 3 GST-ready invoices per month, manual email reminders, and Viral Studio sample preview.</li>
+              <li><strong>Basic Plan:</strong> ₹399/month (or ₹3,990/year) &bull; Up to 25 active brand deals, 15 GST/TDS-ready invoices per month with PDF download, dynamic UPI QR codes, automated email reminders, 20 automated WhatsApp reminders per month, and core Viral Studio tools.</li>
+              <li><strong>Pro Plan:</strong> ₹799/month (or ₹7,990/year) &bull; Unlimited brand deals and invoices, 300 automated WhatsApp reminders per month, custom reminder rules & quiet hours, multiple reminder contacts, collection analytics, and full Viral Content Studio suite with priority support.</li>
             </ul>
             <p className="text-xs">
               Subscriptions are billed in Indian Rupees (INR) through authorized RBI-licensed payment aggregators (e.g. Razorpay). All prices are exclusive of applicable Goods and Services Tax (GST) unless explicitly indicated on the checkout receipt.

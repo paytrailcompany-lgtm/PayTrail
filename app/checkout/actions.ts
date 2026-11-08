@@ -1,0 +1,301 @@
+'use server';
+
+import { createClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/service';
+import { billingFormSchema, BillingFormValues } from '@/lib/validations/billing';
+import {
+  PRICING_PLANS,
+  normalizePlanId,
+  calculateSubscriptionPrice,
+  NormalizedPlanId,
+  BillingCycle,
+} from '@/lib/plans';
+import {
+  createRazorpaySubscription,
+  verifySubscriptionPaymentSignature,
+} from '@/lib/razorpay';
+import { rateLimitCheckout } from '@/lib/security/ratelimit';
+import { logger } from '@/lib/logger';
+
+export interface CheckoutInitResult {
+  success?: boolean;
+  requiresAuth?: boolean;
+  duplicateActive?: boolean;
+  currentPlan?: string;
+  subscriptionId?: string;
+  razorpayKeyId?: string;
+  totalPaise?: number;
+  amountPaise?: number;
+  gstPaise?: number;
+  customerPrefill?: {
+    name: string;
+    email: string;
+    contact: string;
+  };
+  error?: string;
+  fieldErrors?: Record<string, string[]>;
+}
+
+/**
+ * Validates billing details, prevents double subscriptions, creates Razorpay subscription,
+ * and persists pending checkout record.
+ */
+export async function initiateCheckoutAction(
+  rawPlan: string,
+  rawBilling: string,
+  formData: BillingFormValues
+): Promise<CheckoutInitResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { requiresAuth: true, error: 'Authentication required. Please sign in to continue.' };
+  }
+
+  // Rate Limiting on Checkout Actions (10 attempts per minute)
+  const rl = await rateLimitCheckout(user.id);
+  if (!rl.success) {
+    return {
+      error: 'Too many checkout attempts. Please wait a moment before trying again.',
+    };
+  }
+
+  // 1. Server-side validation of plan & pricing (Never trust client prices)
+  const planId: NormalizedPlanId = normalizePlanId(rawPlan);
+  if (planId === 'free') {
+    return { error: 'Invalid plan selected for checkout.' };
+  }
+
+  const billing: BillingCycle = rawBilling === 'yearly' ? 'yearly' : 'monthly';
+  const pricing = calculateSubscriptionPrice(planId, billing);
+
+  // 2. Validate billing form data with Zod
+  const validation = billingFormSchema.safeParse(formData);
+  if (!validation.success) {
+    return {
+      fieldErrors: validation.error.flatten().fieldErrors,
+      error: 'Please review and fix the highlighted billing details.',
+    };
+  }
+
+  const bill = validation.data;
+
+  // 3. Prevent duplicate active subscriptions
+  const { data: activeSub } = await supabase
+    .from('subscriptions')
+    .select('id, plan, billing_cycle, status, current_period_end')
+    .eq('user_id', user.id)
+    .eq('status', 'active')
+    .maybeSingle();
+
+  if (activeSub) {
+    const isSamePlan = activeSub.plan === planId && activeSub.billing_cycle === billing;
+    if (isSamePlan) {
+      return {
+        duplicateActive: true,
+        currentPlan: PRICING_PLANS[activeSub.plan].name,
+        error: `You already have an active ${PRICING_PLANS[activeSub.plan].name} plan. You can manage or cancel it from your Billing settings.`,
+      };
+    }
+  }
+
+  // 4. Save or update creator billing profile
+  const { error: profileError } = await supabase.from('billing_profiles').upsert(
+    {
+      user_id: user.id,
+      full_name: bill.fullName,
+      email: bill.email,
+      phone: bill.phone,
+      business_name: bill.businessName || '',
+      gstin: bill.gstin || null,
+      address_line1: bill.addressLine1,
+      address_line2: bill.addressLine2 || '',
+      city: bill.city,
+      state: bill.state,
+      postal_code: bill.postalCode,
+      country: bill.country || 'India',
+      terms_accepted_at: new Date().toISOString(),
+      terms_version: '2026.1',
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'user_id' }
+  );
+
+  if (profileError) {
+    logger.error('Failed to save billing profile', profileError);
+    return { error: 'Failed to save billing profile. Please try again.' };
+  }
+
+  // 5. Create Razorpay Subscription via Server API
+  try {
+    const subscription = await createRazorpaySubscription({
+      plan: planId,
+      billingCycle: billing,
+      userId: user.id,
+      notes: {
+        customer_email: bill.email,
+        customer_name: bill.fullName,
+        gstin: bill.gstin || 'None',
+      },
+    });
+
+    const amountPaise = pricing.basePriceINR * 100;
+    const gstPaise = pricing.gstAmountINR * 100;
+    const totalPaise = pricing.totalAmountINR * 100;
+
+    // 6. Record Pending Checkout Session
+    const { error: pendingError } = await supabase.from('pending_checkout').insert({
+      user_id: user.id,
+      plan: planId,
+      billing_cycle: billing,
+      subscription_id: subscription.subscriptionId,
+      amount_paise: amountPaise,
+      gst_paise: gstPaise,
+      total_paise: totalPaise,
+      status: 'pending',
+    });
+
+    if (pendingError) {
+      logger.error('Failed to record pending checkout session', pendingError);
+      return { error: 'Could not initialize payment session. Please retry.' };
+    }
+
+    const keyId =
+      process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ||
+      process.env.RAZORPAY_KEY_ID ||
+      'rzp_test_mock_paytrail';
+
+    return {
+      success: true,
+      subscriptionId: subscription.subscriptionId,
+      razorpayKeyId: keyId,
+      amountPaise,
+      gstPaise,
+      totalPaise,
+      customerPrefill: {
+        name: bill.fullName,
+        email: bill.email,
+        contact: bill.phone,
+      },
+    };
+  } catch (err: any) {
+    logger.error('Exception during checkout initiation', err);
+    return { error: err.message || 'Payment provider unavailable. Please retry in a few moments.' };
+  }
+}
+
+/**
+ * Verifies client payment callback signature and records payment reference.
+ * Note: Real plan entitlement activation occurs authoritatively via webhook.
+ */
+export async function verifyCheckoutPaymentAction(params: {
+  subscriptionId: string;
+  paymentId: string;
+  signature: string;
+}): Promise<{ success: boolean; error?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { success: false, error: 'User session expired' };
+  }
+
+  const isValid = verifySubscriptionPaymentSignature(params);
+  if (!isValid) {
+    logger.warn('Tampered or invalid signature submitted to verifyCheckoutPaymentAction', {
+      userId: user.id,
+      subscriptionId: params.subscriptionId,
+    });
+    return { success: false, error: 'Signature verification failed' };
+  }
+
+  // Update pending_checkout with payment reference for confirmation screen
+  const serviceSupabase = createServiceClient();
+  await serviceSupabase
+    .from('pending_checkout')
+    .update({
+      status: 'completed',
+      updated_at: new Date().toISOString(),
+    })
+    .eq('subscription_id', params.subscriptionId)
+    .eq('user_id', user.id);
+
+  return { success: true };
+}
+
+/**
+ * Fetches user's existing billing profile and creator profile for form pre-population
+ */
+export async function getExistingBillingProfileAction(): Promise<{
+  billingProfile: Partial<BillingFormValues> | null;
+  userEmail: string;
+  userFullName: string;
+  userBusinessName: string;
+}> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { billingProfile: null, userEmail: '', userFullName: '', userBusinessName: '' };
+  }
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('full_name, business_name, gstin, address')
+    .eq('id', user.id)
+    .single();
+
+  const { data: billing } = await supabase
+    .from('billing_profiles')
+    .select('*')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  if (billing) {
+    return {
+      billingProfile: {
+        fullName: billing.full_name,
+        email: billing.email,
+        phone: billing.phone,
+        businessName: billing.business_name,
+        gstin: billing.gstin || '',
+        addressLine1: billing.address_line1,
+        addressLine2: billing.address_line2,
+        city: billing.city,
+        state: billing.state as any,
+        postalCode: billing.postal_code,
+        country: billing.country,
+        acceptTerms: true,
+      },
+      userEmail: user.email || '',
+      userFullName: profile?.full_name || '',
+      userBusinessName: profile?.business_name || '',
+    };
+  }
+
+  return {
+    billingProfile: {
+      fullName: profile?.full_name || '',
+      email: user.email || '',
+      phone: '',
+      businessName: profile?.business_name || '',
+      gstin: profile?.gstin || '',
+      addressLine1: profile?.address || '',
+      addressLine2: '',
+      city: '',
+      state: 'Maharashtra',
+      postalCode: '',
+      country: 'India',
+      acceptTerms: true,
+    },
+    userEmail: user.email || '',
+    userFullName: profile?.full_name || '',
+    userBusinessName: profile?.business_name || '',
+  };
+}
