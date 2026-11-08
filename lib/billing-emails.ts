@@ -457,7 +457,8 @@ async function dispatchEmail(params: {
     });
 
     return { success: true, messageId: data?.id };
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : 'Unknown exception';
     logger.error('[Email Exception]', err);
     await recordEmailDispatch({
       idempotencyKey: params.idempotencyKey,
@@ -465,8 +466,8 @@ async function dispatchEmail(params: {
       template: params.template,
       subject: params.subject,
       status: 'failed',
-      errorMessage: err?.message || 'Unknown exception',
+      errorMessage: errorMsg,
     });
-    return { success: false, error: err?.message };
+    return { success: false, error: errorMsg };
   }
 }

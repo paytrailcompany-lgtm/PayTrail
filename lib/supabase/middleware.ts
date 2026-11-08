@@ -9,14 +9,102 @@ import {
   sealAdminSession,
   getAdminSessionCookieOptions,
 } from '@/lib/security/admin-session';
-import { rateLimitAdmin } from '@/lib/security/ratelimit';
+import { rateLimitAdmin, rateLimitPortal } from '@/lib/security/ratelimit';
 import { sendAdminSecurityAlert } from '@/lib/security/admin-alerts';
+import { constantTimeCompare } from '@/lib/security/constant-time';
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
   });
 
+  const path = request.nextUrl.pathname;
+
+  // ----------------------------------------------------------------------------
+  // 1. STATIC ASSETS & METADATA (Always public, never redirected)
+  // ----------------------------------------------------------------------------
+  const isStaticAsset =
+    path.startsWith('/_next') ||
+    path.startsWith('/images/') ||
+    path === '/favicon.ico' ||
+    path === '/icon.png' ||
+    path === '/apple-icon.png' ||
+    path === '/robots.txt' ||
+    path === '/sitemap.xml' ||
+    path === '/manifest.webmanifest' ||
+    path === '/security.txt' ||
+    /\.(svg|png|jpg|jpeg|gif|webp|ico|webmanifest|txt|xml|js|css)$/i.test(path);
+
+  if (isStaticAsset) {
+    return supabaseResponse;
+  }
+
+  // ----------------------------------------------------------------------------
+  // 2. CRON JOBS (Secret-protected via Bearer CRON_SECRET, constant-time compare)
+  // ----------------------------------------------------------------------------
+  if (path === '/api/cron' || path.startsWith('/api/cron/')) {
+    const cronSecret = process.env.CRON_SECRET;
+    const authHeader = request.headers.get('authorization') || '';
+
+    if (!cronSecret || !constantTimeCompare(authHeader, `Bearer ${cronSecret}`)) {
+      return NextResponse.json(
+        { error: 'Unauthorized: Missing or invalid cron authentication secret' },
+        { status: 401 }
+      );
+    }
+    return supabaseResponse;
+  }
+
+  // ----------------------------------------------------------------------------
+  // 3. WEBHOOKS (Bypass session check; route handlers verify cryptographic signatures)
+  // ----------------------------------------------------------------------------
+  if (path === '/api/webhooks' || path.startsWith('/api/webhooks/')) {
+    return supabaseResponse;
+  }
+
+  // ----------------------------------------------------------------------------
+  // 4. EXTERNAL BRAND APPROVAL PORTAL (Tokenized, public, IP rate-limited, noindex)
+  // ----------------------------------------------------------------------------
+  if (path.startsWith('/portal/')) {
+    const forwardedFor = request.headers.get('x-forwarded-for');
+    const clientIp = forwardedFor ? forwardedFor.split(',')[0].trim() : request.headers.get('x-real-ip') || 'unknown';
+
+    const rl = await rateLimitPortal(clientIp);
+    if (!rl.success) {
+      return new NextResponse('Too many requests. Please wait a moment before trying again.', { status: 429 });
+    }
+
+    supabaseResponse.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    supabaseResponse.headers.set('Referrer-Policy', 'no-referrer');
+    return supabaseResponse;
+  }
+
+  // ----------------------------------------------------------------------------
+  // 5. PUBLIC MARKETING, FREE TOOLS, & CREATOR PROFILES (Exact & safe matching)
+  // ----------------------------------------------------------------------------
+  const isPublicMarketingPage =
+    path === '/' ||
+    path === '/terms' ||
+    path === '/privacy' ||
+    path === '/design-system' ||
+    path === '/offline';
+
+  // Strict prefix check: '/tools' or '/tools/*', never loose partials
+  const isPublicToolRoute = path === '/tools' || path.startsWith('/tools/');
+
+  // Strict prefix check: '/u/*' or exact '/u', never loose '/users' or '/upgrade'
+  const isPublicCreatorProfile = path === '/u' || path.startsWith('/u/');
+
+  // Auth callbacks (OAuth & magic links)
+  const isAuthCallback = path === '/callback' || path.startsWith('/auth/callback');
+
+  if (isPublicMarketingPage || isPublicToolRoute || isPublicCreatorProfile || isAuthCallback) {
+    return supabaseResponse;
+  }
+
+  // ----------------------------------------------------------------------------
+  // 6. INITIALIZE SUPABASE SESSION CLIENT FOR AUTHENTICATED & ADMIN ROUTES
+  // ----------------------------------------------------------------------------
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -47,25 +135,12 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // IMPORTANT: Do not run code between createServerClient and
-  // supabase.auth.getUser(). A simple mistake could make it very hard to debug
-  // issues with users being randomly logged out.
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const path = request.nextUrl.pathname;
-  const isAuthPage = path.startsWith('/login') || path.startsWith('/signup') || path.startsWith('/auth/confirm-email');
-  const isCallback = path.startsWith('/callback') || path.startsWith('/auth/callback');
-  const isPublicAsset = path.startsWith('/_next') || path.startsWith('/favicon.ico') || path.includes('.');
-  const isPublicPage = path === '/' || path === '/terms' || path === '/privacy' || path === '/design-system';
-
-  if (isPublicAsset || isCallback || isPublicPage) {
-    return supabaseResponse;
-  }
-
   // ----------------------------------------------------------------------------
-  // ADMIN AREA STEALTH 404 & SINGLE-OWNER GATE
+  // 7. ADMIN AREA STEALTH 404 & SINGLE-OWNER GATE
   // All non-owner requests (logged-out, customers, forged tokens) to /admin/*
   // and /api/admin/* return an identical plain 404. Never 403, never redirect to login.
   // ----------------------------------------------------------------------------
@@ -148,36 +223,48 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse;
   }
 
-  // 1. Unauthenticated users cannot access dashboard or creator routes
-  if (!user && !isAuthPage) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/login';
-    if (path !== '/') {
-      url.searchParams.set('redirectTo', path);
-    }
-    return NextResponse.redirect(url);
-  }
+  // ----------------------------------------------------------------------------
+  // 8. AUTHENTICATION PAGES (/login, /signup, /auth/confirm-email)
+  // ----------------------------------------------------------------------------
+  const isAuthPage =
+    path.startsWith('/login') || path.startsWith('/signup') || path.startsWith('/auth/confirm-email');
 
-  // 2. Enforce email confirmation before dashboard access in production
-  if (
-    user &&
-    !user.email_confirmed_at &&
-    process.env.NODE_ENV === 'production' &&
-    !path.startsWith('/auth/confirm-email') &&
-    !path.startsWith('/login')
-  ) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/auth/confirm-email';
-    return NextResponse.redirect(url);
-  }
-
-  // 3. Authenticated and confirmed users on auth pages get redirected to dashboard
+  // Authenticated and confirmed users on auth pages get redirected to dashboard
   if (user && isAuthPage && path !== '/auth/confirm-email') {
     const url = request.nextUrl.clone();
     url.pathname = '/dashboard';
     return NextResponse.redirect(url);
   }
 
+  // Allow unauthenticated visitors to view login/signup
+  if (isAuthPage) {
+    return supabaseResponse;
+  }
+
+  // ----------------------------------------------------------------------------
+  // 9. PROTECTED CREATOR ROUTES (/dashboard, /deals, /invoices, /studio, /checkout, etc.)
+  // ----------------------------------------------------------------------------
+  if (!user) {
+    const url = request.nextUrl.clone();
+    url.pathname = '/login';
+    url.search = '';
+    // Preserve full path and search parameters (e.g. /checkout?plan=pro&billing=yearly)
+    const fullTarget = path + (request.nextUrl.search || '');
+    url.searchParams.set('redirectTo', fullTarget);
+    return NextResponse.redirect(url);
+  }
+
+  // Enforce email confirmation before dashboard access in production
+  if (
+    user &&
+    !user.email_confirmed_at &&
+    process.env.NODE_ENV === 'production' &&
+    !path.startsWith('/auth/confirm-email')
+  ) {
+    const url = request.nextUrl.clone();
+    url.pathname = '/auth/confirm-email';
+    return NextResponse.redirect(url);
+  }
+
   return supabaseResponse;
 }
-

@@ -41,7 +41,10 @@ import { cn } from '@/lib/utils';
 
 declare global {
   interface Window {
-    Razorpay: any;
+    Razorpay: new (options: Record<string, unknown>) => {
+      open: () => void;
+      on: (event: string, handler: (response: unknown) => void) => void;
+    };
   }
 }
 
@@ -73,7 +76,7 @@ export function CheckoutForm({
     addressLine1: initialProfile?.addressLine1 || '',
     addressLine2: initialProfile?.addressLine2 || '',
     city: initialProfile?.city || '',
-    state: (initialProfile?.state as any) || 'Maharashtra',
+    state: (initialProfile?.state as BillingFormValues['state']) || 'Maharashtra',
     postalCode: initialProfile?.postalCode || '',
     country: 'India',
     acceptTerms: true,
@@ -82,7 +85,7 @@ export function CheckoutForm({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [isRazorpayReady, setIsRazorpayReady] = useState(false);
-  const [mockSession, setMockSession] = useState<{
+  const [gatewayActivation, setGatewayActivation] = useState<{
     subscriptionId: string;
   } | null>(null);
 
@@ -154,10 +157,10 @@ export function CheckoutForm({
         return;
       }
 
-      const isMock = res.subscriptionId.startsWith('sub_test_') && !window.Razorpay;
+      const isGatewayOnboarding = res.subscriptionId.startsWith('sub_test_') && !window.Razorpay;
 
-      if (isMock) {
-        setMockSession({ subscriptionId: res.subscriptionId });
+      if (isGatewayOnboarding) {
+        setGatewayActivation({ subscriptionId: res.subscriptionId });
         return;
       }
 
@@ -202,25 +205,8 @@ export function CheckoutForm({
       try {
         const rzp = new window.Razorpay(options);
         rzp.open();
-      } catch (err: any) {
-        setGeneralError(`Payment checkout could not open: ${err?.message || 'Unknown error'}`);
-      }
-    });
-  };
-
-  const handleSimulateMockPayment = () => {
-    if (!mockSession) return;
-    startTransition(async () => {
-      const verifyRes = await verifyCheckoutPaymentAction({
-        subscriptionId: mockSession.subscriptionId,
-        paymentId: `pay_mock_${Date.now()}`,
-        signature: `mock_sig_${Date.now()}`,
-      });
-
-      if (verifyRes.success) {
-        router.push(`/checkout/success?sub=${mockSession.subscriptionId}`);
-      } else {
-        setGeneralError('Failed to simulate mock payment.');
+      } catch (err: unknown) {
+        setGeneralError(`Payment checkout could not open: ${err instanceof Error ? err.message : 'Unknown error'}`);
       }
     });
   };
@@ -506,24 +492,30 @@ export function CheckoutForm({
                 </span>
               </div>
 
-              {/* Mock Test Mode Helper */}
-              {mockSession && (
-                <div className="p-4 rounded-xl border-2 border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 space-y-2">
-                  <div className="font-bold font-mono text-xs flex items-center gap-1.5">
-                    <Info className="size-4" />
-                    LOCAL TEST MODE (Mock Razorpay Gateway)
+              {/* Coming Soon: Gateway Activation Notice */}
+              {gatewayActivation && (
+                <div className="p-4 rounded-xl border-2 border-foreground bg-card text-foreground space-y-3 shadow-hard">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="bg-brand text-brand-foreground font-mono text-[10px] font-bold uppercase tracking-wider">
+                      Coming soon
+                    </Badge>
+                    <span className="font-display font-bold text-xs text-foreground">
+                      Direct Gateway Checkout Activation
+                    </span>
                   </div>
-                  <p className="text-xs">
-                    Subscription <code>{mockSession.subscriptionId}</code> created. Click below to simulate an approved payment callback.
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Automated Razorpay recurring checkout for {plan.name} ({billingCycle}) is currently in final aggregator onboarding compliance.
                   </p>
-                  <Button
-                    type="button"
-                    onClick={handleSimulateMockPayment}
-                    disabled={isPending}
-                    className="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs min-h-[44px]"
-                  >
-                    {isPending ? <Loader2 className="size-4 animate-spin" /> : 'Simulate Successful Payment &rarr;'}
-                  </Button>
+                  <div className="text-[11px] font-mono bg-muted/60 p-2.5 rounded-lg border border-border">
+                    <span className="text-muted-foreground">Checkout Registration ID:</span>{' '}
+                    <code className="font-bold text-foreground">{gatewayActivation.subscriptionId}</code>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    To activate your Pro tier access immediately or settle via direct invoice, please reach out to{' '}
+                    <a href="mailto:support@paytrail.in" className="text-brand font-bold underline underline-offset-2">
+                      support@paytrail.in
+                    </a>.
+                  </p>
                 </div>
               )}
 

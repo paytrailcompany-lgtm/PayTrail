@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { normalizePlanId } from '@/lib/plans';
-import { HOOK_LIBRARY } from '@/lib/studio-content/hooks';
+import { HOOK_LIBRARY, type StudioHook } from '@/lib/studio-content/hooks';
 import { HookLibraryClient } from '@/components/studio/hook-library-client';
 import { Anchor } from 'lucide-react';
 
@@ -32,11 +32,11 @@ export default async function HookLibraryPage() {
           id: h.id,
           text: h.text,
           isTemplate: h.is_template,
-          niche: h.niche as any,
-          platform: h.platform as any,
-          goal: h.goal as any,
-          style: h.style as any,
-          tierRequired: h.tier_required as any,
+          niche: h.niche as StudioHook['niche'],
+          platform: h.platform as StudioHook['platform'],
+          goal: h.goal as StudioHook['goal'],
+          style: h.style as StudioHook['style'],
+          tierRequired: h.tier_required as StudioHook['tierRequired'],
         }))
       : HOOK_LIBRARY;
 

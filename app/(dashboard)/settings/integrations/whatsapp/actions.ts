@@ -226,7 +226,7 @@ export async function connectWabaAccountAction(
     category: tmpl.category,
     status: 'APPROVED' as const,
     body_text: tmpl.bodyText,
-    variables_schema: [...tmpl.variableSlots] as any,
+    variables_schema: [...tmpl.variableSlots] as unknown as string[],
   }));
 
   for (const tmpl of templatesToSeed) {
@@ -450,7 +450,7 @@ export async function retryFailedReminderAction(
       .select('id, profiles(full_name, business_name)')
       .eq('id', milestone.deal_id)
       .single();
-    const prof = (deal as any)?.profiles;
+    const prof = (deal as { profiles?: { full_name?: string; business_name?: string } | null })?.profiles;
     creatorName = prof?.full_name || prof?.business_name || 'Creator';
   }
 

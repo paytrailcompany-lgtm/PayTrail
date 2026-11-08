@@ -36,22 +36,10 @@ interface InvoiceToolClientProps {
   } | null;
 }
 
-export function InvoiceToolClient({ currentUser }: InvoiceToolClientProps) {
-  const [isPending, startTransition] = useTransition();
-  const [activeTab, setActiveTab] = useState<'editor' | 'preview'>('editor');
-  const [showPostDownloadModal, setShowPostDownloadModal] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<{
-    type: 'idle' | 'success' | 'error';
-    message?: string;
-    dealId?: string;
-  }>({ type: 'idle' });
-
-  // Default dates
+function getDefaultInvoiceData(): FreeInvoiceData {
   const today = new Date().toISOString().split('T')[0];
   const defaultDue = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-
-  // Invoice State
-  const [invoice, setInvoice] = useState<FreeInvoiceData>({
+  return {
     invoiceNumber: `INV-${new Date().getFullYear()}-001`,
     issueDate: today,
     dueDate: defaultDue,
@@ -83,7 +71,21 @@ export function InvoiceToolClient({ currentUser }: InvoiceToolClientProps) {
     isIntraState: false,
     notes: 'Payment is due within 30 days of invoice date. Please transfer directly to the provided bank account or UPI ID.',
     qrCodeDataUrl: '',
-  });
+  };
+}
+
+export function InvoiceToolClient({ currentUser }: InvoiceToolClientProps) {
+  const [isPending, startTransition] = useTransition();
+  const [activeTab, setActiveTab] = useState<'editor' | 'preview'>('editor');
+  const [showPostDownloadModal, setShowPostDownloadModal] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<{
+    type: 'idle' | 'success' | 'error';
+    message?: string;
+    dealId?: string;
+  }>({ type: 'idle' });
+
+  // Invoice State
+  const [invoice, setInvoice] = useState<FreeInvoiceData>(getDefaultInvoiceData);
 
   // Generate UPI QR code whenever UPI ID or payable amount changes
   useEffect(() => {

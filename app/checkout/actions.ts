@@ -180,9 +180,9 @@ export async function initiateCheckoutAction(
         contact: bill.phone,
       },
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
     logger.error('Exception during checkout initiation', err);
-    return { error: err.message || 'Payment provider unavailable. Please retry in a few moments.' };
+    return { error: err instanceof Error ? err.message : 'Payment provider unavailable. Please retry in a few moments.' };
   }
 }
 
@@ -268,7 +268,7 @@ export async function getExistingBillingProfileAction(): Promise<{
         addressLine1: billing.address_line1,
         addressLine2: billing.address_line2,
         city: billing.city,
-        state: billing.state as any,
+        state: billing.state as BillingFormValues['state'],
         postalCode: billing.postal_code,
         country: billing.country,
         acceptTerms: true,

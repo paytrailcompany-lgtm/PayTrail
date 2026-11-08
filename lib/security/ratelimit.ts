@@ -7,6 +7,18 @@ export interface RateLimitResult {
   limit: number;
   remaining: number;
   reset: number; // Unix timestamp in seconds
+  failClosed?: boolean;
+  reason?: string;
+}
+
+export interface RateLimiterHealth {
+  status: 'operational' | 'fallback_memory' | 'unconfigured' | 'misconfigured_production';
+  store: 'upstash_redis' | 'in_memory';
+  isConfigured: boolean;
+  isProduction: boolean;
+  isFailClosedActive: boolean;
+  host?: string; // Hostname only, NEVER token or password
+  message: string;
 }
 
 // In-memory sliding window fallback store for dev/testing when Upstash is unconfigured
@@ -15,14 +27,25 @@ interface MemoryWindow {
 }
 const memoryStore = new Map<string, MemoryWindow>();
 
+// Test hook for mocking Redis client during tests
+let overrideRedisClient: Redis | null | undefined = undefined;
+
+export function setTestRedisClient(client: Redis | null | undefined): void {
+  overrideRedisClient = client;
+}
+
 /**
  * Initializes Upstash Redis client if environment variables are provided
  */
-function getUpstashRedis(): Redis | null {
+export function getUpstashRedis(): Redis | null {
+  if (overrideRedisClient !== undefined) {
+    return overrideRedisClient;
+  }
+
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
 
-  if (url && token && !url.includes('placeholder')) {
+  if (url && token && !url.includes('placeholder') && !token.includes('placeholder')) {
     try {
       return new Redis({ url, token });
     } catch (err) {
@@ -32,7 +55,120 @@ function getUpstashRedis(): Redis | null {
   return null;
 }
 
-const redisClient = getUpstashRedis();
+/**
+ * Health check that reports whether rate limiting is correctly configured (without revealing secrets)
+ */
+export function getRateLimiterHealth(): RateLimiterHealth {
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const isProduction = process.env.NODE_ENV === 'production';
+
+  const isConfigured = Boolean(
+    (overrideRedisClient !== undefined && overrideRedisClient !== null) ||
+    (url && token && !url.includes('placeholder') && !token.includes('placeholder'))
+  );
+
+  let host: string | undefined;
+  if (url && !url.includes('placeholder')) {
+    try {
+      const parsed = new URL(url);
+      host = parsed.hostname;
+    } catch {
+      host = 'invalid-url-format';
+    }
+  } else if (overrideRedisClient) {
+    host = 'simulated-upstash-cluster.upstash.io';
+  }
+
+  if (isConfigured) {
+    return {
+      status: 'operational',
+      store: 'upstash_redis',
+      isConfigured: true,
+      isProduction,
+      isFailClosedActive: false,
+      host,
+      message: `Connected to Upstash Redis cluster (${host || 'active'})`,
+    };
+  }
+
+  if (isProduction) {
+    return {
+      status: 'misconfigured_production',
+      store: 'in_memory',
+      isConfigured: false,
+      isProduction: true,
+      isFailClosedActive: true,
+      message: 'CRITICAL: Upstash Redis missing in production. Fail-closed protection is actively blocking sensitive endpoints.',
+    };
+  }
+
+  return {
+    status: 'fallback_memory',
+    store: 'in_memory',
+    isConfigured: false,
+    isProduction: false,
+    isFailClosedActive: false,
+    message: 'Development fallback: using in-memory sliding window store.',
+  };
+}
+
+/**
+ * Checks if a rate-limit identifier belongs to a sensitive business endpoint
+ */
+export function isSensitiveEndpoint(identifier: string): boolean {
+  const sensitivePrefixes = [
+    'auth:',
+    'reminders:',
+    'invoices:',
+    'checkout:',
+    'reports:',
+    'portal:',
+    'portal-',
+    'admin:',
+    'mfa:',
+    'studio:',
+    'inquiry_',
+    'abuse_rep_',
+    'tool_save_deal_',
+    'ai:',
+    'email:',
+    'whatsapp:',
+  ];
+  return sensitivePrefixes.some((prefix) => identifier.startsWith(prefix));
+}
+
+let lastAlertTimestamp = 0;
+const ALERT_COOLDOWN_MS = 15 * 60 * 1000; // 15-minute aggregation window
+
+/**
+ * Asynchronously dispatches an owner alert when rate limiting fails closed in production
+ */
+async function triggerOwnerMisconfigurationAlert(identifier: string, reason: string): Promise<void> {
+  const now = Date.now();
+  if (now - lastAlertTimestamp < ALERT_COOLDOWN_MS) {
+    return;
+  }
+  lastAlertTimestamp = now;
+
+  try {
+    const { sendAdminSecurityAlert } = await import('@/lib/security/admin-alerts');
+    await sendAdminSecurityAlert({
+      type: 'RATE_LIMITER_MISCONFIGURED',
+      severity: 'CRITICAL',
+      title: 'Production Rate Limiter Unconfigured / Offline (Failing Closed)',
+      reason: `Sensitive endpoint rate check failed closed: ${reason}`,
+      details: {
+        identifier,
+        environment: process.env.NODE_ENV || 'production',
+        actionRequired: 'Configure UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN in production environment variables.',
+        timestamp: new Date().toISOString(),
+      },
+    });
+  } catch (err) {
+    logger.error('Failed to dispatch rate limiter owner alert', err);
+  }
+}
 
 /**
  * Core sliding window rate limiter implementation
@@ -40,16 +176,18 @@ const redisClient = getUpstashRedis();
 export async function checkRateLimit(
   identifier: string,
   limit: number = 10,
-  windowSeconds: number = 60
+  windowSeconds: number = 60,
+  options?: { isSensitive?: boolean }
 ): Promise<RateLimitResult> {
-  const now = Date.now();
-  const windowMs = windowSeconds * 1000;
+  const isSensitive = options?.isSensitive ?? isSensitiveEndpoint(identifier);
+  const isProduction = process.env.NODE_ENV === 'production';
+  const redis = getUpstashRedis();
 
   // 1. Production Engine: Upstash Redis
-  if (redisClient) {
+  if (redis) {
     try {
       const ratelimit = new Ratelimit({
-        redis: redisClient,
+        redis,
         limiter: Ratelimit.slidingWindow(limit, `${windowSeconds} s`),
         prefix: 'paytrail_rl',
       });
@@ -62,11 +200,60 @@ export async function checkRateLimit(
         reset: Math.floor(res.reset / 1000),
       };
     } catch (err) {
-      logger.error('Upstash rate limiting error, falling back to in-memory limiter', err);
+      logger.error('Upstash rate limiting execution error', err);
+      // If Upstash runtime throws in production on a sensitive endpoint: fail closed
+      if (isProduction && isSensitive) {
+        await triggerOwnerMisconfigurationAlert(identifier, 'Upstash runtime request failure');
+        return {
+          success: false,
+          limit,
+          remaining: 0,
+          reset: Math.floor(Date.now() / 1000) + windowSeconds,
+          failClosed: true,
+          reason: 'Rate limiter provider runtime error. Sensitive action blocked (fail-closed).',
+        };
+      }
     }
   }
 
-  // 2. Resilient In-Memory Sliding Window Fallback
+  // 2. Production Fail-Closed (when Upstash Redis is unconfigured)
+  if (isProduction && isSensitive) {
+    logger.error('[CRITICAL SECURITY] Production rate limiter missing or unconfigured: failing closed for sensitive endpoint', {
+      identifier,
+      limit,
+      windowSeconds,
+    });
+    await triggerOwnerMisconfigurationAlert(identifier, 'Upstash Redis variables missing in production');
+    return {
+      success: false,
+      limit,
+      remaining: 0,
+      reset: Math.floor(Date.now() / 1000) + windowSeconds,
+      failClosed: true,
+      reason: 'Rate limiter unconfigured in production. Sensitive action blocked (fail-closed).',
+    };
+  }
+
+  // 3. Development / Test In-Memory Sliding Window Fallback
+  if (!isProduction) {
+    logger.warn(`[RateLimit Dev Warning] Upstash Redis unconfigured; using in-memory sliding window fallback for '${identifier}'.`);
+  } else {
+    logger.warn(`[RateLimit Non-Sensitive Warning] Non-sensitive request '${identifier}' falling back to in-memory store in production.`);
+  }
+
+  return checkInMemoryRateLimit(identifier, limit, windowSeconds);
+}
+
+/**
+ * In-memory sliding window store algorithm
+ */
+function checkInMemoryRateLimit(
+  identifier: string,
+  limit: number,
+  windowSeconds: number
+): RateLimitResult {
+  const now = Date.now();
+  const windowMs = windowSeconds * 1000;
   const key = `${identifier}_${windowSeconds}`;
   let record = memoryStore.get(key);
 
@@ -115,7 +302,7 @@ export async function checkRateLimit(
  * 5 attempts per 60 seconds per IP/Identifier
  */
 export async function rateLimitAuth(identifier: string): Promise<RateLimitResult> {
-  return checkRateLimit(`auth:${identifier}`, 5, 60);
+  return checkRateLimit(`auth:${identifier}`, 5, 60, { isSensitive: true });
 }
 
 /**
@@ -123,7 +310,7 @@ export async function rateLimitAuth(identifier: string): Promise<RateLimitResult
  * 10 reminders per 60 seconds per creator
  */
 export async function rateLimitReminders(userId: string): Promise<RateLimitResult> {
-  return checkRateLimit(`reminders:${userId}`, 10, 60);
+  return checkRateLimit(`reminders:${userId}`, 10, 60, { isSensitive: true });
 }
 
 /**
@@ -131,7 +318,7 @@ export async function rateLimitReminders(userId: string): Promise<RateLimitResul
  * 20 invoices per 60 seconds per creator
  */
 export async function rateLimitInvoices(userId: string): Promise<RateLimitResult> {
-  return checkRateLimit(`invoices:${userId}`, 20, 60);
+  return checkRateLimit(`invoices:${userId}`, 20, 60, { isSensitive: true });
 }
 
 /**
@@ -139,7 +326,7 @@ export async function rateLimitInvoices(userId: string): Promise<RateLimitResult
  * 10 checkout attempts per 60 seconds per user
  */
 export async function rateLimitCheckout(userId: string): Promise<RateLimitResult> {
-  return checkRateLimit(`checkout:${userId}`, 10, 60);
+  return checkRateLimit(`checkout:${userId}`, 10, 60, { isSensitive: true });
 }
 
 /**
@@ -147,7 +334,15 @@ export async function rateLimitCheckout(userId: string): Promise<RateLimitResult
  * 5 reports per 60 seconds per user
  */
 export async function rateLimitReports(userId: string): Promise<RateLimitResult> {
-  return checkRateLimit(`reports:${userId}`, 5, 60);
+  return checkRateLimit(`reports:${userId}`, 5, 60, { isSensitive: true });
+}
+
+/**
+ * Brand Review Portal IP Rate Limiter
+ * 30 requests per 60 seconds per IP
+ */
+export async function rateLimitPortal(ip: string): Promise<RateLimitResult> {
+  return checkRateLimit(`portal:${ip}`, 30, 60, { isSensitive: true });
 }
 
 /**
@@ -155,7 +350,7 @@ export async function rateLimitReports(userId: string): Promise<RateLimitResult>
  * 5 attempts per 60 seconds per IP
  */
 export async function rateLimitAdmin(ip: string): Promise<RateLimitResult> {
-  return checkRateLimit(`admin:${ip}`, 5, 60);
+  return checkRateLimit(`admin:${ip}`, 5, 60, { isSensitive: true });
 }
 
 /**
@@ -163,7 +358,23 @@ export async function rateLimitAdmin(ip: string): Promise<RateLimitResult> {
  * 3 attempts per 60 seconds per IP/Owner
  */
 export async function rateLimitMfa(identifier: string): Promise<RateLimitResult> {
-  return checkRateLimit(`mfa:${identifier}`, 3, 60);
+  return checkRateLimit(`mfa:${identifier}`, 3, 60, { isSensitive: true });
+}
+
+/**
+ * AI Generation Rate Limiter (Studio Ideas, Captions, Hashtags)
+ * 10 requests per 60 seconds per creator
+ */
+export async function rateLimitAi(userId: string): Promise<RateLimitResult> {
+  return checkRateLimit(`studio:ai:${userId}`, 10, 60, { isSensitive: true });
+}
+
+/**
+ * Public Contact / Inquiry Form Limiter
+ * 5 submissions per hour per IP
+ */
+export async function rateLimitPublicForm(ip: string): Promise<RateLimitResult> {
+  return checkRateLimit(`inquiry_${ip}`, 5, 3600, { isSensitive: true });
 }
 
 /**
@@ -180,9 +391,10 @@ export function calculateProgressiveDelayMs(failedAttempts: number): number {
 }
 
 /**
- * Reset memory store (for testing)
+ * Reset memory store and alert state (for testing)
  */
 export function resetMemoryRateLimiter(): void {
   memoryStore.clear();
+  lastAlertTimestamp = 0;
+  overrideRedisClient = undefined;
 }
-

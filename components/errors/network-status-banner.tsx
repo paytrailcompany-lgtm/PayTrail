@@ -9,16 +9,21 @@ import { cn } from '@/lib/utils';
 export function NetworkStatusBanner() {
   const { isOnline, checkConnection, isChecking } = useNetworkStatus();
   const [showRestored, setShowRestored] = useState(false);
-  const [prevOnline, setPrevOnline] = useState(true);
 
   useEffect(() => {
-    if (!prevOnline && isOnline) {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const handleOnline = () => {
       setShowRestored(true);
-      const timer = setTimeout(() => setShowRestored(false), 4000);
-      return () => clearTimeout(timer);
-    }
-    setPrevOnline(isOnline);
-  }, [isOnline, prevOnline]);
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => setShowRestored(false), 4000);
+    };
+
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
 
   if (isOnline && !showRestored) return null;
 
@@ -37,7 +42,7 @@ export function NetworkStatusBanner() {
         <>
           <div className="flex items-center gap-2">
             <WifiOff className="size-4 animate-pulse text-amber-400" />
-            <span className="font-semibold text-white">You're offline</span>
+            <span className="font-semibold text-white">You&apos;re offline</span>
           </div>
           <span className="text-zinc-400 hidden sm:inline">• Check your connection</span>
           <button

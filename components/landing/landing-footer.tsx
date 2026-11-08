@@ -89,15 +89,15 @@ export function LandingFooter() {
             </span>
             <ul className="space-y-2 text-xs">
               <li>
-                <a
+                <Link
                   href="/#features"
                   className="text-muted-foreground hover:text-brand transition-colors font-medium"
                 >
                   Core Features
-                </a>
+                </Link>
               </li>
               <li>
-                <a
+                <Link
                   href="/#whatsapp"
                   className="text-muted-foreground hover:text-brand transition-colors font-medium flex items-center gap-1.5"
                 >
@@ -105,31 +105,31 @@ export function LandingFooter() {
                   <span className="text-[9px] px-1 py-0.2 rounded bg-brand/10 text-brand font-mono font-bold">
                     Official WABA
                   </span>
-                </a>
+                </Link>
               </li>
               <li>
-                <a
+                <Link
                   href="/#studio"
                   className="text-muted-foreground hover:text-brand transition-colors font-medium"
                 >
                   Viral Content Studio
-                </a>
+                </Link>
               </li>
               <li>
-                <a
+                <Link
                   href="/#pricing"
                   className="text-muted-foreground hover:text-brand transition-colors font-medium"
                 >
                   Pricing Plans
-                </a>
+                </Link>
               </li>
               <li>
-                <a
+                <Link
                   href="/#faq"
                   className="text-muted-foreground hover:text-brand transition-colors font-medium"
                 >
                   Frequently Asked Questions
-                </a>
+                </Link>
               </li>
             </ul>
           </div>

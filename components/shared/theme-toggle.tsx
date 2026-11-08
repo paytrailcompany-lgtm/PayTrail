@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useState, useEffect, useRef } from 'react';
 import { useTheme } from 'next-themes';
+import { useIsMounted } from '@/lib/hooks/use-is-mounted';
 import { Sun, Moon, Monitor, Check } from 'lucide-react';
 import { updateThemePreferenceAction } from '@/app/(dashboard)/settings/actions';
 import { cn } from '@/lib/utils';
@@ -27,14 +28,9 @@ export function ThemeToggle({
   showLabels = false,
 }: ThemeToggleProps) {
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
+  const mounted = useIsMounted();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-
-  // Prevent hydration mismatch: render placeholder until mounted
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   // Close dropdown on outside click or escape
   useEffect(() => {

@@ -19,7 +19,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 // Mock next/headers cookies
-let mockCookieStore = new Map<string, string>();
+const mockCookieStore = new Map<string, string>();
 vi.mock('next/headers', () => ({
   cookies: vi.fn(async () => ({
     get: (name: string) => {

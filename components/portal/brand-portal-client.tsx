@@ -46,7 +46,7 @@ export interface BrandPortalClientProps {
     invoice_number: string;
     issue_date: string;
     due_date: string;
-    line_items: any[];
+    line_items: Array<{ description?: string; quantity?: number; amount_paise: number }>;
     gst_rate: number;
     tds_rate: number;
     subtotal_paise: number;
@@ -54,7 +54,7 @@ export interface BrandPortalClientProps {
     total_paise: number;
     status: string;
     brand_approval_status: string;
-    payment_claim?: any;
+    payment_claim?: Record<string, unknown> | null;
   };
   creator: {
     full_name: string;
@@ -355,7 +355,7 @@ export function BrandPortalClient({
                       {item.quantity}
                     </td>
                     <td className="py-3 px-4 text-right font-mono font-medium text-foreground">
-                      {formatINR(item.amount_paise)}
+                      {formatINR(item.amount_paise || 0)}
                     </td>
                   </tr>
                 ))}
@@ -681,7 +681,7 @@ export function BrandPortalClient({
                 <label className="text-xs font-medium text-foreground">Method</label>
                 <select
                   value={claimMethod}
-                  onChange={(e) => setClaimMethod(e.target.value as any)}
+                  onChange={(e) => setClaimMethod(e.target.value as 'neft' | 'rtgs' | 'imps' | 'upi')}
                   className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-xs"
                 >
                   <option value="neft">NEFT</option>

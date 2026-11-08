@@ -322,10 +322,10 @@ export async function fetchWabaTemplates(options: {
       };
     }
 
-    const templates: WabaTemplateRemote[] = (json.data || []).map((t: any) => ({
+    const templates: WabaTemplateRemote[] = (json.data || []).map((t: Record<string, string>) => ({
       id: t.id,
       name: t.name,
-      status: t.status,
+      status: t.status as WabaTemplateRemote['status'],
       category: t.category,
       language: t.language,
     }));

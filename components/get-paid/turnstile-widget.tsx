@@ -31,7 +31,9 @@ interface TurnstileWidgetProps {
 export function TurnstileWidget({ onVerify, className }: TurnstileWidgetProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(() =>
+    Boolean(typeof window !== 'undefined' && (window.turnstile || document.querySelector('script[src^="https://challenges.cloudflare.com/turnstile"]')))
+  );
 
   // Cloudflare test sitekey that always succeeds for local development & testing
   const siteKey =
@@ -49,8 +51,8 @@ export function TurnstileWidget({ onVerify, className }: TurnstileWidgetProps) {
       script.defer = true;
       script.onload = () => setLoaded(true);
       document.body.appendChild(script);
-    } else {
-      setLoaded(true);
+    } else if (!window.turnstile) {
+      script.addEventListener('load', () => setLoaded(true));
     }
   }, []);
 

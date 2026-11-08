@@ -105,9 +105,11 @@ export function Navbar({ user, profile }: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Auto-close mobile drawer whenever route changes
-  useEffect(() => {
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (prevPathname !== pathname) {
+    setPrevPathname(pathname);
     setMobileMenuOpen(false);
-  }, [pathname]);
+  }
 
   const displayName =
     profile?.business_name || profile?.full_name || user.email?.split('@')[0] || 'Creator';

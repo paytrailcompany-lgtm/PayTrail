@@ -1,9 +1,11 @@
+import Image from 'next/image';
 import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { BrandDetailHeader } from '@/components/brands/brand-detail-header';
 import { ContactCard, type ContactData } from '@/components/brands/contact-card';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Users, Landmark, Plus, FileText } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Users, Landmark, Plus, FileText, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 
 interface PageProps {
@@ -112,6 +114,72 @@ export default async function BrandDetailPage({ params }: PageProps) {
           </div>
         )}
       </div>
+
+      {/* Brand Payment Reliability Score (Coming Soon) */}
+      <Card className="border-2 border-foreground shadow-hard bg-card overflow-hidden">
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 gap-2">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <Badge variant="outline" className="bg-brand text-brand-foreground font-mono text-[10px] font-bold uppercase tracking-wider">
+                Coming soon
+              </Badge>
+              <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-wider font-semibold">
+                Network Intelligence
+              </span>
+            </div>
+            <CardTitle className="text-base font-display font-bold text-foreground flex items-center gap-2">
+              <ShieldCheck className="size-4 text-brand" />
+              Brand Payment Reliability Score
+            </CardTitle>
+            <CardDescription className="text-xs text-muted-foreground mt-0.5">
+              Crowdsourced payment promptness analytics across Indian creator collaborations.
+            </CardDescription>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center pt-2">
+            <div className="md:col-span-8 space-y-3 text-xs text-muted-foreground leading-relaxed">
+              <p>
+                PayTrail tracks real settlement timelines, invoice disputes, and TDS compliance across all participating creators to establish an objective promptness rating for <strong className="text-foreground">{brand.name}</strong>.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                <div className="p-2.5 rounded-lg border border-border bg-muted/40 space-y-1">
+                  <div className="text-[10px] font-mono text-muted-foreground uppercase font-bold">Delay Index</div>
+                  <div className="text-xs font-semibold text-foreground">Net 30/45 Adherence</div>
+                  <div className="text-[10px] text-muted-foreground">Settlement delay avg</div>
+                </div>
+                <div className="p-2.5 rounded-lg border border-border bg-muted/40 space-y-1">
+                  <div className="text-[10px] font-mono text-muted-foreground uppercase font-bold">Tax Compliance</div>
+                  <div className="text-xs font-semibold text-foreground">Form 16A Filing</div>
+                  <div className="text-[10px] text-muted-foreground">TDS certificate punctuality</div>
+                </div>
+                <div className="p-2.5 rounded-lg border border-border bg-muted/40 space-y-1">
+                  <div className="text-[10px] font-mono text-muted-foreground uppercase font-bold">Dispute Ratio</div>
+                  <div className="text-xs font-semibold text-foreground">Revision Friction</div>
+                  <div className="text-[10px] text-muted-foreground">Scope creep &amp; deductions</div>
+                </div>
+              </div>
+              <p className="text-[11px] text-muted-foreground pt-1">
+                Reliability scoring unlocks automatically once 3 or more verified creator invoices are finalized for this brand.
+              </p>
+            </div>
+            <div className="md:col-span-4 flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-border bg-muted/20 text-center space-y-2">
+              <div className="relative w-36 h-20 rounded-lg overflow-hidden border border-border">
+                <Image
+                  src="/images/brand-score.webp"
+                  alt="Verified brand reliability score inspection"
+                  fill
+                  className="object-cover"
+                />
+              </div>
+              <div className="text-xs font-bold text-foreground">Scoring In Calibration</div>
+              <p className="text-[10px] text-muted-foreground max-w-[180px]">
+                Collecting anonymized settlement data across creator invoices.
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Associated Deals Overview */}
       <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">

@@ -21,7 +21,7 @@ export function CheckoutSuccessView({ subscriptionId }: CheckoutSuccessViewProps
   const [isTimedOut, setIsTimedOut] = useState(false);
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let timerId: NodeJS.Timeout | null = null;
 
     const poll = async () => {
       setPollCount((prev) => prev + 1);
@@ -30,15 +30,16 @@ export function CheckoutSuccessView({ subscriptionId }: CheckoutSuccessViewProps
       if (res.isConfirmed) {
         setIsConfirmed(true);
         if (res.plan) setActivePlan(res.plan);
-        clearInterval(interval);
+        if (timerId) clearInterval(timerId);
       } else if (pollCount > 8) {
         setIsTimedOut(true);
-        clearInterval(interval);
+        if (timerId) clearInterval(timerId);
       }
     };
 
     poll();
-    interval = setInterval(poll, 2500);
+    const interval = setInterval(poll, 2500);
+    timerId = interval;
 
     return () => clearInterval(interval);
   }, [subscriptionId, pollCount]);

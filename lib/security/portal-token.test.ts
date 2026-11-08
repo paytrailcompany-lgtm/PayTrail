@@ -36,7 +36,7 @@ describe('Portal Token Cryptography & Security', () => {
 
   it('throws an error if an invalid or empty token is supplied for hashing', () => {
     expect(() => hashPortalToken('')).toThrow();
-    expect(() => hashPortalToken(null as any)).toThrow();
+    expect(() => hashPortalToken(null as unknown as string)).toThrow();
   });
 
   it('anonymously hashes client IP addresses without revealing raw PII', () => {

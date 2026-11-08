@@ -132,7 +132,7 @@ export default async function BrandPortalPage({ params }: PageProps) {
           invoice_number: invoice.invoice_number,
           issue_date: invoice.issue_date,
           due_date: invoice.due_date,
-          line_items: (invoice.line_items as any[]) || [],
+          line_items: (invoice.line_items as unknown as Array<{ description?: string; quantity?: number; amount_paise: number }>) || [],
           gst_rate: Number(invoice.gst_rate || 0),
           tds_rate: Number(invoice.tds_rate || 0),
           subtotal_paise: Number(invoice.subtotal_paise),
@@ -140,7 +140,7 @@ export default async function BrandPortalPage({ params }: PageProps) {
           total_paise: Number(invoice.total_paise),
           status: invoice.status,
           brand_approval_status: invoice.brand_approval_status || 'pending',
-          payment_claim: invoice.payment_claim,
+          payment_claim: invoice.payment_claim as Record<string, unknown> | null,
         }}
         creator={{
           full_name: profile.full_name,
@@ -154,7 +154,7 @@ export default async function BrandPortalPage({ params }: PageProps) {
         deal={{
           campaign_name: deal?.campaign_name || 'Campaign Sponsorship',
           payment_terms_days: deal?.payment_terms_days || 30,
-          brand_name: (deal as any)?.brands?.name || 'Sponsor Brand',
+          brand_name: (deal as { brands?: { name?: string } | null })?.brands?.name || 'Sponsor Brand',
         }}
       />
     </main>

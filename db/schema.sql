@@ -470,6 +470,10 @@ CREATE TABLE IF NOT EXISTS public.owner_identity (
 -- Revoke all table permissions from all roles (can ONLY be manipulated in Supabase SQL editor by postgres)
 REVOKE ALL ON TABLE public.owner_identity FROM anon, authenticated, service_role, PUBLIC;
 
+-- Enable and force Row-Level Security with default deny
+ALTER TABLE public.owner_identity ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.owner_identity FORCE ROW LEVEL SECURITY;
+
 -- ------------------------------------------------------------------------------
 -- ONE-TIME OWNER IDENTITY PROVISIONING:
 -- Once you sign up in Supabase Authentication, run this one-time query in SQL editor:

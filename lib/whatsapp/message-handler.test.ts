@@ -39,7 +39,7 @@ const mockLimit = vi.fn();
 const mockGte = vi.fn();
 const mockIlike = vi.fn();
 
-const mockSupabase: any = {
+const mockSupabase = {
   from: vi.fn(),
 };
 
@@ -52,8 +52,8 @@ describe('WhatsApp Message Handler', () => {
     vi.clearAllMocks();
 
     // Default chain returns
-    mockSupabase.from.mockImplementation((tableName: string) => {
-      const builder: any = {
+    mockSupabase.from.mockImplementation(() => {
+      const builder: Record<string, ReturnType<typeof vi.fn>> = {
         select: vi.fn().mockReturnThis(),
         insert: vi.fn().mockReturnThis(),
         update: vi.fn().mockReturnThis(),

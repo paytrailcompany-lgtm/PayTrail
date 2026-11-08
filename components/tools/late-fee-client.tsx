@@ -25,16 +25,18 @@ import {
 } from '@/lib/tools/follow-up-templates';
 import { formatINR, cn } from '@/lib/utils';
 
-export function LateFeeClient() {
-  // Today and 14 days ago default for instant calculation demonstration
-  const todayStr = new Date().toISOString().split('T')[0];
-  const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000)
-    .toISOString()
-    .split('T')[0];
+function getDefaultDueDate(): string {
+  return new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+}
 
+function getDefaultTodayDate(): string {
+  return new Date().toISOString().split('T')[0];
+}
+
+export function LateFeeClient() {
   const [invoiceAmountINR, setInvoiceAmountINR] = useState<number>(60000);
-  const [dueDate, setDueDate] = useState<string>(fourteenDaysAgo);
-  const [todayDate, setTodayDate] = useState<string>(todayStr);
+  const [dueDate, setDueDate] = useState<string>(getDefaultDueDate);
+  const [todayDate, setTodayDate] = useState<string>(getDefaultTodayDate);
   const [rateType, setRateType] = useState<LateFeeRateType>('percent_per_month');
   const [rateValue, setRateValue] = useState<number>(1.5);
 

@@ -4,7 +4,6 @@ import { Resend } from 'resend';
 import { sendWhatsAppTextMessage } from '@/lib/whatsapp/client';
 import { logger, redactSensitiveData } from '@/lib/logger';
 import { createServiceClient } from '@/lib/supabase/service';
-import { checkRateLimit } from '@/lib/security/ratelimit';
 
 export type AdminAlertType =
   | 'ADMIN_LOGIN_SUCCESS'
@@ -16,7 +15,8 @@ export type AdminAlertType =
   | 'ADMIN_VIEW_AS_ACTIVATED'
   | 'ADMIN_KILL_SWITCH_ARMED'
   | 'ADMIN_KILL_SWITCH_DISARMED'
-  | 'ADMIN_PLAN_OVERRIDE';
+  | 'ADMIN_PLAN_OVERRIDE'
+  | 'RATE_LIMITER_MISCONFIGURED';
 
 export interface AdminAlertPayload {
   type: AdminAlertType;

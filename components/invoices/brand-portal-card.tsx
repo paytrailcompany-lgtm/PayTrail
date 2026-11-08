@@ -28,6 +28,13 @@ import {
 import { formatDate } from '@/lib/utils';
 import { cn } from '@/lib/utils';
 
+export interface PortalActivityDetails {
+  expectedPaymentDate?: string;
+  reason?: string;
+  utr?: string;
+  [key: string]: unknown;
+}
+
 export interface BrandPortalCardProps {
   invoiceId: string;
   brandApprovalStatus: string;
@@ -41,7 +48,7 @@ export interface BrandPortalCardProps {
   activities?: Array<{
     id: string;
     activity_type: string;
-    details: any;
+    details: PortalActivityDetails | null;
     created_at: string;
   }>;
 }

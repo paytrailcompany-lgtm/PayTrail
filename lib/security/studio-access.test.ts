@@ -4,7 +4,7 @@ import {
   StudioQuotaExceededError,
   getCurrentPeriodStart,
 } from './studio-access';
-import { canAccessStudioTool, getStudioEntitlements, normalizePlanId } from '@/lib/plans';
+import { canAccessStudioTool, getStudioEntitlements, normalizePlanId, type StudioToolName } from '@/lib/plans';
 
 describe('Studio Access Gatekeeper & Quota Rules', () => {
   beforeEach(() => {
@@ -124,7 +124,7 @@ describe('Studio Access Gatekeeper & Quota Rules', () => {
       const downgradedPlan = normalizePlanId('basic');
       expect(canAccessStudioTool(downgradedPlan, 'ideas')).toBe(false);
 
-      const simulateServerGate = (tool: any) => {
+      const simulateServerGate = (tool: StudioToolName) => {
         if (!canAccessStudioTool(downgradedPlan, tool)) {
           throw new StudioAccessError(tool, 'pro');
         }
@@ -135,9 +135,12 @@ describe('Studio Access Gatekeeper & Quota Rules', () => {
 
       try {
         simulateServerGate('ideas');
-      } catch (err: any) {
-        expect(err.status).toBe(403);
-        expect(err.requiredPlan).toBe('pro');
+      } catch (err: unknown) {
+        expect(err).toBeInstanceOf(StudioAccessError);
+        if (err instanceof StudioAccessError) {
+          expect(err.status).toBe(403);
+          expect(err.requiredPlan).toBe('pro');
+        }
       }
     });
 

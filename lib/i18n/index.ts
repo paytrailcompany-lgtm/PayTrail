@@ -56,13 +56,13 @@ export function getTranslation(
   }, val);
 }
 
-function resolvePath(obj: any, path: string): any {
+function resolvePath(obj: unknown, path: string): unknown {
   if (!obj || typeof obj !== 'object') return undefined;
   const parts = path.split('.');
-  let current = obj;
+  let current: unknown = obj;
   for (const part of parts) {
-    if (current === undefined || current === null) return undefined;
-    current = current[part];
+    if (current === undefined || current === null || typeof current !== 'object') return undefined;
+    current = (current as Record<string, unknown>)[part];
   }
   return current;
 }

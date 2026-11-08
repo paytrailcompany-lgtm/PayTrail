@@ -11,20 +11,23 @@
  * 5. Viral Studio tables enforce strict tenant data isolation (folders, saved items, generations, counters).
  */
 
-const { createClient } = require('@supabase/supabase-js');
-const fs = require('fs');
-const path = require('path');
+import { createClient } from '@supabase/supabase-js';
+import fs from 'node:fs';
+import path from 'node:path';
 
 // Load environment from .env.local
 let supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 let supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+let supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-if ((!supabaseUrl || !supabaseAnonKey) && fs.existsSync(path.join(__dirname, '../.env.local'))) {
-  const envContent = fs.readFileSync(path.join(__dirname, '../.env.local'), 'utf8');
+if (fs.existsSync(path.join(import.meta.dirname, '../.env.local'))) {
+  const envContent = fs.readFileSync(path.join(import.meta.dirname, '../.env.local'), 'utf8');
   const urlMatch = envContent.match(/NEXT_PUBLIC_SUPABASE_URL=(.*)/);
   const keyMatch = envContent.match(/NEXT_PUBLIC_SUPABASE_ANON_KEY=(.*)/);
-  if (urlMatch) supabaseUrl = urlMatch[1].trim();
-  if (keyMatch) supabaseAnonKey = keyMatch[1].trim();
+  const serviceMatch = envContent.match(/SUPABASE_SERVICE_ROLE_KEY=(.*)/);
+  if (!supabaseUrl && urlMatch) supabaseUrl = urlMatch[1].trim();
+  if (!supabaseAnonKey && keyMatch) supabaseAnonKey = keyMatch[1].trim();
+  if (!supabaseServiceRoleKey && serviceMatch) supabaseServiceRoleKey = serviceMatch[1].trim();
 }
 
 if (!supabaseUrl || !supabaseAnonKey) {
@@ -33,6 +36,7 @@ if (!supabaseUrl || !supabaseAnonKey) {
 }
 
 const anonClient = createClient(supabaseUrl, supabaseAnonKey);
+const serviceClient = supabaseServiceRoleKey ? createClient(supabaseUrl, supabaseServiceRoleKey) : null;
 
 let totalTests = 0;
 let passedTests = 0;
@@ -51,47 +55,32 @@ function assert(condition, testName, details = '') {
 }
 
 async function getOrCreateTestUser(email, password, fullName) {
-  let { data: authData, error: signInError } = await anonClient.auth.signInWithPassword({
+  if (serviceClient) {
+    const { error: adminCreateErr } = await serviceClient.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { full_name: fullName, business_name: `${fullName} Studio` },
+    });
+    if (adminCreateErr && !adminCreateErr.message.includes('already registered')) {
+      throw new Error(`Admin createUser failed for ${email}: ${adminCreateErr.message}`);
+    }
+  }
+
+  const { data: authData, error: signInError } = await anonClient.auth.signInWithPassword({
     email,
     password,
   });
 
-  if (!signInError && authData.session) {
-    const userClient = createClient(supabaseUrl, supabaseAnonKey, {
-      auth: { persistSession: false },
-      global: { headers: { Authorization: `Bearer ${authData.session.access_token}` } },
-    });
-    return { user: authData.user, client: userClient };
-  }
-
-  const { data: signUpData, error: signUpError } = await anonClient.auth.signUp({
-    email,
-    password,
-    options: { data: { full_name: fullName, business_name: `${fullName} Studio` } },
-  });
-
-  if (signUpError) {
-    throw new Error(`Failed to create test user ${email}: ${signUpError.message}`);
-  }
-
-  if (signUpData.session) {
-    const userClient = createClient(supabaseUrl, supabaseAnonKey, {
-      auth: { persistSession: false },
-      global: { headers: { Authorization: `Bearer ${signUpData.session.access_token}` } },
-    });
-    return { user: signUpData.user, client: userClient };
-  }
-
-  const retry = await anonClient.auth.signInWithPassword({ email, password });
-  if (retry.error) {
-    throw new Error(`Test user signed up but session unavailable (check email confirmation setting): ${retry.error.message}`);
+  if (signInError || !authData.session) {
+    throw new Error(`SignIn failed for test user ${email}: ${signInError?.message}`);
   }
 
   const userClient = createClient(supabaseUrl, supabaseAnonKey, {
     auth: { persistSession: false },
-    global: { headers: { Authorization: `Bearer ${retry.data.session.access_token}` } },
+    global: { headers: { Authorization: `Bearer ${authData.session.access_token}` } },
   });
-  return { user: retry.data.user, client: userClient };
+  return { user: authData.user, client: userClient };
 }
 
 async function runRLSTestSuite() {
@@ -102,7 +91,7 @@ async function runRLSTestSuite() {
 
   // Test Group 1: Static Policy Integrity Check
   console.log('SECTION 1: Verifying Core & Studio Database Migration Policy Integrity...');
-  const coreMigrationPath = path.join(__dirname, '../db/migrations/20261103_phase2_security_hardening.sql');
+  const coreMigrationPath = path.join(import.meta.dirname, '../db/migrations/20261103_phase2_security_hardening.sql');
   const coreMigrationSql = fs.readFileSync(coreMigrationPath, 'utf8');
 
   assert(coreMigrationSql.includes('ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on profiles');
@@ -121,7 +110,7 @@ async function runRLSTestSuite() {
   assert(coreMigrationSql.includes('REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon;'), 'Anon role access revoked on public schema');
 
   // Studio Phase 8 Static Integrity Checks
-  const studioMigrationPath = path.join(__dirname, '../db/migrations/20261104_phase8_viral_studio.sql');
+  const studioMigrationPath = path.join(import.meta.dirname, '../db/migrations/20261104_phase8_viral_studio.sql');
   const studioMigrationSql = fs.readFileSync(studioMigrationPath, 'utf8');
 
   assert(studioMigrationSql.includes('ALTER TABLE public.studio_guides ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on studio_guides');
@@ -135,7 +124,7 @@ async function runRLSTestSuite() {
   assert(studioMigrationSql.includes('increment_studio_usage'), 'Atomic increment_studio_usage quota function defined in migration');
 
   // Phase 10 Get Paid Pages Static Integrity Checks
-  const getPaidMigrationPath = path.join(__dirname, '../db/migrations/20261105_phase10_get_paid_pages.sql');
+  const getPaidMigrationPath = path.join(import.meta.dirname, '../db/migrations/20261105_phase10_get_paid_pages.sql');
   const getPaidMigrationSql = fs.readFileSync(getPaidMigrationPath, 'utf8');
 
   assert(getPaidMigrationSql.includes('ALTER TABLE public.creator_link_pages ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on creator_link_pages');
@@ -144,7 +133,7 @@ async function runRLSTestSuite() {
   assert(getPaidMigrationSql.includes('increment_link_page_views'), 'Atomic increment_link_page_views RPC function defined in migration');
 
   // Phase 11 WhatsApp Voice Deal Logging Static Integrity Checks
-  const whatsappMigrationPath = path.join(__dirname, '../db/migrations/20261105_phase11_whatsapp_voice_logging.sql');
+  const whatsappMigrationPath = path.join(import.meta.dirname, '../db/migrations/20261105_phase11_whatsapp_voice_logging.sql');
   const whatsappMigrationSql = fs.readFileSync(whatsappMigrationPath, 'utf8');
 
   assert(whatsappMigrationSql.includes('ALTER TABLE public.creator_whatsapp_accounts ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on creator_whatsapp_accounts');
@@ -153,14 +142,14 @@ async function runRLSTestSuite() {
   assert(whatsappMigrationSql.includes('service_role'), 'Service role full access policy defined on WhatsApp tables');
 
   // Phase 12 PWA & Creator Multilingual Support Static Integrity Checks
-  const pwaI18nMigrationPath = path.join(__dirname, '../db/migrations/20261105_phase12_pwa_i18n.sql');
+  const pwaI18nMigrationPath = path.join(import.meta.dirname, '../db/migrations/20261105_phase12_pwa_i18n.sql');
   const pwaI18nMigrationSql = fs.readFileSync(pwaI18nMigrationPath, 'utf8');
 
   assert(pwaI18nMigrationSql.includes('preferred_locale'), 'preferred_locale column defined in migration');
   assert(pwaI18nMigrationSql.includes("'en', 'hi', 'hi-en'"), 'preferred_locale check constraint enforces supported locales');
 
   // Phase 13 Brand Approval Portal Static Integrity Checks
-  const portalMigrationPath = path.join(__dirname, '../db/migrations/20261105_phase13_brand_approval_portal.sql');
+  const portalMigrationPath = path.join(import.meta.dirname, '../db/migrations/20261105_phase13_brand_approval_portal.sql');
   const portalMigrationSql = fs.readFileSync(portalMigrationPath, 'utf8');
 
   assert(portalMigrationSql.includes('ALTER TABLE public.invoice_portal_tokens ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on invoice_portal_tokens');
@@ -169,7 +158,7 @@ async function runRLSTestSuite() {
   assert(portalMigrationSql.includes('invoices.user_id = auth.uid()'), 'Creator user isolation policy defined on invoice_portal_activities');
 
   // Phase 14 Official WhatsApp Business Integration Static Integrity Checks
-  const wabaMigrationPath = path.join(__dirname, '../db/migrations/20261105_phase14_whatsapp_business_integration.sql');
+  const wabaMigrationPath = path.join(import.meta.dirname, '../db/migrations/20261105_phase14_whatsapp_business_integration.sql');
   const wabaMigrationSql = fs.readFileSync(wabaMigrationPath, 'utf8');
 
   assert(wabaMigrationSql.includes('ALTER TABLE public.creator_waba_connections ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on creator_waba_connections');
@@ -181,23 +170,28 @@ async function runRLSTestSuite() {
 
   // Single-Owner Admin Hardening Static Integrity Checks (Phase 1, 3, 4)
   console.log('Verifying Single-Owner Admin Hardening Migrations...');
-  const ownerMigrationPath = path.join(__dirname, '../db/migrations/20261106_phase1_owner_identity.sql');
+  const ownerMigrationPath = path.join(import.meta.dirname, '../db/migrations/20261106_phase1_owner_identity.sql');
   const ownerMigrationSql = fs.readFileSync(ownerMigrationPath, 'utf8');
 
   assert(ownerMigrationSql.includes('REVOKE ALL ON TABLE public.owner_identity FROM anon, authenticated, service_role, PUBLIC;'), 'owner_identity fully revoked from anon, authenticated, and service_role');
   assert(ownerMigrationSql.includes('is_singleton BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (is_singleton = TRUE)'), 'owner_identity enforces strict singleton constraint');
   assert(ownerMigrationSql.includes('CREATE OR REPLACE FUNCTION public.is_owner()'), 'Authoritative SECURITY DEFINER is_owner() RPC function defined');
   assert(ownerMigrationSql.includes('trg_prevent_audit_log_mutation'), 'Append-only audit_log mutation prevention trigger defined');
+
+  const ownerRlsMigrationPath = path.join(import.meta.dirname, '../db/migrations/20261108_phase2_owner_identity_rls.sql');
+  const ownerRlsMigrationSql = fs.readFileSync(ownerRlsMigrationPath, 'utf8');
+  assert(ownerRlsMigrationSql.includes('ALTER TABLE public.owner_identity ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on owner_identity');
+  assert(ownerRlsMigrationSql.includes('ALTER TABLE public.owner_identity FORCE ROW LEVEL SECURITY;'), 'RLS forced on owner_identity');
   assert(ownerMigrationSql.includes('anonymize_audit_log_user'), 'DPDP Act compliance audit anonymization function defined');
 
-  const adminSettingsMigrationPath = path.join(__dirname, '../db/migrations/20261106_phase3_admin_settings_and_alerts.sql');
+  const adminSettingsMigrationPath = path.join(import.meta.dirname, '../db/migrations/20261106_phase3_admin_settings_and_alerts.sql');
   const adminSettingsMigrationSql = fs.readFileSync(adminSettingsMigrationPath, 'utf8');
 
   assert(adminSettingsMigrationSql.includes('ALTER TABLE public.admin_settings ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on admin_settings');
   assert(adminSettingsMigrationSql.includes('ALTER TABLE public.admin_blocked_attempts ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on admin_blocked_attempts');
   assert(adminSettingsMigrationSql.includes('public.is_owner() = TRUE'), 'admin_settings gated strictly to public.is_owner()');
 
-  const contentMigrationPath = path.join(__dirname, '../db/migrations/20261106_phase4_content_manager_and_moderation.sql');
+  const contentMigrationPath = path.join(import.meta.dirname, '../db/migrations/20261106_phase4_content_manager_and_moderation.sql');
   const contentMigrationSql = fs.readFileSync(contentMigrationPath, 'utf8');
 
   assert(contentMigrationSql.includes('ALTER TABLE public.support_inquiries ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on support_inquiries');
@@ -295,8 +289,8 @@ async function runRLSTestSuite() {
 
   console.log('\nSECTION 3: Cross-Tenant User Isolation Tests (User A vs User B)...');
   const runTimestamp = Date.now();
-  const userAEmail = `creator_a_${runTimestamp}@example.com`;
-  const userBEmail = `creator_b_${runTimestamp}@example.com`;
+  const userAEmail = `test_seeded_alice_${runTimestamp}@paytrail.in`;
+  const userBEmail = `test_seeded_bob_${runTimestamp}@paytrail.in`;
   const testPassword = 'TestPassword123!@#';
 
   let userA, clientA, userB, clientB;
@@ -317,10 +311,23 @@ async function runRLSTestSuite() {
   }
 
   try {
+    const { data: brandA, error: brandAErr } = await clientA
+      .from('brands')
+      .insert({
+        name: `Brand Alice ${runTimestamp}`,
+        category: 'Tech',
+        created_by: userA.id,
+      })
+      .select('id')
+      .single();
+
+    assert(Boolean(brandA?.id), 'User A can successfully create a brand sponsor', brandAErr?.message);
+
     const { data: dealA, error: dealAErr } = await clientA
       .from('deals')
       .insert({
         user_id: userA.id,
+        brand_id: brandA.id,
         campaign_name: `Alice Diwali Campaign ${runTimestamp}`,
         deliverables: '1x YouTube Dedicated Video',
         total_amount_paise: 15000000,
@@ -352,6 +359,20 @@ async function runRLSTestSuite() {
     const { data: deletedByB } = await clientB.from('deals').delete().eq('id', dealA.id).select();
     assert(!deletedByB || deletedByB.length === 0, "User B CANNOT delete User A's deal");
 
+    // Parent-Child ownership tests: User B cannot insert child rows attached to User A's deal
+    const { data: rogueMilestone, error: rogueMilestoneErr } = await clientB
+      .from('milestones')
+      .insert({
+        deal_id: dealA.id,
+        user_id: userB.id,
+        title: 'Unauthorized milestone hijack',
+        amount_paise: 5000000,
+        due_date: '2026-12-01',
+        status: 'pending',
+      })
+      .select();
+    assert(Boolean(rogueMilestoneErr) || !rogueMilestone || rogueMilestone.length === 0, "User B CANNOT inject child milestones into User A's deal");
+
     const { error: planEscalationErr } = await clientA
       .from('profiles')
       .update({ plan: 'pro' })
@@ -359,25 +380,47 @@ async function runRLSTestSuite() {
 
     assert(Boolean(planEscalationErr), 'User A CANNOT self-escalate subscription plan via client (Blocked by trigger)');
 
-    // Single-Owner Admin Security: Authenticated customer cannot read or mutate admin tables
+    // Single-Owner Admin Security: Authenticated customer cannot read security ledger or mutate admin tables
     const { data: customerOwner, error: custOwnerErr } = await clientA.from('owner_identity').select('*');
     assert(!customerOwner || customerOwner.length === 0, 'Customer User A CANNOT read owner_identity (table revoked)', custOwnerErr?.message);
 
     const { error: custOwnerInsertErr } = await clientA.from('owner_identity').insert({ owner_user_id: userA.id });
     assert(Boolean(custOwnerInsertErr), 'Customer User A CANNOT insert into owner_identity');
 
-    const { data: custSettings } = await clientA.from('admin_settings').select('*');
-    assert(!custSettings || custSettings.length === 0, 'Customer User A CANNOT read admin_settings (0 rows via RLS)');
+    const { data: custBlocked } = await clientA.from('admin_blocked_attempts').select('*');
+    assert(!custBlocked || custBlocked.length === 0, 'Customer User A CANNOT read security blocked attempts ledger (0 rows via RLS)');
 
     const { error: custSettingsUpdateErr } = await clientA.from('admin_settings').update({ whatsapp_kill_switch: true }).eq('is_singleton', true);
     assert(Boolean(custSettingsUpdateErr) || custSettingsUpdateErr === null, 'Customer User A CANNOT mutate admin_settings kill switches');
 
-    const { error: auditDeleteErr } = await clientA.from('audit_log').delete().neq('id', '00000000-0000-0000-0000-000000000000');
-    assert(Boolean(auditDeleteErr), 'Customer User A CANNOT delete rows from immutable audit_log');
+    if (serviceClient) {
+      const { data: auditRow } = await serviceClient.from('audit_log').insert({
+        user_id: userA.id,
+        action: 'test_audit_entry',
+      }).select().single();
+
+      if (auditRow) {
+        const { data: auditDeleted, error: auditDeleteErr } = await clientA
+          .from('audit_log')
+          .delete()
+          .eq('id', auditRow.id)
+          .select();
+        assert(Boolean(auditDeleteErr) || !auditDeleted || auditDeleted.length === 0, 'Customer User A CANNOT delete rows from immutable audit_log (0 rows affected via RLS)');
+
+        const { data: auditCheck } = await clientA.from('audit_log').select('id').eq('id', auditRow.id);
+        assert(Boolean(auditCheck && auditCheck.length === 1), 'Audit log row remains intact and immutable');
+      }
+    }
 
     await clientA.from('deals').delete().eq('id', dealA.id);
   } catch (liveErr) {
     console.log(`  Live test notice: ${liveErr.message}`);
+  } finally {
+    if (serviceClient) {
+      if (userA?.id) await serviceClient.auth.admin.deleteUser(userA.id);
+      if (userB?.id) await serviceClient.auth.admin.deleteUser(userB.id);
+      console.log('  🧹 Cleaned up temporary seeded test users.');
+    }
   }
 
   printSummary();

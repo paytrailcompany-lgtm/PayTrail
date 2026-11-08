@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useState, useEffect } from 'react';
 import { useTheme } from 'next-themes';
+import { useIsMounted } from '@/lib/hooks/use-is-mounted';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { updateThemePreferenceAction } from '@/app/(dashboard)/settings/actions';
 import { Monitor, Sun, Moon, Check, Sparkles, Languages } from 'lucide-react';
@@ -46,12 +47,11 @@ interface AppearanceSettingsCardProps {
 
 export function AppearanceSettingsCard({ initialTheme }: AppearanceSettingsCardProps) {
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
+  const mounted = useIsMounted();
   const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
-    setMounted(true);
     // If the server has a saved preference and client has default/none, synchronize
     if (initialTheme && initialTheme !== theme) {
       // If user hasn't explicitly set localStorage on this browser yet, respect server profile

@@ -46,9 +46,11 @@ export function MobileBottomNav({ user, profile }: MobileBottomNavProps) {
   const sheetRef = useRef<HTMLDivElement>(null);
 
   // Close sheet when route changes
-  useEffect(() => {
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (prevPathname !== pathname) {
+    setPrevPathname(pathname);
     setSheetOpen(false);
-  }, [pathname]);
+  }
 
   // Lock body scroll when sheet is open
   useEffect(() => {

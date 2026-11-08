@@ -6,7 +6,10 @@ import {
   type CreatorProfileData,
   type DealDetailsData,
 } from '@/components/invoices/invoice-view';
-import { BrandPortalCard } from '@/components/invoices/brand-portal-card';
+import {
+  BrandPortalCard,
+  type BrandPortalCardProps,
+} from '@/components/invoices/brand-portal-card';
 import {
   generateUpiPaymentUrl,
   generateUpiQrCodeDataUrl,
@@ -197,8 +200,8 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
       <BrandPortalCard
         invoiceId={invoice.id}
         brandApprovalStatus={invoice.brand_approval_status || 'pending'}
-        paymentClaim={invoice.payment_claim as any}
-        activities={portalActivities || []}
+        paymentClaim={invoice.payment_claim as BrandPortalCardProps['paymentClaim']}
+        activities={(portalActivities as unknown as BrandPortalCardProps['activities']) || []}
       />
 
       <InvoiceView

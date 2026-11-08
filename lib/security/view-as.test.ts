@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { isViewAsActive, assertNotViewAsReadOnly, getViewAsSession } from './view-as';
 
-let mockCookiesStore: Map<string, { value: string }> = new Map();
+const mockCookiesStore: Map<string, { value: string }> = new Map();
 
 vi.mock('next/headers', () => ({
   cookies: vi.fn(async () => ({

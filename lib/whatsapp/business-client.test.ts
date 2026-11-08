@@ -87,7 +87,7 @@ describe('Meta WhatsApp Business Cloud API Client', () => {
           quality_rating: 'GREEN',
           code_verification_status: 'VERIFIED',
         }),
-      } as any);
+      } as unknown as Response);
 
       const res = await verifyWabaCredentials({
         phoneNumberId: '1029384756',
@@ -111,7 +111,7 @@ describe('Meta WhatsApp Business Cloud API Client', () => {
             code: 190,
           },
         }),
-      } as any);
+      } as unknown as Response);
 
       const res = await verifyWabaCredentials({
         phoneNumberId: '1029384756',
@@ -133,7 +133,7 @@ describe('Meta WhatsApp Business Cloud API Client', () => {
           contacts: [{ input: '919876543210', wa_id: '919876543210' }],
           messages: [{ id: 'wamid.HBgMOTExOTg3NjU0MzIxMBUCABEYEjdFRjUy...' }],
         }),
-      } as any);
+      } as unknown as Response);
 
       const res = await sendWabaTemplateMessage({
         phoneNumberId: '1029384756',
@@ -157,7 +157,7 @@ describe('Meta WhatsApp Business Cloud API Client', () => {
             code: 132001,
           },
         }),
-      } as any);
+      } as unknown as Response);
 
       const res = await sendWabaTemplateMessage({
         phoneNumberId: '1029384756',
@@ -189,7 +189,7 @@ describe('Meta WhatsApp Business Cloud API Client', () => {
             },
           ],
         }),
-      } as any);
+      } as unknown as Response);
 
       const res = await fetchWabaTemplates({
         wabaId: 'waba_123',
@@ -208,7 +208,7 @@ describe('Meta WhatsApp Business Cloud API Client', () => {
         ok: true,
         status: 200,
         json: async () => ({ success: true }),
-      } as any);
+      } as unknown as Response);
 
       const res = await subscribeWabaWebhook({
         wabaId: 'waba_123',

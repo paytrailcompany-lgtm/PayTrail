@@ -131,6 +131,10 @@ export function BrandCard({ brand, currentUserId }: BrandCardProps) {
                 Finance ready
               </span>
             )}
+            <span className="inline-flex items-center gap-1 text-[10px] font-mono text-muted-foreground ml-auto">
+              <span className="size-1.5 rounded-full bg-brand" />
+              Score: Soon
+            </span>
           </div>
         </div>
 

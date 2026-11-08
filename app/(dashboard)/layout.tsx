@@ -1,10 +1,10 @@
 import { redirect } from 'next/navigation';
-import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
 import { Navbar } from '@/components/shared/navbar';
 import { MobileBottomNav } from '@/components/shared/mobile-bottom-nav';
 import { ViewAsBanner } from '@/components/admin/view-as-banner';
+import { getViewAsSession, getViewAsRemainingMinutes } from '@/lib/security/view-as';
 
 export default async function DashboardLayout({
   children,
@@ -22,19 +22,9 @@ export default async function DashboardLayout({
   }
 
   // Check for active Read-Only View-As session
-  const cookieStore = await cookies();
-  const rawViewAs = cookieStore.get('pt-view-as')?.value;
-  let viewAsData: { target_user_id: string; target_handle: string; expires_at: number } | null = null;
-
-  if (rawViewAs && process.env.OWNER_USER_ID && user.id === process.env.OWNER_USER_ID.trim()) {
-    try {
-      const parsed = JSON.parse(rawViewAs);
-      if (parsed.expires_at > Date.now()) {
-        viewAsData = parsed;
-      }
-    } catch {
-      // Invalid cookie
-    }
+  let viewAsData = await getViewAsSession();
+  if (viewAsData && (!process.env.OWNER_USER_ID || user.id !== process.env.OWNER_USER_ID.trim())) {
+    viewAsData = null;
   }
 
   // If in View-As mode, load target creator profile using service client
@@ -47,9 +37,7 @@ export default async function DashboardLayout({
     .eq('id', activeUserId)
     .single();
 
-  const remainingMinutes = viewAsData
-    ? Math.max(1, Math.ceil((viewAsData.expires_at - Date.now()) / (60 * 1000)))
-    : 0;
+  const remainingMinutes = getViewAsRemainingMinutes(viewAsData);
 
   return (
     <div className="min-h-dvh bg-background text-foreground flex flex-col">

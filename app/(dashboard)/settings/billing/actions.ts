@@ -87,8 +87,8 @@ export async function cancelUserSubscriptionAction(): Promise<CancelSubscription
     revalidatePath('/dashboard');
 
     return { success: true, effectiveEndDate: formattedEnd };
-  } catch (err: any) {
+  } catch (err: unknown) {
     logger.error('Failed to cancel user subscription', err);
-    return { error: err?.message || 'Failed to cancel subscription with payment provider.' };
+    return { error: err instanceof Error ? err.message : 'Failed to cancel subscription with payment provider.' };
   }
 }

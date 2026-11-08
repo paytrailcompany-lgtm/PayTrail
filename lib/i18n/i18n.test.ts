@@ -44,10 +44,13 @@ describe('i18n System & Multilingual Dictionaries', () => {
     expect(Object.keys(hiEn)).toEqual(enKeys);
 
     // Deep check each category
+    const enDict = en as unknown as Record<string, Record<string, unknown>>;
+    const hiDict = hi as unknown as Record<string, Record<string, unknown>>;
+    const hiEnDict = hiEn as unknown as Record<string, Record<string, unknown>>;
     for (const section of enKeys) {
-      const sectionKeys = Object.keys((en as any)[section]);
-      expect(Object.keys((hi as any)[section])).toEqual(sectionKeys);
-      expect(Object.keys((hiEn as any)[section])).toEqual(sectionKeys);
+      const sectionKeys = Object.keys(enDict[section] || {});
+      expect(Object.keys(hiDict[section] || {})).toEqual(sectionKeys);
+      expect(Object.keys(hiEnDict[section] || {})).toEqual(sectionKeys);
     }
   });
 

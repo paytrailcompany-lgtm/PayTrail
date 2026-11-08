@@ -25,6 +25,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 
 export const dynamic = 'force-dynamic';
 
+function getTodaysHook() {
+  const dayOfYear = Math.floor(
+    (Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / 1000 / 60 / 60 / 24
+  );
+  return HOOK_LIBRARY[dayOfYear % HOOK_LIBRARY.length] || HOOK_LIBRARY[0];
+}
+
 export default async function StudioHubPage() {
   const supabase = await createClient();
   const {
@@ -42,10 +49,7 @@ export default async function StudioHubPage() {
   const planConfig = PRICING_PLANS[planId];
 
   // Daily hook selection based on day of year
-  const dayOfYear = Math.floor(
-    (Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / 1000 / 60 / 60 / 24
-  );
-  const todaysHook = HOOK_LIBRARY[dayOfYear % HOOK_LIBRARY.length] || HOOK_LIBRARY[0];
+  const todaysHook = getTodaysHook();
 
   const TOOLS = [
     {

@@ -30,6 +30,14 @@ export async function getViewAsSession(): Promise<ViewAsSession | null> {
 }
 
 /**
+ * Calculates remaining active minutes for a View-As session.
+ */
+export function getViewAsRemainingMinutes(session: ViewAsSession | null): number {
+  if (!session) return 0;
+  return Math.max(1, Math.ceil((session.expires_at - Date.now()) / (60 * 1000)));
+}
+
+/**
  * Checks if a Read-Only View-As session is currently active
  */
 export async function isViewAsActive(): Promise<boolean> {

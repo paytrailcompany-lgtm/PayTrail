@@ -20,6 +20,7 @@ import {
   type WabaTemplateKey,
 } from '@/lib/whatsapp/business-client';
 import { canAccessWhatsAppBusinessReminders, PRICING_PLANS, normalizePlanId } from '@/lib/plans';
+import { constantTimeCompare } from '@/lib/security/constant-time';
 import { logger } from '@/lib/logger';
 import type { Database } from '@/lib/types/database';
 
@@ -41,8 +42,8 @@ async function handleCronRun(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
   const authHeader = request.headers.get('Authorization');
 
-  // Verify Bearer token - FAIL CLOSED: reject immediately if CRON_SECRET is not set or token mismatch
-  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+  // Verify Bearer token - FAIL CLOSED: reject immediately if CRON_SECRET is not set or token mismatch (constant-time compare)
+  if (!cronSecret || !constantTimeCompare(authHeader || '', `Bearer ${cronSecret}`)) {
     return NextResponse.json(
       { error: 'Unauthorized: Missing or invalid cron authentication secret' },
       { status: 401 }
@@ -90,13 +91,6 @@ async function handleCronRun(request: NextRequest) {
           status,
           brands (
             name
-          ),
-          profiles (
-            full_name,
-            business_name,
-            upi_id,
-            bank_details,
-            plan
           )
         )
       `)
@@ -169,7 +163,21 @@ async function handleCronRun(request: NextRequest) {
       new Set(milestones.map((m) => m.deals?.user_id).filter(Boolean))
     ) as string[];
 
-    const wabaMap = new Map<string, any>();
+    const wabaMap = new Map<string, {
+      id: string;
+      user_id: string;
+      phone_number_id: string;
+      waba_id: string;
+      encrypted_access_token: string;
+      connection_status: string;
+      settings?: {
+        auto_send?: boolean;
+        fallback_to_email?: boolean;
+        quiet_hours_start?: string;
+        quiet_hours_end?: string;
+      } | null;
+    }>();
+    const profilesMap = new Map<string, ProfileRecord>();
     if (userIds.length > 0) {
       const { data: wabaRows } = await supabase
         .from('creator_waba_connections')
@@ -178,7 +186,16 @@ async function handleCronRun(request: NextRequest) {
         .eq('connection_status', 'connected');
 
       (wabaRows || []).forEach((row) => {
-        wabaMap.set(row.user_id, row);
+        wabaMap.set(row.user_id, row as unknown as NonNullable<ReturnType<typeof wabaMap.get>>);
+      });
+
+      const { data: profileRows } = await supabase
+        .from('profiles')
+        .select('id, full_name, business_name, upi_id, bank_details, plan')
+        .in('id', userIds);
+
+      (profileRows || []).forEach((row) => {
+        profilesMap.set(row.id, row as unknown as ProfileRecord);
       });
     }
 
@@ -224,7 +241,7 @@ async function handleCronRun(request: NextRequest) {
         continue;
       }
 
-      const creator = deal.profiles;
+      const creator = profilesMap.get(deal.user_id) || null;
       const engineMilestone: EngineMilestone = {
         id: m.id,
         deal_id: m.deal_id,

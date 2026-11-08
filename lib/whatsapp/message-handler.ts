@@ -179,7 +179,7 @@ export async function processIncomingWhatsAppMessage(
   }
 
   // 6. Extract Deal Information from Audio Voice Note or Text Message
-  let textContent: string | undefined = message.text?.body;
+  const textContent: string | undefined = message.text?.body;
   let audioBuffer: Buffer | undefined;
   let mimeType: string | undefined;
 

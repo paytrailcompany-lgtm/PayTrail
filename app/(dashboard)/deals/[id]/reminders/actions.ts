@@ -321,7 +321,7 @@ export async function sendManualWhatsAppReminderAction(
       ? 'payment_due_today'
       : 'overdue_payment';
 
-  const brandName = (deal as any).brands?.name || 'Brand Partner';
+  const brandName = (deal as { brands?: { name?: string } | null })?.brands?.name || 'Brand Partner';
   const milestoneName = milestone.custom_label || milestone.label;
   const amountFormatted = (milestone.amount_paise / 100).toLocaleString('en-IN');
   const creatorName = profile?.full_name || profile?.business_name || 'Creator';

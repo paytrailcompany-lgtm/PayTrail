@@ -33,11 +33,42 @@ import {
 import type { NormalizedPlanId } from '@/lib/plans';
 import Link from 'next/link';
 
+export interface SavedItemContent {
+  text?: string;
+  niche?: string;
+  platform?: string;
+  style?: string;
+  hook?: string;
+  outline?: string[];
+  format?: string;
+  caption?: string;
+  callToAction?: string;
+  tone?: string;
+  hashtags?: string[];
+  variations?: Array<{ variationType?: string; text?: string }>;
+  tags?: string[];
+  [key: string]: unknown;
+}
+
+export interface GenerationInput {
+  niche?: string;
+  topic?: string;
+  platform?: string;
+  [key: string]: unknown;
+}
+
+export interface GenerationOutput {
+  ideas?: Array<{ title?: string; hook?: string }>;
+  captions?: Array<{ variationType?: string; text?: string }>;
+  allHashtags?: string[];
+  [key: string]: unknown;
+}
+
 export interface SavedItemRecord {
   id: string;
   type: 'hook' | 'idea' | 'caption' | 'hashtag';
   title: string;
-  content: Record<string, any>;
+  content: SavedItemContent;
   folder_id: string | null;
   created_at: string;
 }
@@ -50,8 +81,8 @@ export interface FolderRecord {
 export interface GenerationRecord {
   id: string;
   tool: 'ideas' | 'captions' | 'hashtags';
-  input: Record<string, any>;
-  output: Record<string, any>;
+  input: GenerationInput;
+  output: GenerationOutput;
   created_at: string;
 }
 
@@ -751,7 +782,7 @@ export function SavedItemsClient({
                       <div className="space-y-2">
                         <span className="font-semibold text-foreground">Generated Concepts:</span>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          {gen.output.ideas.slice(0, 4).map((idea: any, idx: number) => (
+                          {gen.output.ideas.slice(0, 4).map((idea, idx: number) => (
                             <div key={idx} className="p-2 rounded bg-background border border-border/60">
                               <p className="font-medium text-foreground truncate">{idea.title}</p>
                               <p className="text-muted-foreground text-[11px] italic truncate">{idea.hook}</p>
@@ -765,7 +796,7 @@ export function SavedItemsClient({
                       <div className="space-y-2">
                         <span className="font-semibold text-foreground">Generated Variations:</span>
                         <div className="space-y-1.5">
-                          {gen.output.captions.map((cap: any, idx: number) => (
+                          {gen.output.captions.map((cap, idx: number) => (
                             <div key={idx} className="p-2 rounded bg-background border border-border/60">
                               <span className="text-[10px] font-bold uppercase text-brand font-mono">
                                 {cap.variationType}:

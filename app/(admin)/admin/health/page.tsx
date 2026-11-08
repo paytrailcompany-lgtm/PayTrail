@@ -1,101 +1,55 @@
 import React from 'react';
 import { getVerifiedAdminContext } from '@/lib/security/admin-guard';
-import { createServiceClient } from '@/lib/supabase/service';
+import { getSystemHealthMetrics } from './actions';
 import {
   Activity,
-  CheckCircle2,
-  XCircle,
   Database,
   Mail,
   MessageSquare,
   Server,
   ShieldCheck,
-  Cpu,
 } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminHealthPage() {
   await getVerifiedAdminContext();
-  const supabase = createServiceClient();
-
-  // 1. Database Ping & Round-Trip Latency
-  const dbStart = performance.now();
-  let dbStatus = 'operational';
-  let dbLatency = 0;
-  try {
-    const { error } = await supabase.from('owner_identity').select('is_singleton').single();
-    dbLatency = Math.round(performance.now() - dbStart);
-    if (error && error.code !== 'PGRST116') {
-      dbStatus = 'degraded';
-    }
-  } catch {
-    dbStatus = 'outage';
-  }
-
-  // 2. Auth Service Check
-  let authStatus = 'operational';
-  try {
-    const { error } = await supabase.auth.getSession();
-    if (error) authStatus = 'degraded';
-  } catch {
-    authStatus = 'degraded';
-  }
-
-  // 3. Resend Email Service Check
-  const hasResend = Boolean(process.env.RESEND_API_KEY && !process.env.RESEND_API_KEY.includes('placeholder'));
-  const resendStatus = hasResend ? 'operational' : 'not_configured';
-
-  // 4. WhatsApp Cloud API Check
-  const hasWhatsApp = Boolean(
-    (process.env.WHATSAPP_ACCESS_TOKEN || process.env.META_ACCESS_TOKEN) &&
-    process.env.WHATSAPP_PHONE_NUMBER_ID
-  );
-  const whatsappStatus = hasWhatsApp ? 'operational' : 'not_configured';
-
-  // 5. Redis / Storage Check
-  const hasRedis = Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
-  const redisStatus = hasRedis ? 'operational' : 'fallback_memory';
-
-  // 6. System Runtime Stats
-  const memoryUsage = process.memoryUsage();
-  const heapUsedMB = Math.round(memoryUsage.heapUsed / 1024 / 1024);
-  const rssMB = Math.round(memoryUsage.rss / 1024 / 1024);
+  const metrics = await getSystemHealthMetrics();
 
   const services = [
     {
       name: 'PostgreSQL Database',
       desc: 'Supabase PostgreSQL relational cluster with RLS enforcement',
-      status: dbStatus,
-      latency: `${dbLatency}ms`,
+      status: metrics.dbStatus,
+      latency: `${metrics.dbLatency}ms`,
       icon: Database,
     },
     {
       name: 'Authentication Engine',
       desc: 'Supabase Auth with AAL2 TOTP Multi-Factor Assurance',
-      status: authStatus,
+      status: metrics.authStatus,
       latency: 'Healthy',
       icon: ShieldCheck,
     },
     {
       name: 'Email Delivery Gateway',
       desc: 'Resend transactional pipeline (Domain notifications & alerts)',
-      status: resendStatus,
-      latency: hasResend ? 'Connected' : 'Missing API Key',
+      status: metrics.resendStatus,
+      latency: metrics.resendStatus === 'operational' ? 'Connected' : 'Missing API Key',
       icon: Mail,
     },
     {
       name: 'Meta WhatsApp WABA Engine',
       desc: 'Meta Cloud API outbound invoice alerts and sweep reminders',
-      status: whatsappStatus,
-      latency: hasWhatsApp ? 'Configured' : 'Missing Token / Phone ID',
+      status: metrics.whatsappStatus,
+      latency: metrics.whatsappStatus === 'operational' ? 'Configured' : 'Missing Token / Phone ID',
       icon: MessageSquare,
     },
     {
       name: 'Shared Rate Limiting Store',
-      desc: 'Upstash Redis persistent distributed key-value cache',
-      status: redisStatus,
-      latency: hasRedis ? 'Connected' : 'In-Memory Fallback',
+      desc: 'Upstash Redis persistent distributed key-value cache (Fail-closed in production)',
+      status: metrics.redisStatus,
+      latency: metrics.redisLatencyText,
       icon: Server,
     },
   ];
@@ -126,10 +80,10 @@ export default async function AdminHealthPage() {
 
         <div className="flex items-center space-x-4 text-xs font-mono text-zinc-400">
           <div>
-            RSS: <span className="text-zinc-200">{rssMB} MB</span>
+            RSS: <span className="text-zinc-200">{metrics.rssMB} MB</span>
           </div>
           <div>
-            Heap: <span className="text-zinc-200">{heapUsedMB} MB</span>
+            Heap: <span className="text-zinc-200">{metrics.heapUsedMB} MB</span>
           </div>
         </div>
       </div>

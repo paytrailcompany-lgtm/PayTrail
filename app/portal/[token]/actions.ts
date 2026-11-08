@@ -14,6 +14,22 @@ import {
 import { sendBrandPortalNotificationEmail } from '@/lib/resend';
 import { logger } from '@/lib/logger';
 
+interface PortalJoinedInvoice {
+  deal_id?: string;
+  milestone_id?: string;
+  invoice_number?: string;
+  deals?: {
+    brands?: {
+      name?: string;
+    } | null;
+  } | null;
+}
+
+interface PortalJoinedProfile {
+  full_name?: string | null;
+  business_name?: string | null;
+}
+
 async function getClientIp(): Promise<string> {
   const headerList = await headers();
   const forwarded = headerList.get('x-forwarded-for');
@@ -183,14 +199,15 @@ export async function requestChangesAction(rawToken: string, input: unknown) {
   const { data: creatorUser } = await supabase.auth.admin.getUserById(tokenRecord.user_id);
   const creatorEmail = creatorUser?.user?.email;
 
-  const invoice = tokenRecord.invoices as any;
+  const invoice = tokenRecord.invoices as PortalJoinedInvoice | null;
+  const creatorProfile = tokenRecord.profiles as PortalJoinedProfile | null;
   const brandName = invoice?.deals?.brands?.name || 'Brand Sponsor';
 
   if (creatorEmail) {
     await sendBrandPortalNotificationEmail({
       type: 'change_request',
       creatorEmail,
-      creatorName: (tokenRecord.profiles as any)?.full_name || 'Creator',
+      creatorName: creatorProfile?.full_name || 'Creator',
       invoiceNumber: invoice?.invoice_number || 'INV',
       invoiceId: tokenRecord.invoice_id,
       brandName,
@@ -248,7 +265,8 @@ export async function raiseDisputeAction(rawToken: string, input: unknown) {
     .update({ brand_approval_status: 'disputed' })
     .eq('id', tokenRecord.invoice_id);
 
-  const invoice = tokenRecord.invoices as any;
+  const invoice = tokenRecord.invoices as PortalJoinedInvoice | null;
+  const creatorProfile = tokenRecord.profiles as PortalJoinedProfile | null;
   if (invoice?.deal_id) {
     await supabase.from('deals').update({ status: 'disputed' }).eq('id', invoice.deal_id);
   }
@@ -265,7 +283,7 @@ export async function raiseDisputeAction(rawToken: string, input: unknown) {
     await sendBrandPortalNotificationEmail({
       type: 'dispute',
       creatorEmail,
-      creatorName: (tokenRecord.profiles as any)?.full_name || 'Creator',
+      creatorName: creatorProfile?.full_name || 'Creator',
       invoiceNumber: invoice?.invoice_number || 'INV',
       invoiceId: tokenRecord.invoice_id,
       brandName,
@@ -333,14 +351,15 @@ export async function claimPaymentAction(rawToken: string, input: unknown) {
   // Notify creator
   const { data: creatorUser } = await supabase.auth.admin.getUserById(tokenRecord.user_id);
   const creatorEmail = creatorUser?.user?.email;
-  const invoice = tokenRecord.invoices as any;
+  const invoice = tokenRecord.invoices as PortalJoinedInvoice | null;
+  const creatorProfile = tokenRecord.profiles as PortalJoinedProfile | null;
   const brandName = invoice?.deals?.brands?.name || 'Brand Sponsor';
 
   if (creatorEmail) {
     await sendBrandPortalNotificationEmail({
       type: 'payment_claimed',
       creatorEmail,
-      creatorName: (tokenRecord.profiles as any)?.full_name || 'Creator',
+      creatorName: creatorProfile?.full_name || 'Creator',
       invoiceNumber: invoice?.invoice_number || 'INV',
       invoiceId: tokenRecord.invoice_id,
       brandName,

@@ -1,6 +1,10 @@
 import { createClient } from '@/lib/supabase/server';
 import { normalizePlanId, getStudioEntitlements } from '@/lib/plans';
-import { SavedItemsClient } from '@/components/studio/saved-items-client';
+import {
+  SavedItemsClient,
+  type SavedItemRecord,
+  type GenerationRecord,
+} from '@/components/studio/saved-items-client';
 import { Bookmark } from 'lucide-react';
 import { redirect } from 'next/navigation';
 
@@ -65,9 +69,9 @@ export default async function SavedPage() {
 
       {/* 2. Client Workspace */}
       <SavedItemsClient
-        savedItems={(savedItems as any) || []}
+        savedItems={(savedItems as unknown as SavedItemRecord[]) || []}
         folders={folders || []}
-        generations={(generations as any) || []}
+        generations={(generations as unknown as GenerationRecord[]) || []}
         userPlan={plan}
         savedLimit={entitlements.maxSavedItems}
       />
