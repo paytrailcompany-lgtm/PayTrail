@@ -489,7 +489,7 @@ export function LateFeeClient() {
                   )}
                 </Button>
                 <a
-                  href={`https://wa.me/?text=${encodeURIComponent(activeTemplate.whatsappMessage)}`}
+                  href={`https://api.whatsapp.com/send?text=${encodeURIComponent(activeTemplate.whatsappMessage)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline"

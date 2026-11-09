@@ -10,6 +10,7 @@ import { extractDealFromMessage } from '@/lib/ai/whatsapp-extractor';
 import { type ExtractedDealData } from '@/lib/validations/whatsapp';
 import { PRICING_PLANS, normalizePlanId } from '@/lib/plans';
 import { rupeesToPaise } from '@/lib/utils';
+import { handleInboundVerificationMessage } from './verification-handler';
 
 export interface MetaWhatsAppMessage {
   from: string;
@@ -43,6 +44,17 @@ export async function processIncomingWhatsAppMessage(
   if (!rawSender) return { success: false, error: 'Missing sender phone' };
 
   const phone = normalizePhoneNumber(rawSender);
+
+  // 1. Intercept Inbound Phone Verification Messages ("VERIFY <CODE>")
+  const rawTextBody = message.text?.body?.trim();
+  if (rawTextBody && /^VERIFY(\s+[A-Z0-9]{5,10})?$/i.test(rawTextBody)) {
+    return handleInboundVerificationMessage({
+      senderPhone: phone,
+      textBody: rawTextBody,
+      messageId: message.id,
+    });
+  }
+
   const supabase = createServiceClient();
 
   // 1. Identify Creator by Phone Number

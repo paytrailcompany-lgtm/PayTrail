@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { WhatsAppSettingsForm } from '@/components/settings/whatsapp-settings-form';
 import { normalizePlanId, PRICING_PLANS } from '@/lib/plans';
+import { decrypt } from '@/lib/security/encryption';
+import { maskPhoneNumber } from '@/lib/whatsapp/verification';
 
 export const metadata: Metadata = {
   title: 'WhatsApp Voice Assistant Settings | PayTrail',
@@ -23,7 +25,7 @@ export default async function WhatsAppSettingsPage() {
   // 1. Fetch user profile & plan entitlements
   const { data: profile } = await supabase
     .from('profiles')
-    .select('plan')
+    .select('plan, whatsapp_number_encrypted, whatsapp_verified_at, whatsapp_consent_at')
     .eq('id', user.id)
     .single();
 
@@ -31,12 +33,29 @@ export default async function WhatsAppSettingsPage() {
   const planConfig = PRICING_PLANS[planId];
   const monthlyQuota = planConfig.limits.whatsappVoiceDealsPerMonth;
 
-  // 2. Fetch linked WhatsApp account
+  // 2. Fetch linked WhatsApp account (backward-compatible check)
   const { data: account } = await supabase
     .from('creator_whatsapp_accounts')
     .select('phone, is_verified, is_opted_out, consent_given_at')
     .eq('user_id', user.id)
     .maybeSingle();
+
+  // Determine verified status and masked display number
+  let isVerified = false;
+  let maskedPhone = '';
+
+  if (profile?.whatsapp_number_encrypted && profile?.whatsapp_verified_at) {
+    try {
+      const decrypted = decrypt(profile.whatsapp_number_encrypted);
+      maskedPhone = maskPhoneNumber(decrypted);
+      isVerified = true;
+    } catch {
+      // fallback if decryption fails
+    }
+  } else if (account?.is_verified && account?.phone) {
+    maskedPhone = maskPhoneNumber(account.phone);
+    isVerified = true;
+  }
 
   // 3. Count deals logged this month
   const startOfMonth = new Date();
@@ -62,6 +81,8 @@ export default async function WhatsAppSettingsPage() {
 
       <WhatsAppSettingsForm
         initialAccount={account}
+        initialMaskedPhone={maskedPhone}
+        isInitialVerified={isVerified}
         planName={planConfig.name}
         monthlyQuota={monthlyQuota}
         usedThisMonth={count || 0}

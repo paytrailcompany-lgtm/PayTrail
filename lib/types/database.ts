@@ -99,6 +99,10 @@ export interface Database {
           is_frozen: boolean;
           frozen_reason: string | null;
           frozen_at: string | null;
+          whatsapp_number_encrypted?: string | null;
+          whatsapp_number_hash?: string | null;
+          whatsapp_verified_at?: string | null;
+          whatsapp_consent_at?: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -120,6 +124,10 @@ export interface Database {
           is_frozen?: boolean;
           frozen_reason?: string | null;
           frozen_at?: string | null;
+          whatsapp_number_encrypted?: string | null;
+          whatsapp_number_hash?: string | null;
+          whatsapp_verified_at?: string | null;
+          whatsapp_consent_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -141,6 +149,10 @@ export interface Database {
           is_frozen?: boolean;
           frozen_reason?: string | null;
           frozen_at?: string | null;
+          whatsapp_number_encrypted?: string | null;
+          whatsapp_number_hash?: string | null;
+          whatsapp_verified_at?: string | null;
+          whatsapp_consent_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -1570,6 +1582,49 @@ export interface Database {
           created_at?: string;
         };
         Relationships: [];
+      };
+      whatsapp_verifications: {
+        Row: {
+          id: string;
+          user_id: string;
+          number_hash: string;
+          number_encrypted: string;
+          code_hash: string;
+          expires_at: string;
+          attempts: number;
+          status: 'pending' | 'verified' | 'expired' | 'failed';
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          number_hash: string;
+          number_encrypted: string;
+          code_hash: string;
+          expires_at: string;
+          attempts?: number;
+          status?: 'pending' | 'verified' | 'expired' | 'failed';
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          number_hash?: string;
+          number_encrypted?: string;
+          code_hash?: string;
+          expires_at?: string;
+          attempts?: number;
+          status?: 'pending' | 'verified' | 'expired' | 'failed';
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_verifications_user_id_fkey";
+            columns: ["user_id"];
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          }
+        ];
       };
     };
     Views: {

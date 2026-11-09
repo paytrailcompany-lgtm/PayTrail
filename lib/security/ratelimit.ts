@@ -378,6 +378,25 @@ export async function rateLimitPublicForm(ip: string): Promise<RateLimitResult> 
 }
 
 /**
+ * WhatsApp Phone Verification Limiter
+ * - per user: 5 attempts per 1 hour
+ * - per IP: 10 attempts per 1 hour
+ * - per phone number hash: 3 attempts per 1 hour
+ */
+export async function rateLimitWhatsAppVerification(
+  type: 'user' | 'ip' | 'number',
+  key: string
+): Promise<RateLimitResult> {
+  const limits: Record<'user' | 'ip' | 'number', { max: number; windowSec: number }> = {
+    user: { max: 5, windowSec: 3600 },
+    ip: { max: 10, windowSec: 3600 },
+    number: { max: 3, windowSec: 3600 },
+  };
+  const cfg = limits[type];
+  return checkRateLimit(`wa_verify:${type}:${key}`, cfg.max, cfg.windowSec, { isSensitive: true });
+}
+
+/**
  * Progressive delay calculator for failed authentication attempts.
  * Returns delay in milliseconds (e.g. 1st: 200ms, 2nd: 500ms, 3rd: 1200ms, 4th+: 2500ms).
  * Throttles brute-force timing without triggering a hard denial-of-service lockout.

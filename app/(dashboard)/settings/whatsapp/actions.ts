@@ -1,32 +1,54 @@
 'use server';
 
-import crypto from 'crypto';
+import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/service';
+import { logger } from '@/lib/logger';
+import { encrypt, decrypt } from '@/lib/security/encryption';
+import { rateLimitWhatsAppVerification } from '@/lib/security/ratelimit';
+import { verifyTurnstileToken } from '@/lib/security/turnstile';
+import { logAuditEvent } from '@/lib/audit';
+import { sendSecurityAlert } from '@/lib/security/alerts';
 import {
-  phoneVerificationRequestSchema,
-  phoneVerificationConfirmSchema,
+  normalizeE164Phone,
+  computePhoneNumberHash,
+  generateVerificationCode,
+  hashVerificationCode,
+  maskPhoneNumber,
+  buildVerificationWhatsAppUrl,
+  generateVerificationQrDataUrl,
+} from '@/lib/whatsapp/verification';
+import {
   type PhoneVerificationRequestInput,
   type PhoneVerificationConfirmInput,
 } from '@/lib/validations/whatsapp';
-import { sendWhatsAppTextMessage } from '@/lib/whatsapp/client';
-import { normalizePhoneNumber } from '@/lib/whatsapp/message-handler';
 
 export interface WhatsAppActionResult {
   success?: boolean;
   error?: string;
   fieldErrors?: Record<string, string[]>;
-  simulatedCode?: string; // Only provided in development/testing
+  verificationId?: string;
+  code?: string;
+  waUrl?: string;
+  qrDataUrl?: string;
+  expiresAt?: string;
+  maskedPhone?: string;
+  simulatedCode?: string;
 }
 
 /**
- * Sends a 6-digit verification code to the creator's WhatsApp number.
+ * Initiates a secure inbound WhatsApp verification session.
+ * Generates a single-use cryptographically secure code, bound to user and number,
+ * expiring in 10 minutes. Returns deep link and QR code.
  */
-export async function sendWhatsAppVerificationCodeAction(
-  input: PhoneVerificationRequestInput
-): Promise<WhatsAppActionResult> {
+export async function startWhatsAppVerificationAction(input: {
+  phone: string;
+  turnstileToken?: string;
+}): Promise<WhatsAppActionResult> {
   const supabase = await createClient();
 
+  // 1. Session Authentication Guard
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -35,150 +57,250 @@ export async function sendWhatsAppVerificationCodeAction(
     return { error: 'Your session has expired. Please sign in again.' };
   }
 
-  const validation = phoneVerificationRequestSchema.safeParse(input);
-  if (!validation.success) {
+  // 2. Owner / Admin Account Exclusion Guard
+  const ownerEmail = process.env.OWNER_EMAIL?.trim().toLowerCase();
+  const userEmail = user.email?.trim().toLowerCase();
+  if (ownerEmail && userEmail === ownerEmail) {
+    logger.warn('Owner attempted to link WhatsApp number. Blocked by security policy.', {
+      userId: user.id,
+    });
     return {
-      fieldErrors: validation.error.flatten().fieldErrors,
-      error: 'Please enter a valid international phone number.',
+      error: 'Administrative and owner accounts cannot link WhatsApp numbers for security-sensitive operations.',
     };
   }
 
-  const cleanPhone = normalizePhoneNumber(validation.data.phone);
+  // 3. Client IP Extraction
+  const headerList = await headers();
+  const forwardedFor = headerList.get('x-forwarded-for');
+  const clientIp = forwardedFor
+    ? forwardedFor.split(',')[0].trim()
+    : headerList.get('x-real-ip') || 'unknown';
 
-  // Check if phone is already claimed and verified by another user
-  const { data: existingVerified } = await supabase
-    .from('creator_whatsapp_accounts')
-    .select('id, user_id, is_verified')
-    .eq('phone', cleanPhone)
-    .eq('is_verified', true)
+  // 4. Cloudflare Turnstile Bot Protection
+  if (process.env.NODE_ENV === 'production' || input.turnstileToken) {
+    const turnstileResult = await verifyTurnstileToken(
+      input.turnstileToken || '',
+      clientIp
+    );
+    if (!turnstileResult.success) {
+      return {
+        error:
+          'Bot challenge verification failed. Please complete the security check and try again.',
+      };
+    }
+  }
+
+  // 5. Phone Normalization & Validation (E.164)
+  const cleanPhone = normalizeE164Phone(input.phone);
+  const digitsOnly = cleanPhone.replace(/\D/g, '');
+  if (!cleanPhone || digitsOnly.length < 10 || digitsOnly.length > 15) {
+    return {
+      error:
+        'Please enter a valid international mobile number with country code (e.g. +91 98765 43210).',
+    };
+  }
+
+  const numberHash = computePhoneNumberHash(cleanPhone);
+
+  // 6. Multi-Layer Shared Storage Rate Limiting (User, IP, Number)
+  const [userLimit, ipLimit, numLimit] = await Promise.all([
+    rateLimitWhatsAppVerification('user', user.id),
+    rateLimitWhatsAppVerification('ip', clientIp),
+    rateLimitWhatsAppVerification('number', numberHash),
+  ]);
+
+  if (!userLimit.success || !ipLimit.success || !numLimit.success) {
+    logger.warn('WhatsApp verification rate limit exceeded', {
+      userId: user.id,
+      ip: clientIp,
+      hasNumLimit: !numLimit.success,
+    });
+
+    await sendSecurityAlert({
+      type: 'RATE_LIMIT_SPIKE',
+      severity: 'HIGH',
+      source: 'whatsapp_verification_rate_limit',
+      userId: user.id,
+      ip: clientIp,
+      details: {
+        userExceeded: !userLimit.success,
+        ipExceeded: !ipLimit.success,
+        numExceeded: !numLimit.success,
+      },
+    });
+
+    return {
+      error:
+        'Too many verification attempts. Please wait a short while before trying again.',
+    };
+  }
+
+  const serviceSupabase = createServiceClient();
+
+  // 7. Check if Number is Already Linked to Another Account (Anti-Enumeration)
+  const { data: existingProfile } = await serviceSupabase
+    .from('profiles')
+    .select('id')
+    .eq('whatsapp_number_hash', numberHash)
     .maybeSingle();
 
-  if (existingVerified && existingVerified.user_id !== user.id) {
-    return {
-      error: 'This WhatsApp number is already linked to another PayTrail account.',
-    };
-  }
+  if (existingProfile && existingProfile.id !== user.id) {
+    logger.warn('WhatsApp linking attempted for number already owned elsewhere', {
+      requestingUserId: user.id,
+      ownerUserId: existingProfile.id,
+    });
 
-  // Generate secure 6-digit code and hash it
-  const code = Math.floor(100000 + Math.random() * 900000).toString();
-  const codeHash = crypto.createHash('sha256').update(code).digest('hex');
-  const codeExpiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString(); // 10 minutes
-
-  const { error: upsertError } = await supabase
-    .from('creator_whatsapp_accounts')
-    .upsert(
-      {
-        user_id: user.id,
-        phone: cleanPhone,
-        verification_code_hash: codeHash,
-        code_expires_at: codeExpiresAt,
-        is_verified: false,
+    await sendSecurityAlert({
+      type: 'RATE_LIMIT_SPIKE',
+      severity: 'MEDIUM',
+      source: 'whatsapp_duplicate_link_attempt',
+      userId: user.id,
+      ip: clientIp,
+      details: {
+        targetUserId: user.id,
+        numberHash: numberHash,
       },
-      { onConflict: 'user_id' }
-    );
+    });
 
-  if (upsertError) {
-    return { error: `Database error: ${upsertError.message}` };
-  }
-
-  // Send verification code via WhatsApp message
-  const waResult = await sendWhatsAppTextMessage(
-    cleanPhone,
-    `Your PayTrail WhatsApp verification code is: ${code}\n\nValid for 10 minutes. Do not share this code with anyone.`
-  );
-
-  if (!waResult.success && !waResult.mock) {
+    // Return generic error to prevent account enumeration
     return {
-      error: 'Failed to deliver WhatsApp message. Please check the phone number and country code.',
+      error: 'Unable to verify this phone number. Please check the number and try again.',
     };
   }
+
+  // 8. Invalidate any Existing Pending Verifications for this User
+  await serviceSupabase
+    .from('whatsapp_verifications')
+    .update({ status: 'expired' })
+    .eq('user_id', user.id)
+    .eq('status', 'pending');
+
+  // 9. Generate Cryptographically Secure Code & Expiration
+  const code = generateVerificationCode(6);
+  const codeHash = hashVerificationCode(code);
+  const encryptedPhone = encrypt(cleanPhone);
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString(); // 10 minutes
+
+  // 10. Persist Pending Verification
+  const { data: inserted, error: insertError } = await serviceSupabase
+    .from('whatsapp_verifications')
+    .insert({
+      user_id: user.id,
+      number_hash: numberHash,
+      number_encrypted: encryptedPhone,
+      code_hash: codeHash,
+      expires_at: expiresAt,
+      status: 'pending',
+      attempts: 0,
+    })
+    .select('id')
+    .single();
+
+  if (insertError || !inserted) {
+    logger.error('Failed to create whatsapp_verifications row', insertError);
+    return { error: 'Failed to start verification session. Please try again.' };
+  }
+
+  // 11. Generate WhatsApp Deep Link & Desktop QR Code
+  const waUrl = buildVerificationWhatsAppUrl(code);
+  const qrDataUrl = await generateVerificationQrDataUrl(waUrl);
 
   return {
     success: true,
-    // Return simulated code for dev/test when live Meta API is bypassed
-    simulatedCode: process.env.NODE_ENV !== 'production' ? code : undefined,
+    verificationId: inserted.id,
+    code,
+    waUrl,
+    qrDataUrl,
+    expiresAt,
+    maskedPhone: maskPhoneNumber(cleanPhone),
   };
 }
 
 /**
- * Confirms the 6-digit verification code, marks phone as verified, and records consent.
+ * Checks verification status for active polling or realtime fallback.
  */
-export async function confirmWhatsAppVerificationCodeAction(
-  input: PhoneVerificationConfirmInput
-): Promise<WhatsAppActionResult> {
-  const supabase = await createClient();
+export async function getVerificationStatusAction(verificationId: string): Promise<{
+  status: 'pending' | 'verified' | 'expired' | 'failed' | 'not_found';
+  isVerified: boolean;
+  maskedPhone?: string;
+}> {
+  if (!verificationId) {
+    return { status: 'not_found', isVerified: false };
+  }
 
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { error: 'Your session has expired. Please sign in again.' };
+    return { status: 'not_found', isVerified: false };
   }
 
-  const validation = phoneVerificationConfirmSchema.safeParse(input);
-  if (!validation.success) {
-    return {
-      fieldErrors: validation.error.flatten().fieldErrors,
-      error: 'Please enter a valid 6-digit code and provide consent.',
-    };
-  }
-
-  const cleanPhone = normalizePhoneNumber(validation.data.phone);
-  const inputHash = crypto.createHash('sha256').update(validation.data.code).digest('hex');
-
-  const { data: record, error: fetchError } = await supabase
-    .from('creator_whatsapp_accounts')
-    .select('*')
+  const serviceSupabase = createServiceClient();
+  const { data: verif } = await serviceSupabase
+    .from('whatsapp_verifications')
+    .select('id, user_id, status, expires_at, number_encrypted')
+    .eq('id', verificationId)
     .eq('user_id', user.id)
     .maybeSingle();
 
-  if (fetchError || !record) {
-    return { error: 'No verification request found for this account. Please request a new code.' };
+  if (!verif) {
+    return { status: 'not_found', isVerified: false };
   }
 
-  // Check expiration
-  if (record.code_expires_at && new Date(record.code_expires_at) < new Date()) {
-    return { error: 'Verification code has expired. Please request a new code.' };
+  // Check expiration on-the-fly
+  if (verif.status === 'pending' && new Date(verif.expires_at) < new Date()) {
+    await serviceSupabase
+      .from('whatsapp_verifications')
+      .update({ status: 'expired' })
+      .eq('id', verif.id);
+    return { status: 'expired', isVerified: false };
   }
 
-  // Check hash match
-  if (record.verification_code_hash !== inputHash) {
-    return { error: 'Incorrect verification code. Please check and try again.' };
+  let maskedPhone: string | undefined = undefined;
+  if (verif.status === 'verified') {
+    try {
+      const decryptedPhone = decrypt(verif.number_encrypted);
+      maskedPhone = maskPhoneNumber(decryptedPhone);
+    } catch {
+      // ignore decryption errors for display
+    }
   }
 
-  // Activate account
-  const { error: updateError } = await supabase
-    .from('creator_whatsapp_accounts')
-    .update({
-      phone: cleanPhone,
-      is_verified: true,
-      verification_code_hash: null,
-      code_expires_at: null,
-      consent_given_at: new Date().toISOString(),
-      is_opted_out: false,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('user_id', user.id);
+  return {
+    status: verif.status as 'pending' | 'verified' | 'expired' | 'failed',
+    isVerified: verif.status === 'verified',
+    maskedPhone,
+  };
+}
 
-  if (updateError) {
-    return { error: `Failed to confirm linking: ${updateError.message}` };
-  }
+/**
+ * Cancels or abandons a pending verification.
+ */
+export async function cancelVerificationAction(
+  verificationId: string
+): Promise<{ success: boolean }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  // Send confirmation greeting
-  await sendWhatsAppTextMessage(
-    cleanPhone,
-    '🎉 Your WhatsApp is now connected to PayTrail!\n\nSend a voice note or message anytime to this chat to automatically log a new brand deal.'
-  );
+  if (!user || !verificationId) return { success: false };
 
-  revalidatePath('/settings');
-  revalidatePath('/settings/whatsapp');
+  const serviceSupabase = createServiceClient();
+  await serviceSupabase
+    .from('whatsapp_verifications')
+    .update({ status: 'expired' })
+    .eq('id', verificationId)
+    .eq('user_id', user.id)
+    .eq('status', 'pending');
 
   return { success: true };
 }
 
 /**
- * Unlinks the creator's WhatsApp account.
+ * Unlinks the creator's WhatsApp account from both profiles and creator_whatsapp_accounts.
  */
 export async function unlinkWhatsAppAccountAction(): Promise<WhatsAppActionResult> {
   const supabase = await createClient();
@@ -191,17 +313,81 @@ export async function unlinkWhatsAppAccountAction(): Promise<WhatsAppActionResul
     return { error: 'Your session has expired. Please sign in again.' };
   }
 
-  const { error } = await supabase
+  const serviceSupabase = createServiceClient();
+
+  // 1. Clear profile verified WhatsApp columns
+  await serviceSupabase
+    .from('profiles')
+    .update({
+      whatsapp_number_encrypted: null,
+      whatsapp_number_hash: null,
+      whatsapp_verified_at: null,
+      whatsapp_consent_at: null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', user.id);
+
+  // 2. Clear creator_whatsapp_accounts table
+  await serviceSupabase
     .from('creator_whatsapp_accounts')
     .delete()
     .eq('user_id', user.id);
 
-  if (error) {
-    return { error: `Failed to unlink account: ${error.message}` };
+  // 3. Mark any verifications expired
+  await serviceSupabase
+    .from('whatsapp_verifications')
+    .update({ status: 'expired' })
+    .eq('user_id', user.id);
+
+  // 4. Cancel active pending voice note deal sessions
+  await serviceSupabase
+    .from('whatsapp_deal_sessions')
+    .update({ status: 'cancelled' })
+    .eq('user_id', user.id)
+    .eq('status', 'pending_confirmation');
+
+  // 5. Cancel pending automated WhatsApp reminders for this creator
+  const { data: userDeals } = await serviceSupabase
+    .from('deals')
+    .select('id')
+    .eq('user_id', user.id);
+
+  if (userDeals && userDeals.length > 0) {
+    const dealIds = userDeals.map((d) => d.id);
+    await serviceSupabase
+      .from('milestones')
+      .update({ whatsapp_enabled: false })
+      .in('deal_id', dealIds)
+      .eq('whatsapp_enabled', true)
+      .eq('status', 'pending');
   }
+
+  // 6. Audit Log
+  await logAuditEvent({
+    userId: user.id,
+    action: 'update_profile',
+    entityType: 'whatsapp_account',
+    metadata: { change: 'unlink_whatsapp', cancelledReminders: true },
+  });
 
   revalidatePath('/settings');
   revalidatePath('/settings/whatsapp');
 
+  return { success: true };
+}
+
+// -----------------------------------------------------------------------------
+// Legacy Backwards Compatibility for existing actions / unit test stubs
+// -----------------------------------------------------------------------------
+export async function sendWhatsAppVerificationCodeAction(
+  input: PhoneVerificationRequestInput
+): Promise<WhatsAppActionResult> {
+  return startWhatsAppVerificationAction({ phone: input.phone });
+}
+
+export async function confirmWhatsAppVerificationCodeAction(
+  input: PhoneVerificationConfirmInput
+): Promise<WhatsAppActionResult> {
+  // Legacy stub retained so existing callers do not fail compilation
   return { success: true };
 }

@@ -51,12 +51,19 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     is_frozen BOOLEAN NOT NULL DEFAULT FALSE,
     frozen_reason TEXT DEFAULT NULL,
     frozen_at TIMESTAMPTZ DEFAULT NULL,
+    whatsapp_number_encrypted TEXT,
+    whatsapp_number_hash TEXT,
+    whatsapp_verified_at TIMESTAMPTZ,
+    whatsapp_consent_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
 
 CREATE INDEX IF NOT EXISTS idx_profiles_handle ON public.profiles(handle);
 CREATE INDEX IF NOT EXISTS idx_profiles_onboarding ON public.profiles(onboarding_completed);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_profiles_whatsapp_number_hash
+    ON public.profiles(whatsapp_number_hash)
+    WHERE whatsapp_number_hash IS NOT NULL;
 
 DROP TRIGGER IF EXISTS set_profiles_updated_at ON public.profiles;
 CREATE TRIGGER set_profiles_updated_at
@@ -2026,3 +2033,46 @@ DROP TRIGGER IF EXISTS set_subscriptions_updated_at ON public.subscriptions;
 CREATE TRIGGER set_subscriptions_updated_at
     BEFORE UPDATE ON public.subscriptions
     FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+-- ==============================================================================
+-- 25. WHATSAPP NUMBER VERIFICATION & PROFILE LINKING (PHASE 15)
+-- Safe cryptographic phone ownership verification via inbound WhatsApp message.
+-- Decoupled from auth; cannot create sessions or log users in.
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.whatsapp_verifications (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    number_hash TEXT NOT NULL,
+    number_encrypted TEXT NOT NULL,
+    code_hash TEXT NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    attempts INT NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'verified', 'expired', 'failed')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_whatsapp_verifications_user_id ON public.whatsapp_verifications(user_id);
+CREATE INDEX IF NOT EXISTS idx_whatsapp_verifications_number_hash ON public.whatsapp_verifications(number_hash);
+CREATE INDEX IF NOT EXISTS idx_whatsapp_verifications_code_hash ON public.whatsapp_verifications(code_hash);
+CREATE INDEX IF NOT EXISTS idx_whatsapp_verifications_status ON public.whatsapp_verifications(status);
+
+ALTER TABLE public.whatsapp_verifications ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON public.whatsapp_verifications FROM anon;
+REVOKE INSERT, UPDATE, DELETE ON public.whatsapp_verifications FROM authenticated;
+REVOKE SELECT ON public.whatsapp_verifications FROM authenticated;
+GRANT SELECT (id, user_id, status, expires_at, attempts, created_at) ON public.whatsapp_verifications TO authenticated;
+
+DROP POLICY IF EXISTS "Users can view their own whatsapp verification status" ON public.whatsapp_verifications;
+CREATE POLICY "Users can view their own whatsapp verification status"
+    ON public.whatsapp_verifications FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Service role full access to whatsapp_verifications" ON public.whatsapp_verifications;
+CREATE POLICY "Service role full access to whatsapp_verifications"
+    ON public.whatsapp_verifications FOR ALL
+    TO service_role
+    USING (true)
+    WITH CHECK (true);
+

@@ -170,6 +170,15 @@ describe('Authoritative Route Access Matrix (FIX 1 Verification)', () => {
       expect(json.error).toContain('Unauthorized: Missing or invalid cron');
     });
 
+    it('returns 401 for /api/cron/whatsapp-cleanup without authorization header', async () => {
+      const req = createRequest('/api/cron/whatsapp-cleanup', { method: 'POST' });
+      const res = await updateSession(req);
+
+      expect(res.status).toBe(401);
+      const json = await res.json();
+      expect(json.error).toContain('Unauthorized: Missing or invalid cron');
+    });
+
     it('returns 401 for /api/cron/reminders with wrong secret token', async () => {
       const req = createRequest('/api/cron/reminders', {
         method: 'POST',
@@ -299,6 +308,17 @@ describe('Authoritative Route Access Matrix (FIX 1 Verification)', () => {
   describe('Persona 4: Secret-Protected Machine Caller', () => {
     it('allows /api/cron/reminders with valid Bearer CRON_SECRET to proceed (200 pass-through)', async () => {
       const req = createRequest('/api/cron/reminders', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${TEST_CRON_SECRET}` },
+      });
+      const res = await updateSession(req);
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get('location')).toBeNull();
+    });
+
+    it('allows /api/cron/whatsapp-cleanup with valid Bearer CRON_SECRET to proceed (200 pass-through)', async () => {
+      const req = createRequest('/api/cron/whatsapp-cleanup', {
         method: 'POST',
         headers: { authorization: `Bearer ${TEST_CRON_SECRET}` },
       });

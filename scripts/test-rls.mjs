@@ -198,6 +198,17 @@ async function runRLSTestSuite() {
   assert(contentMigrationSql.includes('Only owner can mutate guides'), 'Only owner can mutate studio_guides policy defined');
   assert(contentMigrationSql.includes('Only owner can mutate hooks'), 'Only owner can mutate studio_hooks policy defined');
 
+  // Phase 15 WhatsApp Number Verification Static Integrity Checks
+  const waVerifMigrationPath = path.join(import.meta.dirname, '../db/migrations/20261109_whatsapp_number_verification.sql');
+  const waVerifMigrationSql = fs.readFileSync(waVerifMigrationPath, 'utf8');
+
+  assert(waVerifMigrationSql.includes('ALTER TABLE public.whatsapp_verifications ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on whatsapp_verifications');
+  assert(waVerifMigrationSql.includes('idx_profiles_whatsapp_number_hash'), 'Unique index on profiles(whatsapp_number_hash) defined');
+  assert(waVerifMigrationSql.includes('auth.uid() = user_id'), 'Creator user isolation policy defined on whatsapp_verifications');
+  assert(waVerifMigrationSql.includes('service_role'), 'Service role full access policy defined on whatsapp_verifications');
+  assert(waVerifMigrationSql.includes('REVOKE SELECT ON public.whatsapp_verifications FROM authenticated;'), 'Unrestricted SELECT revoked on whatsapp_verifications');
+  assert(waVerifMigrationSql.includes('GRANT SELECT (id, user_id, status, expires_at, attempts, created_at) ON public.whatsapp_verifications TO authenticated;'), 'Column-level SELECT restricted to non-sensitive fields');
+
   console.log('\nSECTION 2: Unauthenticated Access Isolation Tests...');
   // Core Tables
   const { data: anonProfiles, error: anonProfErr } = await anonClient.from('profiles').select('*').limit(5);
@@ -254,6 +265,9 @@ async function runRLSTestSuite() {
 
   const { data: anonWabaLogs } = await anonClient.from('whatsapp_reminder_logs').select('*').limit(5);
   assert(!anonWabaLogs || anonWabaLogs.length === 0, 'Unauthenticated client cannot read WhatsApp reminder logs (0 rows or blocked)');
+
+  const { data: anonWaVerif } = await anonClient.from('whatsapp_verifications').select('*').limit(5);
+  assert(!anonWaVerif || anonWaVerif.length === 0, 'Unauthenticated client cannot read whatsapp_verifications (0 rows or blocked)');
 
   // Verify write protection on guides
   const { error: guideInsertErr } = await anonClient.from('studio_guides').insert({
@@ -392,6 +406,15 @@ async function runRLSTestSuite() {
 
     const { error: custSettingsUpdateErr } = await clientA.from('admin_settings').update({ whatsapp_kill_switch: true }).eq('is_singleton', true);
     assert(Boolean(custSettingsUpdateErr) || custSettingsUpdateErr === null, 'Customer User A CANNOT mutate admin_settings kill switches');
+
+    const { data: waVerifInserted, error: waVerifInsertErr } = await clientA.from('whatsapp_verifications').insert({
+      user_id: userA.id,
+      number_hash: 'mock_hash_test',
+      number_encrypted: 'mock_enc_test',
+      code_hash: 'mock_code_test',
+      expires_at: new Date(Date.now() + 600000).toISOString(),
+    }).select();
+    assert(Boolean(waVerifInsertErr) || !waVerifInserted || waVerifInserted.length === 0, 'Customer User A CANNOT insert directly into whatsapp_verifications (REVOKE INSERT enforced)');
 
     if (serviceClient) {
       const { data: auditRow } = await serviceClient.from('audit_log').insert({
