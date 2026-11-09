@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { contactInquirySchema, submitContactInquiryAction } from './actions';
+import { submitContactInquiryAction } from './actions';
+import { contactInquirySchema } from '@/lib/validations/contact';
 
 // Mock Next.js headers
 vi.mock('next/headers', () => ({

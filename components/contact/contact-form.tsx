@@ -17,6 +17,7 @@ import { siteConfig } from '@/lib/site-config';
 import {
   submitContactInquiryAction,
   type ContactInquiryInput,
+  type ContactActionResult,
 } from '@/app/contact/actions';
 import { TurnstileWidget } from '@/components/get-paid/turnstile-widget';
 import { WhatsAppIcon } from '@/components/shared/social-icons';
@@ -66,17 +67,45 @@ export function ContactForm({
     }
 
     startTransition(async () => {
-      try {
-        const input: ContactInquiryInput = {
-          name,
-          email,
-          topic,
-          message,
-          honeypot,
-          turnstileToken,
-        };
+      const input: ContactInquiryInput = {
+        name,
+        email,
+        topic,
+        message,
+        honeypot,
+        turnstileToken,
+      };
 
-        const res = await submitContactInquiryAction(input);
+      try {
+        let res: ContactActionResult | null = null;
+
+        // 1. Try dedicated public API route (permanent endpoint, immune to deployment hash mismatches)
+        try {
+          const apiResponse = await fetch('/api/contact', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+            body: JSON.stringify(input),
+          });
+
+          if (apiResponse.ok) {
+            res = (await apiResponse.json()) as ContactActionResult;
+          } else {
+            const errData = await apiResponse.json().catch(() => null);
+            if (errData && typeof errData === 'object' && 'error' in errData) {
+              res = errData as ContactActionResult;
+            }
+          }
+        } catch (apiErr) {
+          console.warn('API route fallback triggered for contact submission', apiErr);
+        }
+
+        // 2. Fallback to Next.js Server Action if API route is not available
+        if (!res) {
+          res = await submitContactInquiryAction(input);
+        }
 
         if (!res.success) {
           if (res.fieldErrors) {
@@ -90,8 +119,9 @@ export function ContactForm({
         // Reset form
         setMessage('');
       } catch (err: unknown) {
+        console.error('Contact form submission error:', err);
         setGeneralError(
-          'Your browsing session has updated with a new version of the app. Please refresh this page and submit again.'
+          'Unable to send message right now. Please try again or reach out directly to our team via WhatsApp or email.'
         );
       }
     });
@@ -180,10 +210,25 @@ export function ContactForm({
       {generalError && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl border border-destructive/30 bg-destructive/10 text-destructive text-xs flex items-start gap-2.5"
+          className="p-3.5 rounded-xl border border-destructive/30 bg-destructive/10 text-destructive text-xs space-y-2"
         >
-          <AlertCircle className="size-4 shrink-0 mt-0.5" />
-          <span>{generalError}</span>
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="size-4 shrink-0 mt-0.5" />
+            <span>{generalError}</span>
+          </div>
+          {siteConfig.hasWhatsApp && siteConfig.defaultWhatsAppUrl && (
+            <div className="pt-0.5 pl-6.5">
+              <a
+                href={siteConfig.defaultWhatsAppUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 font-bold underline hover:opacity-80 transition-opacity"
+              >
+                <WhatsAppIcon className="size-3.5 shrink-0" />
+                <span>Chat directly with us on WhatsApp</span>
+              </a>
+            </div>
+          )}
         </div>
       )}
 

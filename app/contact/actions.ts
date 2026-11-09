@@ -1,6 +1,5 @@
 'use server';
 
-import { z } from 'zod';
 import crypto from 'crypto';
 import { headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
@@ -11,45 +10,14 @@ import { escapeHtml } from '@/lib/security/sanitize';
 import { siteConfig } from '@/lib/site-config';
 import { Resend } from 'resend';
 import { logger } from '@/lib/logger';
+import {
+  contactInquirySchema,
+  type ContactInquiryInput,
+  type ContactActionResult,
+  TOPIC_LABELS,
+} from '@/lib/validations/contact';
 
-export const contactInquirySchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, 'Please enter your name (minimum 2 characters)')
-    .max(100, 'Name must be 100 characters or less'),
-  email: z
-    .string()
-    .trim()
-    .email('Please enter a valid email address')
-    .max(255, 'Email must be 255 characters or less'),
-  topic: z.enum(['billing', 'technical', 'feature_request', 'other'], {
-    message: 'Please select a valid inquiry topic',
-  }),
-  message: z
-    .string()
-    .trim()
-    .min(10, 'Message must be at least 10 characters long')
-    .max(5000, 'Message must be 5000 characters or less'),
-  honeypot: z.string().optional(),
-  turnstileToken: z.string().optional(),
-});
-
-export type ContactInquiryInput = z.infer<typeof contactInquirySchema>;
-
-export interface ContactActionResult {
-  success: boolean;
-  error?: string;
-  fieldErrors?: Record<string, string>;
-  ticketId?: string;
-}
-
-const TOPIC_LABELS: Record<string, string> = {
-  billing: 'Billing & Subscriptions',
-  technical: 'Technical Support',
-  feature_request: 'Feature Request & Feedback',
-  other: 'General Inquiry',
-};
+export type { ContactInquiryInput, ContactActionResult };
 
 /**
  * Server Action: Submit Contact Inquiry
@@ -158,30 +126,45 @@ export async function submitContactInquiryAction(
   }
 
   // 7. Insert inquiry into public.support_inquiries
-  const serviceClient = createServiceClient();
-  const { data: record, error: dbError } = await serviceClient
-    .from('support_inquiries')
-    .insert({
-      user_id: currentUserId,
-      name: cleanName,
-      email: email.toLowerCase().trim(),
-      subject: inquirySubject,
-      message: cleanMessage,
-      status: 'open',
-    })
-    .select('id, created_at')
-    .single();
+  let ticketId: string = crypto.randomUUID();
+  let submissionTimestamp: string = new Date().toISOString();
 
-  if (dbError) {
-    logger.error('Failed to log support inquiry into database', { error: dbError });
-    return {
-      success: false,
-      error: 'Unable to save support inquiry. Please try again or reach out via WhatsApp.',
-    };
+  try {
+    let clientToUse: ReturnType<typeof createServiceClient> | Awaited<ReturnType<typeof createClient>> | null = null;
+    try {
+      clientToUse = createServiceClient();
+    } catch {
+      // If service role secret is unconfigured, fall back to anon server client
+      clientToUse = await createClient();
+    }
+
+    if (clientToUse) {
+      const { data: record, error: dbError } = await clientToUse
+        .from('support_inquiries')
+        .insert({
+          user_id: currentUserId,
+          name: cleanName,
+          email: email.toLowerCase().trim(),
+          subject: inquirySubject,
+          message: cleanMessage,
+          status: 'open',
+        })
+        .select('id, created_at')
+        .single();
+
+      if (record?.id) {
+        ticketId = record.id;
+        submissionTimestamp = record.created_at;
+      } else if (dbError) {
+        logger.warn('Could not insert support inquiry into Supabase, proceeding with notification', {
+          dbErrorCode: dbError.code,
+        });
+      }
+    }
+  } catch (dbEx: unknown) {
+    const msg = dbEx instanceof Error ? dbEx.message : String(dbEx);
+    logger.warn('Database logging skipped for contact inquiry', { error: msg });
   }
-
-  const ticketId = record?.id || crypto.randomUUID();
-  const submissionTimestamp = record?.created_at || new Date().toISOString();
 
   // 8. Email Notifications via Resend
   const resendApiKey = process.env.RESEND_API_KEY;
@@ -304,7 +287,8 @@ export async function submitContactInquiryAction(
       ticketId,
     };
   } catch (err: unknown) {
-    logger.error('Unexpected error in submitContactInquiryAction', { err });
+    const errorMsg = err instanceof Error ? err.message : String(err);
+    logger.error(`Unexpected error in submitContactInquiryAction: ${errorMsg}`);
     return {
       success: false,
       error: 'An unexpected error occurred while sending your message. Please try again or reach out on WhatsApp.',

@@ -88,6 +88,7 @@ export async function updateSession(request: NextRequest) {
     cleanPath === '/terms' ||
     cleanPath === '/privacy' ||
     cleanPath === '/contact' ||
+    cleanPath === '/api/contact' ||
     cleanPath === '/refund-cancellation' ||
     cleanPath === '/design-system' ||
     cleanPath === '/offline';
