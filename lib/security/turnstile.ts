@@ -8,6 +8,22 @@ export interface TurnstileVerificationResult {
 }
 
 /**
+ * Checks whether production Cloudflare Turnstile credentials have been provided.
+ * Returns false if keys are missing, placeholders, or dummy test keys.
+ */
+export function isTurnstileConfigured(): boolean {
+  const secretKey = process.env.TURNSTILE_SECRET_KEY?.trim();
+  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
+  return Boolean(
+    secretKey &&
+    !secretKey.includes('placeholder') &&
+    secretKey !== '1x0000000000000000000000000000000AA' &&
+    siteKey &&
+    siteKey !== '1x00000000000000000000AA'
+  );
+}
+
+/**
  * Verifies a Cloudflare Turnstile captcha token server-side.
  * Adheres to Cloudflare's server-side siteverify specification.
  * Supports Cloudflare's official dummy test tokens in non-production.

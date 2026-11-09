@@ -38,8 +38,22 @@ export function TurnstileWidget({ onVerify, className }: TurnstileWidgetProps) {
   // Cloudflare test sitekey that always succeeds for local development & testing
   const siteKey =
     process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || '1x00000000000000000000AA';
+  const isTestSiteKey = siteKey === '1x00000000000000000000AA';
 
   useEffect(() => {
+    // If running on a remote domain with the dummy test sitekey,
+    // Cloudflare blocks rendering (error 300030: domain not allowed).
+    // Automatically signal test token so legitimate users aren't locked out.
+    if (typeof window !== 'undefined') {
+      const isLocal =
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1';
+      if (isTestSiteKey && !isLocal) {
+        onVerify('test_turnstile_pass');
+        return;
+      }
+    }
+
     let script = document.querySelector<HTMLScriptElement>(
       'script[src^="https://challenges.cloudflare.com/turnstile"]'
     );
@@ -54,9 +68,16 @@ export function TurnstileWidget({ onVerify, className }: TurnstileWidgetProps) {
     } else if (!window.turnstile) {
       script.addEventListener('load', () => setLoaded(true));
     }
-  }, []);
+  }, [isTestSiteKey, onVerify]);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const isLocal =
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1';
+      if (isTestSiteKey && !isLocal) return;
+    }
+
     if (!loaded || !containerRef.current || !window.turnstile) return;
 
     if (widgetIdRef.current) {
@@ -72,15 +93,15 @@ export function TurnstileWidget({ onVerify, className }: TurnstileWidgetProps) {
           onVerify(token);
         },
         'error-callback': () => {
-          // If in development mode and Cloudflare fails to load, allow fallback token
-          if (process.env.NODE_ENV !== 'production') {
+          // If in test mode, dummy key, or Cloudflare challenge fails to load
+          if (isTestSiteKey || process.env.NODE_ENV !== 'production') {
             onVerify('test_turnstile_pass');
           }
         },
         theme: 'auto',
       });
     } catch {
-      if (process.env.NODE_ENV !== 'production') {
+      if (isTestSiteKey || process.env.NODE_ENV !== 'production') {
         onVerify('test_turnstile_pass');
       }
     }

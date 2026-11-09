@@ -1,7 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
-import { verifyTurnstileToken } from './turnstile';
+import { verifyTurnstileToken, isTurnstileConfigured } from './turnstile';
 
 describe('Turnstile Bot Protection Helper', () => {
+  it('detects unconfigured Turnstile when dummy test keys are used', () => {
+    expect(isTurnstileConfigured()).toBe(false);
+  });
+
   it('rejects empty or whitespace-only tokens', async () => {
     const res = await verifyTurnstileToken('');
     expect(res.success).toBe(false);

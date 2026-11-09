@@ -7,7 +7,7 @@ import { createServiceClient } from '@/lib/supabase/service';
 import { logger } from '@/lib/logger';
 import { encrypt, decrypt } from '@/lib/security/encryption';
 import { rateLimitWhatsAppVerification } from '@/lib/security/ratelimit';
-import { verifyTurnstileToken } from '@/lib/security/turnstile';
+import { verifyTurnstileToken, isTurnstileConfigured } from '@/lib/security/turnstile';
 import { logAuditEvent } from '@/lib/audit';
 import { sendSecurityAlert } from '@/lib/security/alerts';
 import {
@@ -77,7 +77,8 @@ export async function startWhatsAppVerificationAction(input: {
     : headerList.get('x-real-ip') || 'unknown';
 
   // 4. Cloudflare Turnstile Bot Protection
-  if (process.env.NODE_ENV === 'production' || input.turnstileToken) {
+  const turnstileConfigured = isTurnstileConfigured();
+  if (turnstileConfigured || input.turnstileToken) {
     const turnstileResult = await verifyTurnstileToken(
       input.turnstileToken || '',
       clientIp
