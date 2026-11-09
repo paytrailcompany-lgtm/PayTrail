@@ -393,7 +393,12 @@ export async function rateLimitWhatsAppVerification(
     number: { max: 3, windowSec: 3600 },
   };
   const cfg = limits[type];
-  return checkRateLimit(`wa_verify:${type}:${key}`, cfg.max, cfg.windowSec, { isSensitive: true });
+  const hasUpstash = Boolean(
+    process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
+  );
+  return checkRateLimit(`wa_verify:${type}:${key}`, cfg.max, cfg.windowSec, {
+    isSensitive: hasUpstash,
+  });
 }
 
 /**
