@@ -82,23 +82,24 @@ export async function updateSession(request: NextRequest) {
   // ----------------------------------------------------------------------------
   // 5. PUBLIC MARKETING, FREE TOOLS, & CREATOR PROFILES (Exact & safe matching)
   // ----------------------------------------------------------------------------
+  const cleanPath = path.replace(/\/+$/, '') || '/';
   const isPublicMarketingPage =
-    path === '/' ||
-    path === '/terms' ||
-    path === '/privacy' ||
-    path === '/contact' ||
-    path === '/refund-cancellation' ||
-    path === '/design-system' ||
-    path === '/offline';
+    cleanPath === '/' ||
+    cleanPath === '/terms' ||
+    cleanPath === '/privacy' ||
+    cleanPath === '/contact' ||
+    cleanPath === '/refund-cancellation' ||
+    cleanPath === '/design-system' ||
+    cleanPath === '/offline';
 
   // Strict prefix check: '/tools' or '/tools/*', never loose partials
-  const isPublicToolRoute = path === '/tools' || path.startsWith('/tools/');
+  const isPublicToolRoute = cleanPath === '/tools' || path.startsWith('/tools/');
 
   // Strict prefix check: '/u/*' or exact '/u', never loose '/users' or '/upgrade'
-  const isPublicCreatorProfile = path === '/u' || path.startsWith('/u/');
+  const isPublicCreatorProfile = cleanPath === '/u' || path.startsWith('/u/');
 
   // Auth callbacks (OAuth & magic links)
-  const isAuthCallback = path === '/callback' || path.startsWith('/auth/callback');
+  const isAuthCallback = cleanPath === '/callback' || path.startsWith('/auth/callback');
 
   if (isPublicMarketingPage || isPublicToolRoute || isPublicCreatorProfile || isAuthCallback) {
     return supabaseResponse;

@@ -66,28 +66,34 @@ export function ContactForm({
     }
 
     startTransition(async () => {
-      const input: ContactInquiryInput = {
-        name,
-        email,
-        topic,
-        message,
-        honeypot,
-        turnstileToken,
-      };
+      try {
+        const input: ContactInquiryInput = {
+          name,
+          email,
+          topic,
+          message,
+          honeypot,
+          turnstileToken,
+        };
 
-      const res = await submitContactInquiryAction(input);
+        const res = await submitContactInquiryAction(input);
 
-      if (!res.success) {
-        if (res.fieldErrors) {
-          setFieldErrors(res.fieldErrors);
+        if (!res.success) {
+          if (res.fieldErrors) {
+            setFieldErrors(res.fieldErrors);
+          }
+          setGeneralError(res.error || 'Failed to submit inquiry. Please try again.');
+          return;
         }
-        setGeneralError(res.error || 'Failed to submit inquiry. Please try again.');
-        return;
-      }
 
-      setSubmittedTicket({ id: res.ticketId || 'PT-' + Date.now().toString(36).toUpperCase() });
-      // Reset form
-      setMessage('');
+        setSubmittedTicket({ id: res.ticketId || 'PT-' + Date.now().toString(36).toUpperCase() });
+        // Reset form
+        setMessage('');
+      } catch (err: unknown) {
+        setGeneralError(
+          'Your browsing session has updated with a new version of the app. Please refresh this page and submit again.'
+        );
+      }
     });
   };
 

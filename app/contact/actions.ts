@@ -6,7 +6,7 @@ import { headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
 import { checkRateLimit } from '@/lib/security/ratelimit';
-import { verifyTurnstileToken } from '@/lib/security/turnstile';
+import { verifyTurnstileToken, isTurnstileConfigured } from '@/lib/security/turnstile';
 import { escapeHtml } from '@/lib/security/sanitize';
 import { siteConfig } from '@/lib/site-config';
 import { Resend } from 'resend';
@@ -67,70 +67,75 @@ const TOPIC_LABELS: Record<string, string> = {
 export async function submitContactInquiryAction(
   rawInput: ContactInquiryInput
 ): Promise<ContactActionResult> {
-  // 1. Zod Validation
-  const parsed = contactInquirySchema.safeParse(rawInput);
-  if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const field = issue.path[0] as string;
-      if (field && !fieldErrors[field]) {
-        fieldErrors[field] = issue.message;
+  try {
+    // 1. Zod Validation
+    const parsed = contactInquirySchema.safeParse(rawInput);
+    if (!parsed.success) {
+      const fieldErrors: Record<string, string> = {};
+      for (const issue of parsed.error.issues) {
+        const field = issue.path[0] as string;
+        if (field && !fieldErrors[field]) {
+          fieldErrors[field] = issue.message;
+        }
       }
-    }
-    return {
-      success: false,
-      error: 'Please correct the highlighted fields.',
-      fieldErrors,
-    };
-  }
-
-  const { name, email, topic, message, honeypot, turnstileToken } = parsed.data;
-
-  // 2. Anti-Spam Honeypot: if filled, bots fall into the trap.
-  // Silently return success without saving or emailing.
-  if (honeypot && honeypot.trim().length > 0) {
-    logger.warn('Contact form honeypot triggered by bot', { honeypot });
-    return { success: true };
-  }
-
-  // Extract client IP
-  const headerList = await headers();
-  const forwardedFor = headerList.get('x-forwarded-for');
-  const remoteIp = forwardedFor
-    ? forwardedFor.split(',')[0].trim()
-    : headerList.get('x-real-ip') || '127.0.0.1';
-
-  // 3. Cloudflare Turnstile Bot Protection
-  // Fail-open in dev/test if unconfigured, but enforced in production
-  if (process.env.NODE_ENV === 'production' || turnstileToken) {
-    const turnstileResult = await verifyTurnstileToken(turnstileToken || '', remoteIp);
-    if (!turnstileResult.success) {
       return {
         success: false,
-        error: 'Bot verification failed. Please complete the security challenge.',
+        error: 'Please correct the highlighted fields.',
+        fieldErrors,
       };
     }
-  }
 
-  // 4. Dual Rate Limiting (5 per IP / hr, 3 per email / hr)
-  const ipHash = crypto.createHash('sha256').update(remoteIp).digest('hex').substring(0, 16);
-  const emailHash = crypto.createHash('sha256').update(email.toLowerCase()).digest('hex').substring(0, 16);
+    const { name, email, topic, message, honeypot, turnstileToken } = parsed.data;
 
-  const ipLimit = await checkRateLimit(`inquiry_ip:${ipHash}`, 5, 3600, { isSensitive: true });
-  if (!ipLimit.success) {
-    return {
-      success: false,
-      error: 'Too many requests from your connection. Please wait before submitting another message.',
-    };
-  }
+    // 2. Anti-Spam Honeypot: if filled, bots fall into the trap.
+    // Silently return success without saving or emailing.
+    if (honeypot && honeypot.trim().length > 0) {
+      logger.warn('Contact form honeypot triggered by bot', { honeypot });
+      return { success: true };
+    }
 
-  const emailLimit = await checkRateLimit(`inquiry_email:${emailHash}`, 3, 3600, { isSensitive: true });
-  if (!emailLimit.success) {
-    return {
-      success: false,
-      error: 'Too many support requests submitted for this email address. Please allow our team time to reply.',
-    };
-  }
+    // Extract client IP
+    const headerList = await headers();
+    const forwardedFor = headerList.get('x-forwarded-for');
+    const remoteIp = forwardedFor
+      ? forwardedFor.split(',')[0].trim()
+      : headerList.get('x-real-ip') || '127.0.0.1';
+
+    // 3. Cloudflare Turnstile Bot Protection
+    const turnstileConfigured = isTurnstileConfigured();
+    if (turnstileConfigured || turnstileToken) {
+      const turnstileResult = await verifyTurnstileToken(turnstileToken || '', remoteIp);
+      if (!turnstileResult.success) {
+        return {
+          success: false,
+          error: 'Bot verification failed. Please complete the security challenge.',
+        };
+      }
+    }
+
+    // 4. Dual Rate Limiting (5 per IP / hr, 3 per email / hr)
+    const ipHash = crypto.createHash('sha256').update(remoteIp).digest('hex').substring(0, 16);
+    const emailHash = crypto.createHash('sha256').update(email.toLowerCase()).digest('hex').substring(0, 16);
+
+    const hasUpstash = Boolean(
+      process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
+    );
+
+    const ipLimit = await checkRateLimit(`inquiry_ip:${ipHash}`, 5, 3600, { isSensitive: hasUpstash });
+    if (!ipLimit.success) {
+      return {
+        success: false,
+        error: 'Too many requests from your connection. Please wait before submitting another message.',
+      };
+    }
+
+    const emailLimit = await checkRateLimit(`inquiry_email:${emailHash}`, 3, 3600, { isSensitive: hasUpstash });
+    if (!emailLimit.success) {
+      return {
+        success: false,
+        error: 'Too many support requests submitted for this email address. Please allow our team time to reply.',
+      };
+    }
 
   // 5. Input Sanitization
   const cleanName = escapeHtml(name.trim());
@@ -294,8 +299,15 @@ export async function submitContactInquiryAction(
     }
   }
 
-  return {
-    success: true,
-    ticketId,
-  };
+    return {
+      success: true,
+      ticketId,
+    };
+  } catch (err: unknown) {
+    logger.error('Unexpected error in submitContactInquiryAction', { err });
+    return {
+      success: false,
+      error: 'An unexpected error occurred while sending your message. Please try again or reach out on WhatsApp.',
+    };
+  }
 }

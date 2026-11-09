@@ -56,6 +56,7 @@ vi.mock('@/lib/security/ratelimit', () => ({
 const mockVerifyTurnstile = vi.fn();
 vi.mock('@/lib/security/turnstile', () => ({
   verifyTurnstileToken: (...args: unknown[]) => mockVerifyTurnstile(...args),
+  isTurnstileConfigured: () => true,
 }));
 
 // Mock Resend
