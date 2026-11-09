@@ -25,6 +25,8 @@ const rawSiteConfigSchema = z.object({
   youtubeUrl: z.string().url().or(z.literal('')).default(''),
   xUrl: z.string().url().or(z.literal('')).default(''),
   linkedinUrl: z.string().url().or(z.literal('')).default(''),
+  facebookUrl: z.string().url().or(z.literal('')).default(''),
+  redditUrl: z.string().url().or(z.literal('')).default(''),
   businessAddress: z.string().default(''),
   gstin: z.string().default(''),
   grievanceOfficerName: z.string().default(''),
@@ -80,6 +82,18 @@ export function deriveInstagramHandle(url?: string | null): string {
 }
 
 /**
+ * Normalizes web URLs by ensuring an https:// protocol prefix.
+ * e.g. www.linkedin.com/in/... -> https://www.linkedin.com/in/...
+ */
+export function normalizeWebUrl(url?: string | null): string {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
+/**
  * Builds an official WhatsApp Click-to-Chat URL
  * Format: https://wa.me/<number>?text=<encoded_message>
  */
@@ -120,13 +134,17 @@ const rawValues = {
     process.env.NEXT_PUBLIC_RESPONSE_TIME_NOTE?.trim() ||
     'We reply within 1 to 2 business days',
   instagramUrl:
-    process.env.NEXT_PUBLIC_INSTAGRAM_URL?.trim() || '',
+    normalizeWebUrl(process.env.NEXT_PUBLIC_INSTAGRAM_URL),
   youtubeUrl:
-    process.env.NEXT_PUBLIC_YOUTUBE_URL?.trim() || '',
+    normalizeWebUrl(process.env.NEXT_PUBLIC_YOUTUBE_URL),
   xUrl:
-    (process.env.NEXT_PUBLIC_X_URL || process.env.NEXT_PUBLIC_TWITTER_URL)?.trim() || '',
+    normalizeWebUrl(process.env.NEXT_PUBLIC_X_URL || process.env.NEXT_PUBLIC_TWITTER_URL),
   linkedinUrl:
-    process.env.NEXT_PUBLIC_LINKEDIN_URL?.trim() || '',
+    normalizeWebUrl(process.env.NEXT_PUBLIC_LINKEDIN_URL),
+  facebookUrl:
+    normalizeWebUrl(process.env.NEXT_PUBLIC_FACEBOOK_URL),
+  redditUrl:
+    normalizeWebUrl(process.env.NEXT_PUBLIC_REDDIT_URL),
   businessAddress:
     process.env.NEXT_PUBLIC_BUSINESS_ADDRESS?.trim() || '',
   gstin:
@@ -155,8 +173,15 @@ export const siteConfig = {
   hasYouTube: Boolean(parsed.youtubeUrl),
   hasX: Boolean(parsed.xUrl),
   hasLinkedIn: Boolean(parsed.linkedinUrl),
+  hasFacebook: Boolean(parsed.facebookUrl),
+  hasReddit: Boolean(parsed.redditUrl),
   hasSocials: Boolean(
-    parsed.instagramUrl || parsed.youtubeUrl || parsed.xUrl || parsed.linkedinUrl
+    parsed.instagramUrl ||
+      parsed.youtubeUrl ||
+      parsed.xUrl ||
+      parsed.linkedinUrl ||
+      parsed.facebookUrl ||
+      parsed.redditUrl
   ),
   hasAddress: Boolean(parsed.businessAddress),
   hasGstin: Boolean(parsed.gstin),

@@ -4,6 +4,7 @@ import {
   normalizePhoneDigits,
   deriveInstagramHandle,
   getWhatsAppChatUrl,
+  normalizeWebUrl,
 } from './site-config';
 
 describe('siteConfig and contact helpers', () => {
@@ -23,6 +24,20 @@ describe('siteConfig and contact helpers', () => {
       expect(normalizePhoneDigits('14155552671')).toBe('14155552671');
       expect(normalizePhoneDigits(null)).toBe('');
       expect(normalizePhoneDigits(undefined)).toBe('');
+    });
+  });
+
+  describe('normalizeWebUrl', () => {
+    it('prepends https:// when missing from web URLs', () => {
+      expect(normalizeWebUrl('www.linkedin.com/in/paytrail-company')).toBe('https://www.linkedin.com/in/paytrail-company');
+      expect(normalizeWebUrl('facebook.com/paytrailcompany')).toBe('https://facebook.com/paytrailcompany');
+      expect(normalizeWebUrl('https://x.com/paytrailcompany')).toBe('https://x.com/paytrailcompany');
+    });
+
+    it('returns empty string for null, undefined, or empty values', () => {
+      expect(normalizeWebUrl(null)).toBe('');
+      expect(normalizeWebUrl(undefined)).toBe('');
+      expect(normalizeWebUrl('')).toBe('');
     });
   });
 
@@ -67,6 +82,10 @@ describe('siteConfig and contact helpers', () => {
       expect(typeof siteConfig.hasSupportEmail).toBe('boolean');
       expect(typeof siteConfig.hasWhatsApp).toBe('boolean');
       expect(typeof siteConfig.hasInstagram).toBe('boolean');
+      expect(typeof siteConfig.hasX).toBe('boolean');
+      expect(typeof siteConfig.hasLinkedIn).toBe('boolean');
+      expect(typeof siteConfig.hasFacebook).toBe('boolean');
+      expect(typeof siteConfig.hasReddit).toBe('boolean');
       expect(typeof siteConfig.hasSocials).toBe('boolean');
     });
 

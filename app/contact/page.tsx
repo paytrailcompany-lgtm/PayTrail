@@ -21,6 +21,8 @@ import {
   YouTubeIcon,
   XIcon,
   LinkedInIcon,
+  FacebookIcon,
+  RedditIcon,
 } from '@/components/shared/social-icons';
 import { siteConfig } from '@/lib/site-config';
 import { createClient } from '@/lib/supabase/server';
@@ -235,6 +237,30 @@ export default async function ContactPage() {
                         aria-label="LinkedIn"
                       >
                         <LinkedInIcon className="size-4" />
+                      </a>
+                    )}
+                    {siteConfig.hasFacebook && (
+                      <a
+                        href={siteConfig.facebookUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-2 rounded-lg border border-border bg-background hover:border-brand hover:text-brand text-muted-foreground transition-colors"
+                        title="Facebook"
+                        aria-label="Facebook"
+                      >
+                        <FacebookIcon className="size-4" />
+                      </a>
+                    )}
+                    {siteConfig.hasReddit && (
+                      <a
+                        href={siteConfig.redditUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-2 rounded-lg border border-border bg-background hover:border-brand hover:text-brand text-muted-foreground transition-colors"
+                        title="Reddit"
+                        aria-label="Reddit"
+                      >
+                        <RedditIcon className="size-4" />
                       </a>
                     )}
                   </div>

@@ -76,6 +76,8 @@ export default async function RootLayout({
     siteConfig.youtubeUrl,
     siteConfig.xUrl,
     siteConfig.linkedinUrl,
+    siteConfig.facebookUrl,
+    siteConfig.redditUrl,
   ].filter(Boolean);
 
   const organizationJsonLd = {

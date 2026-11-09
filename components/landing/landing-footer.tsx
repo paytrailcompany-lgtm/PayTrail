@@ -21,6 +21,8 @@ import {
   YouTubeIcon,
   XIcon,
   LinkedInIcon,
+  FacebookIcon,
+  RedditIcon,
 } from '@/components/shared/social-icons';
 
 export function LandingFooter() {
@@ -328,6 +330,30 @@ export function LandingFooter() {
                         aria-label="PayTrail on LinkedIn"
                       >
                         <LinkedInIcon className="size-4" />
+                      </a>
+                    )}
+                    {siteConfig.hasFacebook && (
+                      <a
+                        href={siteConfig.facebookUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-2 rounded-lg border border-border bg-card hover:border-brand hover:text-brand text-muted-foreground transition-colors"
+                        title="PayTrail on Facebook"
+                        aria-label="PayTrail on Facebook"
+                      >
+                        <FacebookIcon className="size-4" />
+                      </a>
+                    )}
+                    {siteConfig.hasReddit && (
+                      <a
+                        href={siteConfig.redditUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-2 rounded-lg border border-border bg-card hover:border-brand hover:text-brand text-muted-foreground transition-colors"
+                        title="PayTrail on Reddit"
+                        aria-label="PayTrail on Reddit"
+                      >
+                        <RedditIcon className="size-4" />
                       </a>
                     )}
                   </div>
