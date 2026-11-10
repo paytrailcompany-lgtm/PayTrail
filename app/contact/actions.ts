@@ -167,39 +167,62 @@ export async function submitContactInquiryAction(
   }
 
   // 8. Email Notifications via Resend
-  const resendApiKey = process.env.RESEND_API_KEY;
+  const resendApiKey = process.env.RESEND_API_KEY?.trim();
   const fromEmail =
-    process.env.RESEND_FROM_EMAIL || 'PayTrail Support <billing@notifications.paytrail.today>';
+    process.env.RESEND_FROM_EMAIL?.trim() || 'PayTrail Support <onboarding@resend.dev>';
   const ownerNotifyEmail =
-    process.env.OWNER_NOTIFY_EMAIL || process.env.OWNER_EMAIL;
+    process.env.OWNER_NOTIFY_EMAIL?.trim() ||
+    process.env.OWNER_EMAIL?.trim() ||
+    siteConfig.supportEmail;
 
   if (resendApiKey && !resendApiKey.includes('placeholder')) {
     try {
       const resend = new Resend(resendApiKey);
 
+      const sendWithFallback = async (
+        payload: Parameters<typeof resend.emails.send>[0],
+        label: string
+      ) => {
+        const res = await resend.emails.send(payload);
+        if (res?.error) {
+          logger.warn(`Resend ${label} failed with sender ${payload.from}: ${res.error.message}`);
+          const sandboxFrom = 'PayTrail Support <onboarding@resend.dev>';
+          if (payload.from !== sandboxFrom) {
+            const retryRes = await resend.emails.send({
+              ...payload,
+              from: sandboxFrom,
+            });
+            if (retryRes?.error) {
+              logger.error(`Resend ${label} fallback also failed: ${retryRes.error.message}`);
+            }
+          }
+        }
+      };
+
       // A. Alert Owner of new inquiry
       if (ownerNotifyEmail) {
-        await resend.emails.send({
-          from: fromEmail,
-          to: [ownerNotifyEmail],
-          replyTo: email, // Owner can hit reply in inbox to contact submitter directly
-          subject: `[PayTrail Support] [${topicLabel}] ${cleanName}`,
-          text: [
-            `New Support Inquiry Received:`,
-            `----------------------------------------`,
-            `Ticket ID: ${ticketId}`,
-            `Name: ${cleanName}`,
-            `Email: ${email}`,
-            `Topic: ${topicLabel}`,
-            `Submitted At: ${submissionTimestamp}`,
-            `User ID: ${currentUserId || 'Visitor (Logged out)'}`,
-            `----------------------------------------`,
-            `Message:`,
-            cleanMessage,
-            `----------------------------------------`,
-            `Reply directly to this email or manage in owner inbox at /admin/support`,
-          ].join('\n'),
-          html: `
+        await sendWithFallback(
+          {
+            from: fromEmail,
+            to: [ownerNotifyEmail],
+            replyTo: email, // Owner can hit reply in inbox to contact submitter directly
+            subject: `[PayTrail Support] [${topicLabel}] ${cleanName}`,
+            text: [
+              `New Support Inquiry Received:`,
+              `----------------------------------------`,
+              `Ticket ID: ${ticketId}`,
+              `Name: ${cleanName}`,
+              `Email: ${email}`,
+              `Topic: ${topicLabel}`,
+              `Submitted At: ${submissionTimestamp}`,
+              `User ID: ${currentUserId || 'Visitor (Logged out)'}`,
+              `----------------------------------------`,
+              `Message:`,
+              cleanMessage,
+              `----------------------------------------`,
+              `Reply directly to this email or manage in owner inbox at /admin/support`,
+            ].join('\n'),
+            html: `
             <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #111;">
               <div style="border-bottom: 2px solid #FF5A1F; padding-bottom: 12px; margin-bottom: 20px;">
                 <h2 style="margin: 0; color: #111; font-size: 20px;">New Support Inquiry</h2>
@@ -224,31 +247,34 @@ export async function submitContactInquiryAction(
               </p>
             </div>
           `,
-        });
+          },
+          'owner-alert'
+        );
       }
 
       // B. Auto-reply confirmation to submitter
-      await resend.emails.send({
-        from: fromEmail,
-        to: [email],
-        replyTo: siteConfig.supportEmail || undefined,
-        subject: `We've received your message — ${siteConfig.productName} Support`,
-        text: [
-          `Hi ${cleanName},`,
-          ``,
-          `Thank you for contacting ${siteConfig.productName}. We have received your inquiry regarding "${topicLabel}".`,
-          ``,
-          `Ticket ID: ${ticketId}`,
-          `Response Time: ${siteConfig.responseTimeNote}`,
-          `Support Hours: ${siteConfig.supportHours}`,
-          ``,
-          `Our support team is reviewing your message and will get back to you shortly.`,
-          ``,
-          `Best regards,`,
-          `${siteConfig.productName} Support Team`,
-          siteConfig.businessName,
-        ].join('\n'),
-        html: `
+      await sendWithFallback(
+        {
+          from: fromEmail,
+          to: [email],
+          replyTo: siteConfig.supportEmail || undefined,
+          subject: `We've received your message — ${siteConfig.productName} Support`,
+          text: [
+            `Hi ${cleanName},`,
+            ``,
+            `Thank you for contacting ${siteConfig.productName}. We have received your inquiry regarding "${topicLabel}".`,
+            ``,
+            `Ticket ID: ${ticketId}`,
+            `Response Time: ${siteConfig.responseTimeNote}`,
+            `Support Hours: ${siteConfig.supportHours}`,
+            ``,
+            `Our support team is reviewing your message and will get back to you shortly.`,
+            ``,
+            `Best regards,`,
+            `${siteConfig.productName} Support Team`,
+            siteConfig.businessName,
+          ].join('\n'),
+          html: `
           <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #111;">
             <h2 style="color: #FF5A1F; margin-top: 0;">We've received your message</h2>
             <p style="font-size: 14px; line-height: 1.6;">Hi ${cleanName},</p>
@@ -273,11 +299,12 @@ export async function submitContactInquiryAction(
             </p>
           </div>
         `,
-      });
+        },
+        'submitter-receipt'
+      );
     } catch (emailErr) {
-      logger.error('Failed to dispatch contact inquiry emails via Resend', {
-        error: emailErr,
-      });
+      const emailErrMsg = emailErr instanceof Error ? emailErr.message : String(emailErr);
+      logger.error(`Failed to dispatch contact inquiry emails via Resend: ${emailErrMsg}`);
       // Do not fail the submission if email dispatch fails, since the inquiry is already safely saved in DB
     }
   }

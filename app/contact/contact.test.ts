@@ -246,5 +246,31 @@ describe('Contact Form & Support Desk (Step 2)', () => {
         })
       );
     });
+
+    it('retries with onboarding@resend.dev if primary domain sender is rejected by Resend', async () => {
+      mockSendEmail
+        .mockResolvedValueOnce({ data: null, error: { message: 'The notifications.paytrail.today domain is not verified.' } })
+        .mockResolvedValueOnce({ data: { id: 'msg_retry_owner' }, error: null })
+        .mockResolvedValueOnce({ data: null, error: { message: 'The notifications.paytrail.today domain is not verified.' } })
+        .mockResolvedValueOnce({ data: { id: 'msg_retry_user' }, error: null });
+
+      const res = await submitContactInquiryAction({
+        name: 'Aarav Patel',
+        email: 'aarav@creator.in',
+        topic: 'technical',
+        message: 'Testing fallback sender retry when domain is not yet verified.',
+        turnstileToken: 'test_turnstile_pass',
+      });
+
+      expect(res.success).toBe(true);
+      expect(mockSendEmail).toHaveBeenCalledTimes(4);
+      expect(mockSendEmail).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          from: 'PayTrail Support <onboarding@resend.dev>',
+          to: ['owner@paytrail.in'],
+        })
+      );
+    });
   });
 });
