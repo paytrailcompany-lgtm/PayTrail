@@ -49,7 +49,7 @@ function parseKeyMaterial(rawKey: string): Buffer {
 }
 
 function getEncryptionKey(): Buffer {
-  const envKey = process.env.ENCRYPTION_KEY?.trim();
+  const envKey = process.env.ENCRYPTION_KEY?.trim() || process.env.NEW_KEY?.trim();
 
   if (!envKey) {
     throw new Error(

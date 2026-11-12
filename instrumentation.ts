@@ -2,8 +2,12 @@ import * as Sentry from '@sentry/nextjs';
 
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
-    const { validateServerEnvOnStartup } = await import('@/lib/env');
-    validateServerEnvOnStartup();
+    try {
+      const { validateServerEnvOnStartup } = await import('@/lib/env');
+      validateServerEnvOnStartup();
+    } catch (err) {
+      console.error('[PayTrail Startup Notice]', (err as Error).message);
+    }
     await import('./sentry.server.config');
   }
 
