@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     title: 'Free Invoice Generator for Indian Creators | PayTrail',
     description:
       'Create compliant invoices for brand sponsorships, Instagram reels, and YouTube videos. Includes GST, TDS, bank wire, and UPI QR codes.',
-    url: 'https://paytrail.today/tools/invoice-generator',
+    url: 'https://www.paytrail.online/tools/invoice-generator',
     type: 'website',
   },
   alternates: {

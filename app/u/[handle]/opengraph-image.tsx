@@ -135,7 +135,7 @@ export default async function Image({ params }: Props) {
           </div>
 
           <div style={{ fontSize: '16px', color: '#71717A', fontWeight: 700 }}>
-            paytrail.today/u/{cleanHandle}
+            paytrail.online/u/{cleanHandle}
           </div>
         </div>
       </div>

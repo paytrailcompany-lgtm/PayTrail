@@ -229,7 +229,7 @@ export async function sendAdminSecurityAlert(payload: AdminAlertPayload): Promis
   if (ownerEmail && resendApiKey && !resendApiKey.includes('placeholder')) {
     try {
       const resend = new Resend(resendApiKey);
-      const fromEmail = process.env.RESEND_FROM_EMAIL || 'PayTrail Security <notifications@paytrail.in>';
+      const fromEmail = process.env.RESEND_FROM_EMAIL || 'PayTrail Security <notifications@paytrail.online>';
       const emailContent = buildAdminAlertEmailHtml(payload, summaryCount);
 
       const res = await resend.emails.send({

@@ -511,7 +511,7 @@ export async function POST(request: NextRequest) {
             .eq('user_id', sub.user_id)
             .maybeSingle();
 
-          const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://paytrail.in';
+          const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.paytrail.online';
 
           if (billingProfile) {
             await sendPaymentFailedEmail({

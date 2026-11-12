@@ -43,7 +43,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     openGraph: {
       title,
       description,
-      url: `https://paytrail.today/u/${page.handle}`,
+      url: `https://www.paytrail.online/u/${page.handle}`,
       type: 'profile',
     },
     alternates: {

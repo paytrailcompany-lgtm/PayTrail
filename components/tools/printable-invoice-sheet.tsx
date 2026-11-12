@@ -373,7 +373,7 @@ export function PrintableInvoiceSheet({ data, className }: PrintableInvoiceSheet
         <div className="flex items-center gap-1.5 font-mono">
           <span>Created with</span>
           <Link
-            href="https://paytrail.in/signup"
+            href="https://www.paytrail.online/signup"
             target="_blank"
             rel="noopener noreferrer"
             className="font-bold text-zinc-900 hover:text-brand hover:underline"

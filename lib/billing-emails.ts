@@ -109,7 +109,7 @@ export async function sendCustomerWelcomeEmail(
   }
 
   const plan = PRICING_PLANS[params.planId];
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://paytrail.in';
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.paytrail.online';
   const amountRupees = (params.amountPaise / 100).toLocaleString('en-IN');
   const safeName = escapeHtml(params.customerName);
   const safePlan = escapeHtml(plan.name);
@@ -248,7 +248,7 @@ export async function sendOwnerSubscriberAlert(
     return { success: true };
   }
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://paytrail.in';
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.paytrail.online';
   const plan = PRICING_PLANS[params.planId];
   const amountRupees = (params.amountPaise / 100).toLocaleString('en-IN');
   const subject = `[New Subscriber] ${params.customerName} - PayTrail ${plan.name} (₹${amountRupees})`;
@@ -426,7 +426,7 @@ async function dispatchEmail(params: {
   idempotencyKey: string;
 }): Promise<EmailDispatchResult> {
   const apiKey = process.env.RESEND_API_KEY;
-  const fromEmail = process.env.RESEND_FROM_EMAIL || 'PayTrail Billing <billing@notifications.paytrail.in>';
+  const fromEmail = process.env.RESEND_FROM_EMAIL || 'PayTrail Billing <billing@notifications.paytrail.online>';
 
   const isMock = !apiKey || apiKey.includes('placeholder') || apiKey.includes('test');
 

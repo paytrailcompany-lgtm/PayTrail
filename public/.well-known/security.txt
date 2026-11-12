@@ -1,12 +1,12 @@
 # PayTrail Security Contact and Responsible Disclosure Policy
 # RFC 9116 Compliant: https://www.rfc-editor.org/rfc/rfc9116
 
-Contact: mailto:security@paytrail.in
-Contact: https://paytrail.in/security
-Encryption: https://paytrail.in/.well-known/pgp-key.txt
-Acknowledgments: https://paytrail.in/security#acknowledgments
-Policy: https://paytrail.in/security
+Contact: mailto:security@paytrail.online
+Contact: https://www.paytrail.online/security
+Encryption: https://www.paytrail.online/.well-known/pgp-key.txt
+Acknowledgments: https://www.paytrail.online/security#acknowledgments
+Policy: https://www.paytrail.online/security
 Preferred-Languages: en, hi
-Canonical: https://paytrail.in/.well-known/security.txt
+Canonical: https://www.paytrail.online/.well-known/security.txt
 Expires: 2027-11-04T00:00:00.000Z
 

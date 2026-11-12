@@ -77,8 +77,8 @@ export function buildReminderEmailHtml(params: EmailReminderParams): {
     daysDiff: milestone.daysDiff,
   });
 
-  const rawAppUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://paytrail.today';
-  const appUrl = sanitizeHttpUrl(rawAppUrl) || 'https://paytrail.today';
+  const rawAppUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.paytrail.online';
+  const appUrl = sanitizeHttpUrl(rawAppUrl) || 'https://www.paytrail.online';
   const invoiceUrl = invoice ? `${appUrl}/invoices/${encodeURIComponent(invoice.id)}` : null;
   const safeInvoiceUrlHtml = invoiceUrl ? escapeHtml(invoiceUrl) : null;
 
@@ -359,7 +359,7 @@ export async function sendWorkInquiryEmail(
   params: WorkInquiryEmailParams
 ): Promise<EmailSendResult> {
   const apiKey = process.env.RESEND_API_KEY;
-  const fromEmail = process.env.RESEND_FROM_EMAIL || 'PayTrail Inquiries <notifications@paytrail.today>';
+  const fromEmail = process.env.RESEND_FROM_EMAIL || 'PayTrail Inquiries <notifications@paytrail.online>';
 
   const budgetLine = params.budgetINR
     ? `<p><strong>Proposed Budget:</strong> ₹${params.budgetINR.toLocaleString('en-IN')}</p>`
@@ -474,15 +474,15 @@ export async function sendBrandPortalNotificationEmail(
   params: BrandPortalNotificationParams
 ): Promise<EmailSendResult> {
   const apiKey = process.env.RESEND_API_KEY;
-  const fromEmail = process.env.RESEND_FROM_EMAIL || 'PayTrail <notifications@paytrail.today>';
+  const fromEmail = process.env.RESEND_FROM_EMAIL || 'PayTrail <notifications@paytrail.online>';
 
   let subject = '';
   let heading = '';
   let badgeText = '';
   let bodyContent = '';
 
-  const rawAppUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://paytrail.today';
-  const appUrl = sanitizeHttpUrl(rawAppUrl) || 'https://paytrail.today';
+  const rawAppUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.paytrail.online';
+  const appUrl = sanitizeHttpUrl(rawAppUrl) || 'https://www.paytrail.online';
   const invoiceUrl = `${appUrl}/invoices/${encodeURIComponent(params.invoiceId)}`;
   const safeInvoiceUrlHtml = escapeHtml(invoiceUrl);
 

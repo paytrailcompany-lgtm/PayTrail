@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     title: 'Free Creator Finance Tools | PayTrail',
     description:
       'Generate GST/TDS invoices with UPI QR codes, calculate Section 194J/194C TDS deductions, and compute late fee interest for brand deals.',
-    url: 'https://paytrail.today/tools',
+    url: 'https://www.paytrail.online/tools',
     type: 'website',
   },
   alternates: {

@@ -72,7 +72,7 @@ const FAQS: FAQItem[] = [
   {
     category: 'support',
     question: 'How do I contact PayTrail customer support?',
-    answer: `You can reach our team directly via email at ${siteConfig.supportEmail || 'support@notifications.paytrail.today'}, message us on WhatsApp, or submit a request through our Contact page (/contact). Our support desk operates ${siteConfig.supportHours}, and ${siteConfig.responseTimeNote.toLowerCase()}.`,
+    answer: `You can reach our team directly via email at ${siteConfig.supportEmail || 'support@notifications.paytrail.online'}, message us on WhatsApp, or submit a request through our Contact page (/contact). Our support desk operates ${siteConfig.supportHours}, and ${siteConfig.responseTimeNote.toLowerCase()}.`,
   },
 ];
 

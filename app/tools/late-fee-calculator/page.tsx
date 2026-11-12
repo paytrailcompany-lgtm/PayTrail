@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     title: 'Late Fee & Interest Calculator for Creators | PayTrail',
     description:
       'Compute statutory or contractual interest on delayed brand sponsorships and get copy-paste reminder messages.',
-    url: 'https://paytrail.today/tools/late-fee-calculator',
+    url: 'https://www.paytrail.online/tools/late-fee-calculator',
     type: 'website',
   },
   alternates: {

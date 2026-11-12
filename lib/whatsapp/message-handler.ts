@@ -70,9 +70,10 @@ export async function processIncomingWhatsAppMessage(
 
   // 2. Handle Unlinked / Unverified Phone Numbers
   if (!account || !account.is_verified) {
+    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.paytrail.online').replace(/\/$/, '');
     await sendWhatsAppTextMessage(
       phone,
-      `👋 Welcome to PayTrail!\n\nThis WhatsApp number is not yet linked to an active creator account.\n\nTo log brand deals using voice notes, please link your phone number in Settings:\nhttps://paytrail.today/settings/whatsapp`
+      `👋 Welcome to PayTrail!\n\nThis WhatsApp number is not yet linked to an active creator account.\n\nTo log brand deals using voice notes, please link your phone number in Settings:\n${appUrl}/settings/whatsapp`
     );
     return { success: true, action: 'unlinked_notice_sent' };
   }
@@ -161,7 +162,7 @@ export async function processIncomingWhatsAppMessage(
   const planId = normalizePlanId(profile?.plan);
   const planLimits = PRICING_PLANS[planId].limits;
   const quota = planLimits.whatsappVoiceDealsPerMonth;
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://paytrail.today';
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.paytrail.online';
 
   if (quota <= 0) {
     await sendWhatsAppTextMessage(
@@ -424,9 +425,10 @@ async function handleSessionDecision(params: {
     })
     .eq('id', sessionId);
 
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.paytrail.online').replace(/\/$/, '');
   await sendWhatsAppTextMessage(
     phone,
-    `🎉 Deal created successfully as Draft!\n\nView and manage it on your dashboard:\nhttps://paytrail.today/deals/${deal.id}`
+    `🎉 Deal created successfully as Draft!\n\nView and manage it on your dashboard:\n${appUrl}/deals/${deal.id}`
   );
 
   return { success: true, action: 'deal_created' };

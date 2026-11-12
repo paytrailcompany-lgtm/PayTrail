@@ -278,7 +278,7 @@ export async function replyToSupportInquiryAction(
 
   // Dispatch email via Resend from configurable domain
   const resendApiKey = process.env.RESEND_API_KEY;
-  const fromEmail = process.env.SUPPORT_REPLY_EMAIL || process.env.RESEND_FROM_EMAIL || 'PayTrail Support <billing@notifications.paytrail.today>';
+  const fromEmail = process.env.SUPPORT_REPLY_EMAIL || process.env.RESEND_FROM_EMAIL || 'PayTrail Support <billing@notifications.paytrail.online>';
   const replyToEmail = siteConfig.supportEmail || undefined;
 
   if (resendApiKey && !resendApiKey.includes('placeholder')) {

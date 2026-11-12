@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     title: 'Creator TDS & Take-Home Calculator | PayTrail',
     description:
       'Find out how much money will hit your bank account after TDS and GST. Compliant with CBDT Circular 23/2017.',
-    url: 'https://paytrail.today/tools/tds-calculator',
+    url: 'https://www.paytrail.online/tools/tds-calculator',
     type: 'website',
   },
   alternates: {

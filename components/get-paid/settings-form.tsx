@@ -146,7 +146,7 @@ export function GetPaidSettingsForm({
   };
 
   const handleCopyPublicUrl = () => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://paytrail.today';
+    const origin = typeof window !== 'undefined' ? window.location.origin : (process.env.NEXT_PUBLIC_APP_URL || 'https://www.paytrail.online');
     navigator.clipboard.writeText(`${origin}/u/${handle}`);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
@@ -306,7 +306,7 @@ export function GetPaidSettingsForm({
           </label>
           <div className="relative">
             <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-sm font-bold text-muted-foreground">
-              paytrail.today/u/
+              paytrail.online/u/
             </span>
             <Input
               value={handle}
@@ -316,7 +316,7 @@ export function GetPaidSettingsForm({
               }}
               onBlur={handleHandleBlur}
               placeholder="yourname"
-              className="pl-36 font-mono text-sm font-bold"
+              className="pl-[148px] font-mono text-sm font-bold"
             />
           </div>
 

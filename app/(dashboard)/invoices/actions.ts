@@ -346,9 +346,11 @@ export async function generateInvoicePortalLinkAction(invoiceId: string): Promis
 
   revalidatePath(`/invoices/${invoiceId}`);
 
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.paytrail.online').replace(/\/$/, '');
+
   return {
     success: true,
-    portalUrl: `https://paytrail.today/portal/${rawToken}`,
+    portalUrl: `${appUrl}/portal/${rawToken}`,
     expiresAt,
   };
 }

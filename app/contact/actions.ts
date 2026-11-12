@@ -244,7 +244,7 @@ export async function submitContactInquiryAction(
               </div>
 
               <p style="font-size: 12px; color: #888; border-top: 1px solid #eee; padding-top: 16px;">
-                You can reply directly to this email to reach <strong>${cleanEmailHtml}</strong>, or view all inquiries in your <a href="https://paytrail.today/admin/support" style="color: #FF5A1F;">Owner Support Desk</a>.
+                You can reply directly to this email to reach <strong>${cleanEmailHtml}</strong>, or view all inquiries in your <a href="${(process.env.NEXT_PUBLIC_APP_URL || 'https://www.paytrail.online').replace(/\/$/, '')}/admin/support" style="color: #FF5A1F;">Owner Support Desk</a>.
               </p>
             </div>
           `,

@@ -38,7 +38,7 @@ export const metadata: Metadata = {
     title: 'Contact PayTrail Support',
     description:
       'Direct creator support desk. We reply within 1 to 2 business days.',
-    url: 'https://paytrail.today/contact',
+    url: 'https://www.paytrail.online/contact',
   },
 };
 

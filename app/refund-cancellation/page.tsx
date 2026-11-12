@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Cancellation & Refund Policy | PayTrail',
     description: 'Learn how cancellations and refunds work on PayTrail.',
-    url: 'https://paytrail.today/refund-cancellation',
+    url: 'https://www.paytrail.online/refund-cancellation',
   },
 };
 

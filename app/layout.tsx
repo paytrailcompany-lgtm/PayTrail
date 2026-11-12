@@ -73,7 +73,7 @@ export default async function RootLayout({
   const rawLocale = cookieStore.get("paytrail_locale")?.value;
   const initialLocale: Locale = isValidLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
 
-  const appBaseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://paytrail.today";
+  const appBaseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://www.paytrail.online";
   const sameAsProfiles = [
     siteConfig.instagramUrl,
     siteConfig.youtubeUrl,
