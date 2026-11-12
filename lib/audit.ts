@@ -20,6 +20,7 @@ export type AuditAction =
   | 'delete_account'
   | 'login'
   | 'logout'
+  | 'password_updated'
   | 'security_alert'
   | 'admin_login'
   | 'admin_login_failed'

@@ -11,17 +11,26 @@ const PAN_REGEX = /\b[A-Z]{5}[0-9]{4}[A-Z]\b/gi;
 const GSTIN_REGEX = /\b[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}\b/gi;
 const BANK_ACCOUNT_REGEX = /\b[0-9]{9,18}\b/g;
 const BEARER_AUTH_REGEX = /Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi;
+const PROVIDER_SECRET_REGEX =
+  /\b(?:sb_secret_[A-Za-z0-9_\-]{12,}|eyJhbGciOi[A-Za-z0-9_\-.]{16,}|rzp_(?:live|test)_[A-Za-z0-9]{8,}|re_[A-Za-z0-9_]{16,}|AIza[0-9A-Za-z\-_]{20,}|EAA[A-Za-z0-9]{20,})\b/g;
 const GENERIC_SECRET_KEY_NAMES = [
   'password',
+  'passcode',
   'token',
   'secret',
   'apikey',
   'api_key',
   'authorization',
   'auth_header',
+  'credential',
+  'signature',
+  'cookie',
   'pan',
+  'gstin',
   'account_number',
   'accountnumber',
+  'card_number',
+  'cvv',
   'ifsc',
   'ifsc_code',
   'upi',
@@ -68,8 +77,9 @@ export function redactSensitiveData(data: unknown): unknown {
   if (typeof data === 'string') {
     let sanitized = data;
 
-    // 1. Redact Authorization Bearer tokens
+    // 1. Redact Authorization Bearer tokens & known API/payment secrets
     sanitized = sanitized.replace(BEARER_AUTH_REGEX, 'Bearer [REDACTED_TOKEN]');
+    sanitized = sanitized.replace(PROVIDER_SECRET_REGEX, '[REDACTED_SECRET]');
 
     // 2. Redact PAN numbers
     sanitized = sanitized.replace(PAN_REGEX, (match) => maskPAN(match));

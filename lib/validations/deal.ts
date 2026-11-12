@@ -21,47 +21,49 @@ export const DEAL_STATUSES: readonly DealStatus[] = [
   'disputed',
 ] as const;
 
-export const dealSchema = z.object({
-  brandId: z.string().uuid('Please select a valid sponsor brand'),
-  campaignName: z
-    .string()
-    .trim()
-    .min(2, 'Campaign name must be at least 2 characters')
-    .max(150, 'Campaign name cannot exceed 150 characters'),
-  deliverables: z
-    .string()
-    .trim()
-    .min(5, 'Deliverables description must be at least 5 characters (e.g. 1 YT Dedicated Video + 2 IG Reels)')
-    .max(1000, 'Deliverables description is too long'),
-  amountRupees: z
-    .coerce
-    .number({ message: 'Deal amount must be a number' })
-    .positive('Deal amount must be greater than ₹0')
-    .max(100_000_000, 'Deal amount cannot exceed ₹10 Crores')
-    .refine((val) => Number.isFinite(val), { message: 'Enter a valid amount' }),
-  paymentTermsDays: z
-    .coerce
-    .number({ message: 'Payment terms must be a number' })
-    .int('Payment terms must be integer days')
-    .min(0, 'Payment terms cannot be negative')
-    .max(365, 'Payment terms cannot exceed 365 days')
-    .default(30),
-  dealDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Deal date must be in YYYY-MM-DD format')
-    .default(() => new Date().toISOString().split('T')[0]),
-  status: z
-    .enum(['draft', 'sent', 'pending', 'partially_paid', 'overdue', 'paid', 'disputed'] as const, {
-      message: 'Select a valid deal status',
-    })
-    .default('draft'),
-  notes: z
-    .string()
-    .trim()
-    .max(2000, 'Notes cannot exceed 2000 characters')
-    .optional()
-    .or(z.literal('')),
-});
+export const dealSchema = z
+  .object({
+    brandId: z.string().uuid('Please select a valid sponsor brand'),
+    campaignName: z
+      .string()
+      .trim()
+      .min(2, 'Campaign name must be at least 2 characters')
+      .max(150, 'Campaign name cannot exceed 150 characters'),
+    deliverables: z
+      .string()
+      .trim()
+      .min(5, 'Deliverables description must be at least 5 characters (e.g. 1 YT Dedicated Video + 2 IG Reels)')
+      .max(1000, 'Deliverables description is too long'),
+    amountRupees: z
+      .coerce
+      .number({ message: 'Deal amount must be a number' })
+      .positive('Deal amount must be greater than ₹0')
+      .max(100_000_000, 'Deal amount cannot exceed ₹10 Crores')
+      .refine((val) => Number.isFinite(val), { message: 'Enter a valid amount' }),
+    paymentTermsDays: z
+      .coerce
+      .number({ message: 'Payment terms must be a number' })
+      .int('Payment terms must be integer days')
+      .min(0, 'Payment terms cannot be negative')
+      .max(365, 'Payment terms cannot exceed 365 days')
+      .default(30),
+    dealDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Deal date must be in YYYY-MM-DD format')
+      .default(() => new Date().toISOString().split('T')[0]),
+    status: z
+      .enum(['draft', 'sent', 'pending', 'partially_paid', 'overdue', 'paid', 'disputed'] as const, {
+        message: 'Select a valid deal status',
+      })
+      .default('draft'),
+    notes: z
+      .string()
+      .trim()
+      .max(2000, 'Notes cannot exceed 2000 characters')
+      .optional()
+      .or(z.literal('')),
+  })
+  .strict();
 
 export type DealInput = z.infer<typeof dealSchema>;
 

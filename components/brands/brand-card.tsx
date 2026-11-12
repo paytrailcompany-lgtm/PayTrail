@@ -25,6 +25,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { sanitizeRenderableHref } from '@/lib/security/sanitize';
 
 export interface BrandData {
   id: string;
@@ -106,19 +107,22 @@ export function BrandCard({ brand, currentUserId }: BrandCardProps) {
 
         {/* Info row */}
         <div className="space-y-2 text-xs text-zinc-500">
-          {brand.website ? (
-            <a
-              href={brand.website}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 transition-colors truncate max-w-full"
-            >
-              <span className="truncate">{brand.website.replace(/^https?:\/\//, '')}</span>
-              <ExternalLink className="size-3 shrink-0" />
-            </a>
-          ) : (
-            <span className="text-zinc-400 text-[11px]">No website listed</span>
-          )}
+          {(() => {
+            const safeWebsite = sanitizeRenderableHref(brand.website);
+            return safeWebsite ? (
+              <a
+                href={safeWebsite}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 transition-colors truncate max-w-full"
+              >
+                <span className="truncate">{safeWebsite.replace(/^https?:\/\//, '')}</span>
+                <ExternalLink className="size-3 shrink-0" />
+              </a>
+            ) : (
+              <span className="text-zinc-400 text-[11px]">No website listed</span>
+            );
+          })()}
 
           <div className="flex items-center gap-3 pt-1 border-t border-zinc-100 dark:border-zinc-800 text-[11px]">
             <div className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300">

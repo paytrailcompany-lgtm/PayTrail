@@ -2,7 +2,8 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
-import { decryptPan, decryptGstin, decryptBankDetails } from '@/lib/security/encryption';
+import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
+import { safeDecryptPan, safeDecryptGstin, safeDecryptBankDetails } from '@/lib/security/encryption';
 import { logAuditEvent } from '@/lib/audit';
 import { logger } from '@/lib/logger';
 
@@ -17,6 +18,7 @@ export interface ExportDataResult {
  * with DPDP Act 2023 and GDPR Right to Data Portability.
  */
 export async function exportUserDataAction(): Promise<ExportDataResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {
@@ -38,9 +40,9 @@ export async function exportUserDataAction(): Promise<ExportDataResult> {
     const decryptedProfile = profile
       ? {
           ...profile,
-          pan: decryptPan(profile.pan),
-          gstin: decryptGstin(profile.gstin),
-          bank_details: decryptBankDetails(profile.bank_details),
+          pan: safeDecryptPan(profile.pan).value,
+          gstin: safeDecryptGstin(profile.gstin).value,
+          bank_details: safeDecryptBankDetails(profile.bank_details).value,
         }
       : null;
 
@@ -146,6 +148,7 @@ export interface DeleteAccountResult {
  * while preserving required tax records under Indian statutory law (Sec 44AA / CGST Sec 36).
  */
 export async function deleteAccountAction(confirmationText: string): Promise<DeleteAccountResult> {
+  await assertNotViewAsReadOnly();
   if (confirmationText.trim().toUpperCase() !== 'DELETE MY ACCOUNT') {
     return {
       success: false,

@@ -54,6 +54,11 @@ interface TaxBankSettingsFormProps {
       bank_name?: string;
       beneficiary_name?: string;
     } | null;
+    undecryptableFields?: {
+      pan?: boolean;
+      gstin?: boolean;
+      bank?: boolean;
+    };
   };
 }
 
@@ -221,6 +226,23 @@ export function TaxBankSettingsForm({ initialData }: TaxBankSettingsFormProps) {
             <Alert className="border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
               <ShieldCheck className="size-4 text-amber-600 dark:text-amber-400" />
               <AlertDescription className="text-xs font-medium">{revealNotice}</AlertDescription>
+            </Alert>
+          )}
+
+          {(initialData.undecryptableFields?.pan ||
+            initialData.undecryptableFields?.gstin ||
+            initialData.undecryptableFields?.bank) && (
+            <Alert className="border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400" />
+              <AlertDescription className="text-xs font-medium">
+                Saved tax or banking details ({[
+                  initialData.undecryptableFields.pan && 'PAN',
+                  initialData.undecryptableFields.gstin && 'GSTIN',
+                  initialData.undecryptableFields.bank && 'Bank account',
+                ]
+                  .filter(Boolean)
+                  .join(', ')}) could not be decrypted with the current encryption key. Please re-enter and save to re-encrypt them.
+              </AlertDescription>
             </Alert>
           )}
 

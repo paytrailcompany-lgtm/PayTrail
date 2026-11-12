@@ -437,7 +437,10 @@ export function BrandPortalClient({
             <Button
               variant="brand"
               size="sm"
-              onClick={() => setActiveDialog('approve')}
+              onClick={() => {
+                setTurnstileToken('');
+                setActiveDialog('approve');
+              }}
               className="text-xs font-bold gap-1.5 shadow-hard-orange"
               disabled={approvalStatus === 'approved' || approvalStatus === 'paid'}
             >
@@ -448,7 +451,10 @@ export function BrandPortalClient({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setActiveDialog('paid')}
+              onClick={() => {
+                setTurnstileToken('');
+                setActiveDialog('paid');
+              }}
               className="text-xs font-semibold gap-1.5 hover:border-emerald-500/50"
               disabled={approvalStatus === 'paid'}
             >
@@ -459,7 +465,10 @@ export function BrandPortalClient({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setActiveDialog('changes')}
+              onClick={() => {
+                setTurnstileToken('');
+                setActiveDialog('changes');
+              }}
               className="text-xs font-medium gap-1.5"
               disabled={approvalStatus === 'paid'}
             >
@@ -470,7 +479,10 @@ export function BrandPortalClient({
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setActiveDialog('dispute')}
+              onClick={() => {
+                setTurnstileToken('');
+                setActiveDialog('dispute');
+              }}
               className="text-xs font-medium gap-1.5 text-red-500 hover:text-red-400 hover:bg-red-500/10"
               disabled={approvalStatus === 'paid'}
             >

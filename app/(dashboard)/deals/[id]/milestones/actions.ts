@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import {
   dealMilestonesSchema,
   type SingleMilestoneInput,
@@ -19,6 +20,7 @@ export async function saveDealMilestonesAction(
   dealId: string,
   milestonesInput: SingleMilestoneInput[]
 ): Promise<MilestonesActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {

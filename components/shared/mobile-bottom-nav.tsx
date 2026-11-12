@@ -355,22 +355,24 @@ export function MobileBottomNav({ user, profile }: MobileBottomNavProps) {
                 <ChevronRight className="size-4 text-muted-foreground/60" />
               </Link>
 
-              <Link
-                href="/design-system"
-                onClick={() => setSheetOpen(false)}
-                className="flex items-center justify-between p-3 rounded-xl hover:bg-secondary/70 transition-colors text-foreground"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="size-9 rounded-lg bg-secondary flex items-center justify-center text-foreground">
-                    <Palette className="size-4" />
+              {process.env.NODE_ENV !== 'production' && (
+                <Link
+                  href="/design-system"
+                  onClick={() => setSheetOpen(false)}
+                  className="flex items-center justify-between p-3 rounded-xl hover:bg-secondary/70 transition-colors text-foreground"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="size-9 rounded-lg bg-secondary flex items-center justify-center text-foreground">
+                      <Palette className="size-4" />
+                    </div>
+                    <div className="flex flex-col text-left">
+                      <span className="text-sm font-semibold">Design System</span>
+                      <span className="text-xs text-muted-foreground">Component library & style tokens</span>
+                    </div>
                   </div>
-                  <div className="flex flex-col text-left">
-                    <span className="text-sm font-semibold">Design System</span>
-                    <span className="text-xs text-muted-foreground">Component library & style tokens</span>
-                  </div>
-                </div>
-                <ChevronRight className="size-4 text-muted-foreground/60" />
-              </Link>
+                  <ChevronRight className="size-4 text-muted-foreground/60" />
+                </Link>
+              )}
             </div>
 
             {/* Preferences Section */}

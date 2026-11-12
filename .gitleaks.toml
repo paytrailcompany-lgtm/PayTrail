@@ -1,0 +1,26 @@
+title = "PayTrail Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "supabase-secret-key"
+description = "Supabase Secret API Key (sb_secret_)"
+regex = '''sb_secret_[A-Za-z0-9_\-]{16,}'''
+tags = ["supabase", "secret"]
+
+[[rules]]
+id = "paytrail-encryption-key-literal"
+description = "Hardcoded 64-character hex ENCRYPTION_KEY assignment"
+regex = '''ENCRYPTION_KEY\s*[:=]\s*['"]?[0-9a-fA-F]{64}['"]?'''
+tags = ["crypto", "secret"]
+
+[allowlist]
+description = "Allow synthetic non-secret mock tokens used solely inside unit tests"
+paths = [
+  '''^lib/logger\.test\.ts$''',
+  '''^lib/validations/waba\.test\.ts$''',
+  '''^lib/security/ratelimit\.test\.ts$''',
+  '''^lib/env\.test\.ts$''',
+  '''^test/owner-singleton\.test\.ts$''',
+]

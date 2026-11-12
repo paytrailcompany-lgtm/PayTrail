@@ -170,6 +170,11 @@ describe('Viral Studio AI Engine & Safety Tests', () => {
         );
 
         expect(fetchSpy).toHaveBeenCalled();
+        const [calledUrl, calledInit] = fetchSpy.mock.calls[0] as [string, RequestInit];
+        expect(calledUrl).not.toContain('key=');
+        expect((calledInit.headers as Record<string, string>)['x-goog-api-key']).toBe(
+          'mock-valid-gemini-key'
+        );
         const parsed = ideaOutputSchema.safeParse(res);
         expect(parsed.success).toBe(true);
         expect(res.ideas.length).toBe(3);

@@ -1,5 +1,5 @@
 import { ImageResponse } from 'next/og';
-import { createClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/service';
 
 export const alt = 'PayTrail Creator Collaboration Card';
 export const size = {
@@ -22,14 +22,14 @@ export default async function Image({ params }: Props) {
   let bio = 'Creator Collaboration & Direct Sponsorship Desk';
 
   try {
-    const supabase = await createClient();
+    const supabase = createServiceClient();
     const { data: page } = await supabase
       .from('creator_link_pages')
-      .select('display_name, bio')
+      .select('display_name, bio, is_enabled')
       .eq('handle', cleanHandle)
       .maybeSingle();
 
-    if (page) {
+    if (page && page.is_enabled) {
       displayName = page.display_name;
       if (page.bio) bio = page.bio;
     }

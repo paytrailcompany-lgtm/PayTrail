@@ -1,3 +1,4 @@
+import 'server-only';
 import { logger } from '@/lib/logger';
 
 export interface TurnstileVerificationResult {
@@ -7,6 +8,16 @@ export interface TurnstileVerificationResult {
   action?: string;
 }
 
+const DUMMY_TEST_KEY_PREFIXES = ['1x000000', '2x000000', '3x000000'];
+
+function isDummyOrPlaceholderKey(value: string | undefined): boolean {
+  const clean = value?.trim();
+  if (!clean || clean.toLowerCase().includes('placeholder')) {
+    return true;
+  }
+  return DUMMY_TEST_KEY_PREFIXES.some((prefix) => clean.startsWith(prefix));
+}
+
 /**
  * Checks whether production Cloudflare Turnstile credentials have been provided.
  * Returns false if keys are missing, placeholders, or dummy test keys.
@@ -14,46 +25,49 @@ export interface TurnstileVerificationResult {
 export function isTurnstileConfigured(): boolean {
   const secretKey = process.env.TURNSTILE_SECRET_KEY?.trim();
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
-  return Boolean(
-    secretKey &&
-    !secretKey.includes('placeholder') &&
-    secretKey !== '1x0000000000000000000000000000000AA' &&
-    siteKey &&
-    siteKey !== '1x00000000000000000000AA'
-  );
+  return Boolean(!isDummyOrPlaceholderKey(secretKey) && !isDummyOrPlaceholderKey(siteKey));
 }
 
 /**
  * Verifies a Cloudflare Turnstile captcha token server-side.
  * Adheres to Cloudflare's server-side siteverify specification.
- * Supports Cloudflare's official dummy test tokens in non-production.
+ * Supports test tokens ONLY outside production (NODE_ENV !== 'production').
+ * In production, fails closed if keys are missing/dummy or bypass tokens are sent.
  */
 export async function verifyTurnstileToken(
   token: string,
   remoteIp?: string
 ): Promise<TurnstileVerificationResult> {
   const cleanToken = token?.trim();
+  const isProduction = process.env.NODE_ENV === 'production';
 
   if (!cleanToken) {
     return { success: false, errorCodes: ['missing-input-response'] };
   }
 
-  // Development & automated testing bypass tokens
-  if (
-    cleanToken === 'test_turnstile_pass' ||
-    cleanToken.startsWith('XXXX.') ||
-    process.env.NODE_ENV === 'test'
-  ) {
+  // Test/development bypasses MUST NEVER operate in production builds
+  if (cleanToken === 'test_turnstile_pass' || cleanToken.startsWith('XXXX.')) {
+    if (!isProduction) {
+      return { success: true };
+    }
+    return { success: false, errorCodes: ['invalid-input-response'] };
+  }
+
+  if (process.env.NODE_ENV === 'test') {
     return { success: true };
   }
 
-  const secretKey = process.env.TURNSTILE_SECRET_KEY;
+  const secretKey = process.env.TURNSTILE_SECRET_KEY?.trim();
+  if (isProduction && isDummyOrPlaceholderKey(secretKey)) {
+    logger.error('[CRITICAL SECURITY] Turnstile secret key is missing or dummy in production; failing closed.');
+    return { success: false, errorCodes: ['missing-input-secret'] };
+  }
 
-  // If secret key is not configured in local environment, allow Cloudflare dummy secret
+  // Non-production local development convenience fallback
   const effectiveSecret =
-    secretKey && !secretKey.includes('placeholder')
+    secretKey && !secretKey.toLowerCase().includes('placeholder')
       ? secretKey
-      : '1x0000000000000000000000000000000AA'; // Cloudflare test secret (always passes for test sitekeys)
+      : '1x0000000000000000000000000000000AA';
 
   try {
     const formData = new URLSearchParams();

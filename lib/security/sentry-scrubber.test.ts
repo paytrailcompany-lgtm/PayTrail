@@ -1,8 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { scrubSentryEvent } from './sentry-scrubber';
-import type { ErrorEvent } from '@sentry/nextjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  scrubSentryBreadcrumb,
+  scrubSentryEvent,
+  scrubSentrySpan,
+  type SentryStreamedSpan,
+} from './sentry-scrubber';
+import type { Breadcrumb, ErrorEvent } from '@sentry/nextjs';
 
-describe('Sentry Scrubber', () => {
+describe('Sentry Scrubber & Next.js 16 Integration', () => {
   it('strips user email and IP while retaining user ID', () => {
     const rawEvent: ErrorEvent = {
       type: undefined,
@@ -72,5 +79,112 @@ describe('Sentry Scrubber', () => {
     expect(scrubbed?.breadcrumbs?.[0].message).toContain('ABCDE****F');
     expect((scrubbed?.breadcrumbs?.[0].data as Record<string, string>)?.bank_account).toContain('••••');
     expect((scrubbed?.extra as Record<string, string>)?.pan).toContain('ABCDE****F');
+  });
+
+  it('redacts query tokens, payment/webhook headers, and provider secrets across events, breadcrumbs, and spans', () => {
+    const fakeRazorpay = ['rzp', 'live', 'abc12345678'].join('_');
+    const fakeSupabaseSecret = ['sb', 'secret', 'testtoken123456'].join('_');
+    const fakeGeminiKey = 'AIza' + 'Sy' + '1'.repeat(25);
+
+    const rawEvent: ErrorEvent = {
+      type: undefined,
+      message: `Failed Razorpay webhook ${fakeRazorpay} and Supabase ${fakeSupabaseSecret}`,
+      request: {
+        url: `https://paytrail.in/auth/callback?code=oauth_code_123&key=${fakeGeminiKey}&view=ok`,
+        query_string: 'token=secret_portal_tok&page=2',
+        headers: {
+          'x-razorpay-signature': 'sig_deadbeef1234',
+          'x-hub-signature-256': 'sha256=abcdef',
+          'x-goog-api-key': fakeGeminiKey,
+          'content-type': 'application/json',
+        },
+        data: {
+          cvv: '999',
+          gstin: '27ABCDE1234F1Z5',
+        },
+      },
+      tags: {
+        secret: 'do-not-leak',
+      },
+    };
+
+    const scrubbed = scrubSentryEvent(rawEvent);
+    expect(scrubbed?.message).not.toContain(fakeRazorpay);
+    expect(scrubbed?.message).not.toContain(fakeSupabaseSecret);
+    expect(scrubbed?.request?.url).toContain('code=%5BREDACTED%5D');
+    expect(scrubbed?.request?.url).toContain('key=%5BREDACTED%5D');
+    expect(scrubbed?.request?.url).toContain('view=ok');
+    expect(scrubbed?.request?.query_string).toContain('token=%5BREDACTED%5D');
+    expect(scrubbed?.request?.headers?.['x-razorpay-signature']).toBe('[REDACTED_HEADER]');
+    expect(scrubbed?.request?.headers?.['x-hub-signature-256']).toBe('[REDACTED_HEADER]');
+    expect(scrubbed?.request?.headers?.['x-goog-api-key']).toBe('[REDACTED_HEADER]');
+    expect((scrubbed?.request?.data as Record<string, string>)?.cvv).toBe('[REDACTED_SECRET]');
+    expect(scrubbed?.tags?.secret).toBe('[REDACTED_SECRET]');
+
+    const crumb: Breadcrumb = {
+      category: 'fetch',
+      data: { url: `https://generativelanguage.googleapis.com/v1?key=${fakeGeminiKey}` },
+    };
+    const scrubbedCrumb = scrubSentryBreadcrumb(crumb);
+    expect((scrubbedCrumb?.data as Record<string, string>)?.url).not.toContain('AIza' + 'Sy');
+
+    const span = {
+      trace_id: 't1',
+      span_id: 's1',
+      name: 'GET https://paytrail.in/portal/tok123?token=secret_portal_tok',
+      start_timestamp: 1,
+      status: 'ok',
+      is_segment: true,
+      attributes: {
+        'url.full': 'https://paytrail.in/portal/tok123?token=secret_portal_tok',
+        secret: 'hidden',
+      },
+    } as unknown as SentryStreamedSpan;
+    const scrubbedSpan = scrubSentrySpan(span);
+    expect(scrubbedSpan.name).toContain('token=%5BREDACTED%5D');
+    expect(scrubbedSpan.attributes['url.full']).toContain('token=%5BREDACTED%5D');
+    expect(scrubbedSpan.attributes.secret).toBe('[REDACTED_SECRET]');
+  });
+
+  it('drops expected Next.js control-flow errors (NEXT_REDIRECT / NEXT_NOT_FOUND)', () => {
+    expect(
+      scrubSentryEvent({
+        type: undefined,
+        exception: { values: [{ type: 'Error', value: 'NEXT_REDIRECT' }] },
+      })
+    ).toBeNull();
+    expect(
+      scrubSentryEvent({
+        type: undefined,
+        message: 'NEXT_NOT_FOUND',
+      })
+    ).toBeNull();
+  });
+
+  it('enforces strict DSN separation and dataCollection privacy across Next.js 16 configs', () => {
+    const root = process.cwd();
+    const clientCfg = fs.readFileSync(path.join(root, 'instrumentation-client.ts'), 'utf8');
+    const serverCfg = fs.readFileSync(path.join(root, 'sentry.server.config.ts'), 'utf8');
+    const edgeCfg = fs.readFileSync(path.join(root, 'sentry.edge.config.ts'), 'utf8');
+    const instr = fs.readFileSync(path.join(root, 'instrumentation.ts'), 'utf8');
+
+    expect(fs.existsSync(path.join(root, 'sentry.client.config.ts'))).toBe(false);
+    expect(clientCfg).toContain('NEXT_PUBLIC_SENTRY_DSN');
+    expect(clientCfg).not.toContain('process.env.SENTRY_DSN');
+    expect(clientCfg).toContain('SENTRY_SAFE_DATA_COLLECTION');
+    expect(clientCfg).toContain('onRouterTransitionStart');
+
+    expect(serverCfg).toContain('process.env.SENTRY_DSN');
+    expect(serverCfg).not.toContain('NEXT_PUBLIC_SENTRY_DSN');
+    expect(serverCfg).toContain('SENTRY_SAFE_DATA_COLLECTION');
+
+    expect(edgeCfg).toContain('process.env.SENTRY_DSN');
+    expect(edgeCfg).not.toContain('NEXT_PUBLIC_SENTRY_DSN');
+    expect(edgeCfg).toContain('SENTRY_SAFE_DATA_COLLECTION');
+
+    expect(instr).toContain('validateServerEnvOnStartup');
+    expect(instr).toContain('Sentry.captureRequestError');
+    expect(instr).toContain('sentry.server.config');
+    expect(instr).toContain('sentry.edge.config');
   });
 });

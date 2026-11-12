@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { describe, it, expect } from 'vitest';
 import {
   encrypt,
@@ -9,6 +10,11 @@ import {
   decryptGstin,
   encryptBankDetails,
   decryptBankDetails,
+  safeDecrypt,
+  safeDecryptPan,
+  safeDecryptGstin,
+  safeDecryptBankDetails,
+  registerRevokedKeyFingerprintForTest,
 } from './encryption';
 
 describe('Fintech AES-256-GCM Encryption Module', () => {
@@ -100,6 +106,71 @@ describe('Fintech AES-256-GCM Encryption Module', () => {
 
     const decrypted = decryptBankDetails(legacyBank);
     expect(decrypted).toEqual(legacyBank);
+  });
+
+  it('fails closed when ENCRYPTION_KEY is missing or matches a revoked key in production', () => {
+    const prevKey = process.env.ENCRYPTION_KEY;
+    const prevEnv = process.env.NODE_ENV;
+    const syntheticRevokedKey = crypto.randomBytes(32);
+    const unregister = registerRevokedKeyFingerprintForTest(
+      crypto.createHash('sha256').update(syntheticRevokedKey).digest('hex')
+    );
+    try {
+      delete process.env.ENCRYPTION_KEY;
+      expect(() => encrypt('secret')).toThrow(/ENCRYPTION_KEY/);
+
+      (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
+      process.env.ENCRYPTION_KEY = syntheticRevokedKey.toString('hex');
+      expect(() => encrypt('secret')).toThrow(/revoked key/);
+    } finally {
+      unregister();
+      if (prevKey !== undefined) process.env.ENCRYPTION_KEY = prevKey;
+      else delete process.env.ENCRYPTION_KEY;
+      (process.env as Record<string, string | undefined>).NODE_ENV = prevEnv;
+    }
+  });
+
+  it('safeDecrypt helpers recover gracefully from mismatched-key ciphertext without swallowing key config errors', () => {
+    const encryptedPan = encryptPan('ABCDE1234F')!;
+    const encryptedGstin = encryptGstin('27ABCDE1234F1Z5')!;
+    const encryptedBank = encryptBankDetails({
+      account_number: '50100987654321',
+      ifsc_code: 'HDFC0001234',
+      bank_name: 'HDFC Bank',
+      beneficiary_name: 'Jane Doe',
+    })!;
+
+    // Normal decryption succeeds
+    expect(safeDecrypt(encryptedPan)).toEqual({ value: 'ABCDE1234F', undecryptable: false });
+    expect(safeDecryptPan(encryptedPan)).toEqual({ value: 'ABCDE1234F', undecryptable: false });
+    expect(safeDecryptGstin(encryptedGstin)).toEqual({
+      value: '27ABCDE1234F1Z5',
+      undecryptable: false,
+    });
+    expect(safeDecryptBankDetails(encryptedBank).undecryptable).toBe(false);
+    expect(safeDecryptBankDetails(encryptedBank).value?.account_number).toBe('50100987654321');
+
+    // Empty / null inputs do not trigger undecryptable flag
+    expect(safeDecryptPan(null)).toEqual({ value: null, undecryptable: false });
+    expect(safeDecryptGstin('')).toEqual({ value: null, undecryptable: false });
+    expect(safeDecryptBankDetails(null)).toEqual({ value: null, undecryptable: false });
+
+    // Mismatched / rotated ENCRYPTION_KEY marks fields undecryptable instead of throwing
+    const prevKey = process.env.ENCRYPTION_KEY;
+    try {
+      process.env.ENCRYPTION_KEY = crypto.randomBytes(32).toString('hex');
+      expect(safeDecrypt(encryptedPan)).toEqual({ value: null, undecryptable: true });
+      expect(safeDecryptPan(encryptedPan)).toEqual({ value: null, undecryptable: true });
+      expect(safeDecryptGstin(encryptedGstin)).toEqual({ value: null, undecryptable: true });
+      expect(safeDecryptBankDetails(encryptedBank)).toEqual({ value: null, undecryptable: true });
+
+      // Missing ENCRYPTION_KEY still fails closed
+      delete process.env.ENCRYPTION_KEY;
+      expect(() => safeDecryptPan(encryptedPan)).toThrow(/ENCRYPTION_KEY/);
+    } finally {
+      if (prevKey !== undefined) process.env.ENCRYPTION_KEY = prevKey;
+      else delete process.env.ENCRYPTION_KEY;
+    }
   });
 });
 

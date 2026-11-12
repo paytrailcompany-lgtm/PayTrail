@@ -261,6 +261,8 @@ describe('WhatsApp Message Handler', () => {
         if (table === 'brands') {
           return {
             select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            is: vi.fn().mockReturnThis(),
             ilike: vi.fn().mockReturnThis(),
             limit: vi.fn().mockReturnThis(),
             maybeSingle: vi.fn().mockResolvedValue({

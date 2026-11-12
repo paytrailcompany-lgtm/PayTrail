@@ -11,6 +11,9 @@ import {
   rateLimitMfa,
   rateLimitAi,
   rateLimitPublicForm,
+  rateLimitWhatsAppVerification,
+  rateLimitPortalTokenCreation,
+  rateLimitWaba,
   getRateLimiterHealth,
   setTestRedisClient,
   resetMemoryRateLimiter,
@@ -158,6 +161,24 @@ describe('Fintech Distributed Rate Limiting & Fail-Closed Protection', () => {
       expect(res.success).toBe(false);
       expect(res.remaining).toBe(0);
       expect(res.failClosed).toBe(true);
+    });
+
+    it('fails closed on WhatsApp verification, portal token creation, and WABA settings in production without Upstash', async () => {
+      expect(isSensitiveEndpoint('wa_verify:user:u1')).toBe(true);
+      expect(isSensitiveEndpoint('portal_tok:u1')).toBe(true);
+      expect(isSensitiveEndpoint('waba:u1')).toBe(true);
+
+      const waRes = await rateLimitWhatsAppVerification('user', 'u1');
+      expect(waRes.success).toBe(false);
+      expect(waRes.failClosed).toBe(true);
+
+      const tokRes = await rateLimitPortalTokenCreation('u1');
+      expect(tokRes.success).toBe(false);
+      expect(tokRes.failClosed).toBe(true);
+
+      const wabaRes = await rateLimitWaba('u1');
+      expect(wabaRes.success).toBe(false);
+      expect(wabaRes.failClosed).toBe(true);
     });
   });
 

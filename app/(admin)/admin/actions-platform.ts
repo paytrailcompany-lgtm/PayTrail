@@ -7,7 +7,104 @@ import { logAuditEvent } from '@/lib/audit';
 import { sendAdminSecurityAlert } from '@/lib/security/admin-alerts';
 import { Resend } from 'resend';
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
 import { siteConfig } from '@/lib/site-config';
+import { sanitizeEmailHeader } from '@/lib/security/sanitize';
+
+const toggleKillSwitchSchema = z
+  .object({
+    type: z.enum(['whatsapp', 'reminders']),
+    armed: z.boolean(),
+  })
+  .strict();
+
+const announcementBannerSchema = z
+  .object({
+    message: z.string().trim().min(1, 'Banner message is required.').max(500, 'Banner message is too long.'),
+    targetPlan: z.enum(['all', 'free', 'basic', 'pro']),
+    active: z.boolean(),
+  })
+  .strict()
+  .nullable();
+
+const toggleFeatureFlagSchema = z
+  .object({
+    flagName: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9_]{2,64}$/, 'Invalid feature flag key.'),
+    enabled: z.boolean(),
+  })
+  .strict();
+
+const replyToSupportSchema = z
+  .object({
+    inquiryId: z.string().trim().uuid('Invalid inquiry ID.'),
+    replyText: z
+      .string()
+      .trim()
+      .min(5, 'Reply text must be at least 5 characters.')
+      .max(5000, 'Reply text cannot exceed 5000 characters.'),
+  })
+  .strict();
+
+const moderateLinkPageSchema = z
+  .object({
+    handle: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .min(3, 'Handle must be at least 3 characters.')
+      .max(30, 'Handle cannot exceed 30 characters.')
+      .regex(/^[a-z0-9][a-z0-9_-]*[a-z0-9]$/, 'Invalid creator handle format.'),
+    shouldUnpublish: z.boolean(),
+    reason: z.string().trim().max(500, 'Reason cannot exceed 500 characters.'),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.shouldUnpublish && data.reason.length < 3) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Provide a moderation reason when unpublishing a page.',
+        path: ['reason'],
+      });
+    }
+  });
+
+const saveStudioGuideSchema = z
+  .object({
+    id: z.string().trim().uuid('Invalid guide ID.').optional(),
+    slug: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .min(2, 'Slug is required.')
+      .max(120, 'Slug is too long.')
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug must use lowercase letters, numbers, and hyphens.'),
+    title: z.string().trim().min(2, 'Guide title is required.').max(200, 'Title is too long.'),
+    topic: z.enum(['hooks', 'retention', 'formats', 'consistency', 'repurposing', 'brand_deals', 'analytics']),
+    summary: z.string().trim().max(500, 'Summary is too long.'),
+    body: z.string().trim().min(10, 'Guide body is too short.').max(50000, 'Guide body is too large.'),
+    read_time_mins: z.number().int().min(1).max(120),
+    tier_required: z.enum(['free', 'basic', 'pro']),
+    status: z.enum(['draft', 'published', 'archived']),
+    sort_order: z.number().int().min(0).max(10000),
+  })
+  .strict();
+
+const saveStudioHookSchema = z
+  .object({
+    id: z.string().trim().min(1).max(64).optional(),
+    text: z.string().trim().min(2, 'Hook text is required.').max(1000, 'Hook text is too long.'),
+    is_template: z.boolean(),
+    niche: z.string().trim().min(2).max(40).regex(/^[a-z0-9_]+$/),
+    platform: z.enum(['all', 'reels', 'shorts', 'youtube', 'x']),
+    goal: z.string().trim().min(2).max(40).regex(/^[a-z0-9_]+$/),
+    style: z.string().trim().min(2).max(40).regex(/^[a-z0-9_]+$/),
+    tier_required: z.enum(['free', 'basic', 'pro']),
+    status: z.enum(['draft', 'published', 'archived']),
+  })
+  .strict();
 
 /**
  * 1. Toggle Emergency Kill Switch (WhatsApp or Reminders)
@@ -17,13 +114,19 @@ export async function toggleKillSwitchAction(
   type: 'whatsapp' | 'reminders',
   armed: boolean
 ): Promise<{ error?: string; success?: boolean }> {
+  const parsed = toggleKillSwitchSchema.safeParse({ type, armed });
+  if (!parsed.success) {
+    return { error: 'Invalid kill switch parameters.' };
+  }
+  const { type: validType, armed: validArmed } = parsed.data;
+
   const adminCtx = await assertFreshMfaForSensitiveAction();
 
   const supabase = createServiceClient();
   const updatePayload =
-    type === 'whatsapp'
-      ? { whatsapp_kill_switch: armed, updated_by: adminCtx.user.id }
-      : { reminders_kill_switch: armed, updated_by: adminCtx.user.id };
+    validType === 'whatsapp'
+      ? { whatsapp_kill_switch: validArmed, updated_by: adminCtx.user.id }
+      : { reminders_kill_switch: validArmed, updated_by: adminCtx.user.id };
 
   const { error } = await supabase
     .from('admin_settings')
@@ -35,21 +138,24 @@ export async function toggleKillSwitchAction(
   }
 
   const headerList = await headers();
-  const clientIp = headerList.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
+  const clientIp =
+    headerList.get('x-real-ip')?.trim() ||
+    headerList.get('x-forwarded-for')?.split(',')[0].trim() ||
+    'unknown';
 
   await logAuditEvent({
     userId: adminCtx.user.id,
     action: 'admin_kill_switch',
     entityType: 'platform_kill_switch',
-    metadata: { switch_type: type, armed },
+    metadata: { switch_type: validType, armed: validArmed },
   });
 
   await sendAdminSecurityAlert({
-    type: armed ? 'ADMIN_KILL_SWITCH_ARMED' : 'ADMIN_KILL_SWITCH_DISARMED',
+    type: validArmed ? 'ADMIN_KILL_SWITCH_ARMED' : 'ADMIN_KILL_SWITCH_DISARMED',
     severity: 'CRITICAL',
-    title: `Emergency Kill Switch ${armed ? 'ARMED (PAUSED)' : 'DISARMED (RESUMED)'}: ${type.toUpperCase()}`,
+    title: `Emergency Kill Switch ${validArmed ? 'ARMED (PAUSED)' : 'DISARMED (RESUMED)'}: ${validType.toUpperCase()}`,
     ip: clientIp,
-    details: { switch_type: type, armed },
+    details: { switch_type: validType, armed: validArmed },
   });
 
   revalidatePath('/admin/whatsapp');
@@ -63,13 +169,19 @@ export async function toggleKillSwitchAction(
 export async function saveAnnouncementBannerAction(
   banner: { message: string; targetPlan: string; active: boolean } | null
 ): Promise<{ error?: string; success?: boolean }> {
+  const parsed = announcementBannerSchema.safeParse(banner);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || 'Invalid announcement banner settings.' };
+  }
+  const validBanner = parsed.data;
+
   const adminCtx = await getVerifiedAdminContext();
 
   const supabase = createServiceClient();
   const { error } = await supabase
     .from('admin_settings')
     .update({
-      announcement_banner: banner,
+      announcement_banner: validBanner,
       updated_by: adminCtx.user.id,
     })
     .eq('is_singleton', true);
@@ -82,7 +194,7 @@ export async function saveAnnouncementBannerAction(
     userId: adminCtx.user.id,
     action: 'admin_update_settings',
     entityType: 'announcement_banner',
-    metadata: { banner },
+    metadata: { banner: validBanner },
   });
 
   revalidatePath('/admin/announcements');
@@ -96,6 +208,12 @@ export async function toggleFeatureFlagAction(
   flagName: string,
   enabled: boolean
 ): Promise<{ error?: string; success?: boolean }> {
+  const parsed = toggleFeatureFlagSchema.safeParse({ flagName, enabled });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || 'Invalid feature flag parameters.' };
+  }
+  const { flagName: validFlagName, enabled: validEnabled } = parsed.data;
+
   const adminCtx = await getVerifiedAdminContext();
 
   const supabase = createServiceClient();
@@ -106,7 +224,7 @@ export async function toggleFeatureFlagAction(
     .single();
 
   const currentFlags = (current?.feature_flags as Record<string, boolean>) || {};
-  const updatedFlags = { ...currentFlags, [flagName]: enabled };
+  const updatedFlags = { ...currentFlags, [validFlagName]: validEnabled };
 
   const { error } = await supabase
     .from('admin_settings')
@@ -124,7 +242,7 @@ export async function toggleFeatureFlagAction(
     userId: adminCtx.user.id,
     action: 'admin_update_settings',
     entityType: 'feature_flags',
-    metadata: { flagName, enabled },
+    metadata: { flagName: validFlagName, enabled: validEnabled },
   });
 
   revalidatePath('/admin/announcements');
@@ -139,9 +257,11 @@ export async function replyToSupportInquiryAction(
   inquiryId: string,
   replyText: string
 ): Promise<{ error?: string; success?: boolean }> {
-  if (!replyText || replyText.trim().length < 5) {
-    return { error: 'Reply text must be at least 5 characters.' };
+  const parsed = replyToSupportSchema.safeParse({ inquiryId, replyText });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || 'Invalid reply parameters.' };
   }
+  const { inquiryId: validInquiryId, replyText: validReplyText } = parsed.data;
 
   const adminCtx = await getVerifiedAdminContext();
   const supabase = createServiceClient();
@@ -149,7 +269,7 @@ export async function replyToSupportInquiryAction(
   const { data: inquiry, error: fetchErr } = await supabase
     .from('support_inquiries')
     .select('*')
-    .eq('id', inquiryId)
+    .eq('id', validInquiryId)
     .single();
 
   if (fetchErr || !inquiry) {
@@ -168,10 +288,10 @@ export async function replyToSupportInquiryAction(
         from: fromEmail,
         to: [inquiry.email],
         replyTo: replyToEmail,
-        subject: `Re: ${inquiry.subject}`,
-        text: `${replyText}\n\n---\n${siteConfig.productName} Creator Support\n${siteConfig.supportEmail}\n${siteConfig.supportHours}`,
+        subject: sanitizeEmailHeader(`Re: ${inquiry.subject}`),
+        text: `${validReplyText}\n\n---\n${siteConfig.productName} Creator Support\n${siteConfig.supportEmail}\n${siteConfig.supportHours}`,
       });
-    } catch (err) {
+    } catch {
       return { error: 'Failed to dispatch reply email through email provider.' };
     }
   }
@@ -181,16 +301,16 @@ export async function replyToSupportInquiryAction(
     .from('support_inquiries')
     .update({
       status: 'replied',
-      reply_notes: replyText,
+      reply_notes: validReplyText,
       replied_at: new Date().toISOString(),
     })
-    .eq('id', inquiryId);
+    .eq('id', validInquiryId);
 
   await logAuditEvent({
     userId: adminCtx.user.id,
     action: 'admin_update_settings',
     entityType: 'support_reply',
-    entityId: inquiryId,
+    entityId: validInquiryId,
     metadata: { recipient: inquiry.email, subject: inquiry.subject },
   });
 
@@ -206,18 +326,24 @@ export async function moderateLinkPageAction(
   shouldUnpublish: boolean,
   reason: string
 ): Promise<{ error?: string; success?: boolean }> {
+  const parsed = moderateLinkPageSchema.safeParse({ handle, shouldUnpublish, reason });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || 'Invalid moderation parameters.' };
+  }
+  const { handle: validHandle, shouldUnpublish: validUnpublish, reason: validReason } = parsed.data;
+
   const adminCtx = await getVerifiedAdminContext();
   const supabase = createServiceClient();
 
   const { error } = await supabase
     .from('creator_link_pages')
     .update({
-      is_enabled: !shouldUnpublish,
-      moderation_flagged: shouldUnpublish,
-      moderation_reason: shouldUnpublish ? reason : null,
+      is_enabled: !validUnpublish,
+      moderation_flagged: validUnpublish,
+      moderation_reason: validUnpublish ? validReason : null,
       moderated_at: new Date().toISOString(),
     })
-    .eq('handle', handle);
+    .eq('handle', validHandle);
 
   if (error) {
     return { error: error.message };
@@ -227,11 +353,11 @@ export async function moderateLinkPageAction(
     userId: adminCtx.user.id,
     action: 'admin_unpublish_profile',
     entityType: 'link_page_moderation',
-    metadata: { handle, unpublished: shouldUnpublish, reason },
+    metadata: { handle: validHandle, unpublished: validUnpublish, reason: validReason },
   });
 
   revalidatePath('/admin/moderation');
-  revalidatePath(`/u/${handle}`);
+  revalidatePath(`/u/${validHandle}`);
   return { success: true };
 }
 
@@ -250,36 +376,42 @@ export async function saveStudioGuideAction(guide: {
   status: 'draft' | 'published' | 'archived';
   sort_order: number;
 }): Promise<{ error?: string; success?: boolean }> {
+  const parsed = saveStudioGuideSchema.safeParse(guide);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || 'Invalid guide fields.' };
+  }
+  const validGuide = parsed.data;
+
   const adminCtx = await getVerifiedAdminContext();
   const supabase = createServiceClient();
 
-  if (guide.id) {
+  if (validGuide.id) {
     const { error } = await supabase
       .from('studio_guides')
       .update({
-        title: guide.title,
-        topic: guide.topic,
-        summary: guide.summary,
-        body: guide.body,
-        read_time_mins: guide.read_time_mins,
-        tier_required: guide.tier_required,
-        status: guide.status,
-        sort_order: guide.sort_order,
+        title: validGuide.title,
+        topic: validGuide.topic,
+        summary: validGuide.summary,
+        body: validGuide.body,
+        read_time_mins: validGuide.read_time_mins,
+        tier_required: validGuide.tier_required,
+        status: validGuide.status,
+        sort_order: validGuide.sort_order,
       })
-      .eq('id', guide.id);
+      .eq('id', validGuide.id);
 
     if (error) return { error: error.message };
   } else {
     const { error } = await supabase.from('studio_guides').insert({
-      slug: guide.slug,
-      title: guide.title,
-      topic: guide.topic,
-      summary: guide.summary,
-      body: guide.body,
-      read_time_mins: guide.read_time_mins,
-      tier_required: guide.tier_required,
-      status: guide.status,
-      sort_order: guide.sort_order,
+      slug: validGuide.slug,
+      title: validGuide.title,
+      topic: validGuide.topic,
+      summary: validGuide.summary,
+      body: validGuide.body,
+      read_time_mins: validGuide.read_time_mins,
+      tier_required: validGuide.tier_required,
+      status: validGuide.status,
+      sort_order: validGuide.sort_order,
     });
 
     if (error) return { error: error.message };
@@ -289,7 +421,7 @@ export async function saveStudioGuideAction(guide: {
     userId: adminCtx.user.id,
     action: 'admin_update_settings',
     entityType: 'content_guide',
-    metadata: { slug: guide.slug, status: guide.status },
+    metadata: { slug: validGuide.slug, status: validGuide.status },
   });
 
   revalidatePath('/admin/content');
@@ -311,35 +443,45 @@ export async function saveStudioHookAction(hook: {
   tier_required: 'free' | 'basic' | 'pro';
   status: 'draft' | 'published' | 'archived';
 }): Promise<{ error?: string; success?: boolean }> {
+  const parsed = saveStudioHookSchema.safeParse(hook);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || 'Invalid hook fields.' };
+  }
+  const validHook = parsed.data;
+
   const adminCtx = await getVerifiedAdminContext();
   const supabase = createServiceClient();
 
-  if (hook.id && !hook.id.startsWith('temp_')) {
+  if (validHook.id && !validHook.id.startsWith('temp_')) {
+    const uuidParsed = z.string().uuid().safeParse(validHook.id);
+    if (!uuidParsed.success) {
+      return { error: 'Invalid hook ID format.' };
+    }
     const { error } = await supabase
       .from('studio_hooks')
       .update({
-        text: hook.text,
-        is_template: hook.is_template,
-        niche: hook.niche,
-        platform: hook.platform,
-        goal: hook.goal,
-        style: hook.style,
-        tier_required: hook.tier_required,
-        status: hook.status,
+        text: validHook.text,
+        is_template: validHook.is_template,
+        niche: validHook.niche,
+        platform: validHook.platform,
+        goal: validHook.goal,
+        style: validHook.style,
+        tier_required: validHook.tier_required,
+        status: validHook.status,
       })
-      .eq('id', hook.id);
+      .eq('id', uuidParsed.data);
 
     if (error) return { error: error.message };
   } else {
     const { error } = await supabase.from('studio_hooks').insert({
-      text: hook.text,
-      is_template: hook.is_template,
-      niche: hook.niche,
-      platform: hook.platform,
-      goal: hook.goal,
-      style: hook.style,
-      tier_required: hook.tier_required,
-      status: hook.status,
+      text: validHook.text,
+      is_template: validHook.is_template,
+      niche: validHook.niche,
+      platform: validHook.platform,
+      goal: validHook.goal,
+      style: validHook.style,
+      tier_required: validHook.tier_required,
+      status: validHook.status,
     });
 
     if (error) return { error: error.message };
@@ -349,7 +491,7 @@ export async function saveStudioHookAction(hook: {
     userId: adminCtx.user.id,
     action: 'admin_update_settings',
     entityType: 'content_hook',
-    metadata: { niche: hook.niche, status: hook.status },
+    metadata: { niche: validHook.niche, status: validHook.status },
   });
 
   revalidatePath('/admin/content');

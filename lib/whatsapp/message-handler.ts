@@ -325,38 +325,42 @@ async function handleSessionDecision(params: {
   const totalPaise = safeAmountRupees > 0 ? rupeesToPaise(safeAmountRupees) : 100;
   const paymentTermsDays = extracted.paymentTermsDays || 30;
 
-  // 1. Find or create brand
+  // 1. Find or create brand scoped strictly to this user's own brands or seeded platform brands (created_by IS NULL)
   let brandId: string | null = null;
-  const { data: existingBrand } = await supabase
+  const { data: userOwnedBrand } = await supabase
     .from('brands')
     .select('id')
+    .eq('created_by', userId)
     .ilike('name', brandName)
     .limit(1)
     .maybeSingle();
 
-  if (existingBrand) {
-    brandId = existingBrand.id;
+  if (userOwnedBrand) {
+    brandId = userOwnedBrand.id;
   } else {
-    const { data: newBrand } = await supabase
-      .from('brands')
-      .insert({
-        name: brandName,
-        category: 'Creator Sponsor',
-        created_by: userId,
-      })
-      .select('id')
-      .single();
-
-    brandId = newBrand ? newBrand.id : null;
-  }
-
-  if (!brandId) {
-    const { data: fallbackBrand } = await supabase
+    const { data: platformBrand } = await supabase
       .from('brands')
       .select('id')
+      .is('created_by', null)
+      .ilike('name', brandName)
       .limit(1)
       .maybeSingle();
-    brandId = fallbackBrand?.id || null;
+
+    if (platformBrand) {
+      brandId = platformBrand.id;
+    } else {
+      const { data: newBrand } = await supabase
+        .from('brands')
+        .insert({
+          name: brandName,
+          category: 'Creator Sponsor',
+          created_by: userId,
+        })
+        .select('id')
+        .single();
+
+      brandId = newBrand ? newBrand.id : null;
+    }
   }
 
   if (!brandId) {

@@ -1,53 +1,173 @@
 /**
  * Fintech-Grade Sentry Scrubber Utility
  *
- * Ensures NO PII, financial credentials (PAN, GSTIN, Bank Accounts, IFSC),
- * bearer tokens, cookies, or secrets ever escape into Sentry error telemetry.
+ * Ensures NO PII, financial credentials (PAN, GSTIN, Bank Accounts, IFSC, UPI, cards),
+ * passwords, bearer tokens, payment/webhook signatures, cookies, or secrets ever
+ * escape into Sentry error telemetry, spans, or breadcrumbs.
  */
 
 import { redactSensitiveData } from '@/lib/logger';
-import type { ErrorEvent, EventHint } from '@sentry/nextjs';
+import type { Breadcrumb, ErrorEvent, EventHint, init } from '@sentry/nextjs';
+
+export type SentryStreamedSpan = Parameters<
+  NonNullable<Parameters<typeof init>[0]['beforeSendSpan']>
+>[0];
+
+export const SENTRY_IGNORED_ERRORS: Array<string | RegExp> = [
+  'NEXT_REDIRECT',
+  'NEXT_NOT_FOUND',
+  /ResizeObserver loop/i,
+  'AbortError',
+];
+
+export const SENTRY_SAFE_DATA_COLLECTION: NonNullable<
+  Parameters<typeof init>[0]['dataCollection']
+> = {
+  userInfo: false,
+  cookies: false,
+  httpBodies: [],
+  urlQueryParams: false,
+  httpHeaders: {
+    request: {
+      deny: [
+        'cookie',
+        'set-cookie',
+        'authorization',
+        'x-razorpay-signature',
+        'x-hub-signature-256',
+        'x-goog-api-key',
+        'x-api-key',
+      ],
+    },
+    response: false,
+  },
+};
+
+const SENSITIVE_HEADER_FRAGMENTS = [
+  'cookie',
+  'authorization',
+  'auth',
+  'token',
+  'secret',
+  'signature',
+  'api-key',
+  'apikey',
+  'x-goog-api-key',
+  'cron',
+];
+
+const SENSITIVE_QUERY_KEYS = new Set([
+  'key',
+  'apikey',
+  'api_key',
+  'token',
+  'access_token',
+  'refresh_token',
+  'id_token',
+  'code',
+  'secret',
+  'signature',
+  'sig',
+  'password',
+  'passcode',
+  'otp',
+  'auth',
+  'pan',
+  'gstin',
+  'phone',
+  'upi',
+  'upi_id',
+  'email',
+]);
+
+const IGNORED_CONTROL_FLOW_MESSAGES = ['NEXT_REDIRECT', 'NEXT_NOT_FOUND'];
+
+function scrubUrlOrQueryString(raw: string): string {
+  try {
+    const isAbsolute = /^https?:\/\//i.test(raw);
+    const parsed = new URL(raw, isAbsolute ? undefined : 'https://placeholder.local');
+    for (const [param] of Array.from(parsed.searchParams.entries())) {
+      const lower = param.toLowerCase();
+      if (
+        SENSITIVE_QUERY_KEYS.has(lower) ||
+        lower.includes('token') ||
+        lower.includes('secret') ||
+        lower.includes('password') ||
+        lower.includes('signature') ||
+        lower.includes('key')
+      ) {
+        parsed.searchParams.set(param, '[REDACTED]');
+      }
+    }
+    const clean = isAbsolute ? parsed.toString() : `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    return redactSensitiveData(clean) as string;
+  } catch {
+    return redactSensitiveData(raw) as string;
+  }
+}
+
+function scrubRequestFields(request: NonNullable<ErrorEvent['request']>) {
+  if (typeof request.url === 'string') {
+    request.url = scrubUrlOrQueryString(request.url);
+  }
+
+  if (typeof request.query_string === 'string') {
+    request.query_string = scrubUrlOrQueryString(`/?${request.query_string.replace(/^\?/, '')}`).replace(/^\/\?/, '');
+  } else if (request.query_string && typeof request.query_string === 'object') {
+    request.query_string = redactSensitiveData(request.query_string) as typeof request.query_string;
+  }
+
+  if (request.headers) {
+    const scrubbedHeaders: Record<string, string> = {};
+    for (const [key, value] of Object.entries(request.headers)) {
+      const lower = key.toLowerCase();
+      if (SENSITIVE_HEADER_FRAGMENTS.some((frag) => lower.includes(frag))) {
+        scrubbedHeaders[key] = '[REDACTED_HEADER]';
+      } else {
+        scrubbedHeaders[key] = redactSensitiveData(value) as string;
+      }
+    }
+    request.headers = scrubbedHeaders;
+  }
+
+  if (request.cookies) {
+    request.cookies = { session: '[REDACTED_COOKIE]' };
+  }
+
+  if (request.data) {
+    request.data = redactSensitiveData(request.data);
+  }
+}
+
+function isNextControlFlowEvent(event: ErrorEvent): boolean {
+  const msg = event.message || '';
+  if (IGNORED_CONTROL_FLOW_MESSAGES.some((marker) => msg.includes(marker))) {
+    return true;
+  }
+  const values = event.exception?.values || [];
+  return values.some((ex) => {
+    const val = `${ex.type || ''} ${ex.value || ''}`;
+    return IGNORED_CONTROL_FLOW_MESSAGES.some((marker) => val.includes(marker));
+  });
+}
 
 /**
- * Filter and sanitize Sentry events before dispatching
+ * Filter and sanitize Sentry error events before dispatching
  */
 export function scrubSentryEvent(event: ErrorEvent, _hint?: EventHint): ErrorEvent | null {
   try {
-    // 1. Scrub User Information (preserve anonymous user ID only, drop IP / Email)
-    if (event.user) {
-      event.user = {
-        id: event.user.id,
-      };
+    if (isNextControlFlowEvent(event)) {
+      return null;
     }
 
-    // 2. Scrub Request Headers and Body
+    // 1. Scrub User Information (preserve anonymous user ID only, drop IP / Email / Username)
+    if (event.user) {
+      event.user = event.user.id ? { id: event.user.id } : undefined;
+    }
+
+    // 2. Scrub Request URL, Query Params, Headers, Cookies, and Body
     if (event.request) {
-      if (event.request.headers) {
-        const scrubbedHeaders: Record<string, string> = {};
-        for (const [key, value] of Object.entries(event.request.headers)) {
-          const lower = key.toLowerCase();
-          if (
-            lower.includes('cookie') ||
-            lower.includes('authorization') ||
-            lower.includes('auth') ||
-            lower.includes('token') ||
-            lower.includes('secret')
-          ) {
-            scrubbedHeaders[key] = '[REDACTED_HEADER]';
-          } else {
-            scrubbedHeaders[key] = value;
-          }
-        }
-        event.request.headers = scrubbedHeaders;
-      }
-
-      if (event.request.cookies) {
-        event.request.cookies = { session: '[REDACTED_COOKIE]' };
-      }
-
-      if (event.request.data) {
-        event.request.data = redactSensitiveData(event.request.data);
-      }
+      scrubRequestFields(event.request);
     }
 
     // 3. Scrub Error Message & Exception Details
@@ -65,17 +185,18 @@ export function scrubSentryEvent(event: ErrorEvent, _hint?: EventHint): ErrorEve
 
     // 4. Scrub Breadcrumbs
     if (event.breadcrumbs) {
-      for (const breadcrumb of event.breadcrumbs) {
-        if (breadcrumb.message) {
-          breadcrumb.message = redactSensitiveData(breadcrumb.message) as string;
-        }
-        if (breadcrumb.data) {
-          breadcrumb.data = redactSensitiveData(breadcrumb.data) as Record<string, unknown>;
-        }
-      }
+      event.breadcrumbs = event.breadcrumbs
+        .map((b) => scrubSentryBreadcrumb(b))
+        .filter((b): b is Breadcrumb => b !== null);
     }
 
-    // 5. Scrub Extra Metadata
+    // 5. Scrub Tags, Contexts, and Extra Metadata
+    if (event.tags) {
+      event.tags = redactSensitiveData(event.tags) as Record<string, string>;
+    }
+    if (event.contexts) {
+      event.contexts = redactSensitiveData(event.contexts) as typeof event.contexts;
+    }
     if (event.extra) {
       event.extra = redactSensitiveData(event.extra) as Record<string, unknown>;
     }
@@ -85,4 +206,47 @@ export function scrubSentryEvent(event: ErrorEvent, _hint?: EventHint): ErrorEve
     // If scrubbing fails, drop the event completely to fail safe
     return null;
   }
+}
+
+/**
+ * Sanitize Sentry breadcrumbs (scrubs HTTP URLs, form inputs, and financial strings)
+ */
+export function scrubSentryBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
+  try {
+    const cloned: Breadcrumb = { ...breadcrumb };
+    if (cloned.message) {
+      cloned.message = redactSensitiveData(cloned.message) as string;
+    }
+    if (cloned.data) {
+      const scrubbed = redactSensitiveData(cloned.data) as Record<string, unknown>;
+      for (const urlField of ['url', 'from', 'to']) {
+        if (typeof scrubbed[urlField] === 'string') {
+          scrubbed[urlField] = scrubUrlOrQueryString(scrubbed[urlField]);
+        }
+      }
+      cloned.data = scrubbed;
+    }
+    return cloned;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Sanitize Sentry streamed performance spans before dispatch
+ */
+export function scrubSentrySpan(span: SentryStreamedSpan): SentryStreamedSpan {
+  const scrubbedAttributes = redactSensitiveData(span.attributes || {}) as SentryStreamedSpan['attributes'];
+  for (const attrKey of ['url.full', 'http.url', 'url.query']) {
+    const val = scrubbedAttributes[attrKey];
+    if (typeof val === 'string') {
+      scrubbedAttributes[attrKey] = scrubUrlOrQueryString(val);
+    }
+  }
+
+  return {
+    ...span,
+    name: typeof span.name === 'string' ? scrubUrlOrQueryString(span.name) : span.name,
+    attributes: scrubbedAttributes,
+  };
 }

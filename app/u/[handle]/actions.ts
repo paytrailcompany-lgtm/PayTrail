@@ -3,7 +3,6 @@
 import crypto from 'crypto';
 import { headers } from 'next/headers';
 import { z } from 'zod';
-import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
 import { checkRateLimit } from '@/lib/security/ratelimit';
 import { verifyTurnstileToken } from '@/lib/security/turnstile';
@@ -26,13 +25,19 @@ export interface ActionResponse {
  * Submits a collaboration inquiry to a creator from their public Get Paid link.
  * Protected by Cloudflare Turnstile bot verification and sliding window IP rate limiting.
  */
+const workInquirySubmissionSchema = workInquirySchema
+  .extend({
+    handle: z.string().trim().min(3, 'Invalid creator handle.').max(60),
+  })
+  .strict();
+
 export async function submitWorkInquiryAction(
   input: WorkInquiryInput & { handle: string }
 ): Promise<ActionResponse> {
   const headerList = await headers();
   const ip =
+    headerList.get('x-real-ip')?.trim() ||
     headerList.get('x-forwarded-for')?.split(',')[0].trim() ||
-    headerList.get('x-real-ip') ||
     '127.0.0.1';
 
   // 1. Sliding Window IP Rate Limit (Max 5 inquiries per hour per IP)
@@ -44,8 +49,8 @@ export async function submitWorkInquiryAction(
     };
   }
 
-  // 2. Validate Input Fields with Zod
-  const validation = workInquirySchema.safeParse(input);
+  // 2. Validate Input Fields strictly with Zod
+  const validation = workInquirySubmissionSchema.safeParse(input);
   if (!validation.success) {
     return {
       success: false,
@@ -54,7 +59,7 @@ export async function submitWorkInquiryAction(
     };
   }
 
-  const cleanHandle = input.handle?.trim().toLowerCase();
+  const cleanHandle = validation.data.handle.toLowerCase();
   if (!cleanHandle) {
     return { success: false, error: 'Invalid creator handle.' };
   }
@@ -68,9 +73,9 @@ export async function submitWorkInquiryAction(
     };
   }
 
-  // 4. Query Creator Link Page
-  const supabase = await createClient();
-  const { data: linkPage, error: pageError } = await supabase
+  // 4. Query Creator Link Page via privileged server client (with zero private field leakage)
+  const serviceClient = createServiceClient();
+  const { data: linkPage, error: pageError } = await serviceClient
     .from('creator_link_pages')
     .select('user_id, display_name, handle, is_enabled')
     .eq('handle', cleanHandle)
@@ -85,7 +90,6 @@ export async function submitWorkInquiryAction(
 
   // 5. Look up creator email securely using Service Client (never exposed to public)
   try {
-    const serviceClient = createServiceClient();
     const { data: authUser, error: authError } = await serviceClient.auth.admin.getUserById(
       linkPage.user_id
     );
@@ -137,8 +141,8 @@ export async function reportLinkPageAbuseAction(
 ): Promise<ActionResponse> {
   const headerList = await headers();
   const ip =
+    headerList.get('x-real-ip')?.trim() ||
     headerList.get('x-forwarded-for')?.split(',')[0].trim() ||
-    headerList.get('x-real-ip') ||
     '127.0.0.1';
 
   // Rate limit abuse submissions (Max 5 per hour per IP)
@@ -160,8 +164,8 @@ export async function reportLinkPageAbuseAction(
 
   const ipHash = crypto.createHash('sha256').update(ip).digest('hex');
 
-  const supabase = await createClient();
-  const { error: insertError } = await supabase.from('link_page_abuse_reports').insert({
+  const serviceClient = createServiceClient();
+  const { error: insertError } = await serviceClient.from('link_page_abuse_reports').insert({
     handle: validation.data.handle.toLowerCase().trim(),
     reason: validation.data.reason,
     details: validation.data.details || null,
@@ -186,12 +190,25 @@ export async function reportLinkPageAbuseAction(
  */
 export async function incrementLinkPageViewAction(handle: string): Promise<void> {
   if (!handle) return;
+  const cleanHandle = handle.toLowerCase().trim();
+  if (!cleanHandle || cleanHandle.length > 60) return;
+
   try {
-    const supabase = await createClient();
-    await supabase.rpc('increment_link_page_views', {
-      p_handle: handle.trim().toLowerCase(),
+    const headerList = await headers();
+    const ip =
+      headerList.get('x-real-ip')?.trim() ||
+      headerList.get('x-forwarded-for')?.split(',')[0].trim() ||
+      'unknown';
+    const rl = await checkRateLimit(`link_view:${ip}:${cleanHandle}`, 30, 60, {
+      isSensitive: false,
+    });
+    if (!rl.success) return;
+
+    const serviceClient = createServiceClient();
+    await serviceClient.rpc('increment_link_page_views', {
+      p_handle: cleanHandle,
     });
   } catch {
-    // Non-blocking telemetry
+    // View counter errors are intentionally ignored to keep page visits uninterrupted
   }
 }

@@ -1,9 +1,16 @@
+import { createHash } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { verifyRazorpaySignature, recordProcessedWebhook } from '@/lib/security/webhooks';
 import { createServiceClient } from '@/lib/supabase/service';
 import { logger } from '@/lib/logger';
 import { sendSecurityAlert } from '@/lib/security/alerts';
-import { normalizePlanId, BillingCycle, type NormalizedPlanId } from '@/lib/plans';
+import { rateLimitWebhook } from '@/lib/security/ratelimit';
+import {
+  normalizePlanId,
+  calculateSubscriptionPrice,
+  BillingCycle,
+  type NormalizedPlanId,
+} from '@/lib/plans';
 import {
   sendCustomerWelcomeEmail,
   sendOwnerSubscriberAlert,
@@ -15,6 +22,19 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   try {
+    const clientIp =
+      request.headers.get('x-real-ip')?.trim() ||
+      request.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
+      'unknown';
+
+    const rl = await rateLimitWebhook('razorpay', clientIp);
+    if (!rl.success) {
+      return NextResponse.json(
+        { error: 'Too many webhook requests' },
+        { status: 429, headers: { 'Retry-After': '60' } }
+      );
+    }
+
     const rawBody = await request.text();
     const signature = request.headers.get('x-razorpay-signature');
     const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
@@ -32,14 +52,52 @@ export async function POST(request: NextRequest) {
         severity: 'HIGH',
         source: 'razorpay_webhook',
         details: { hasSignature: Boolean(signature) },
-        ip: request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown',
+        ip: clientIp,
       });
       return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
     }
 
-    const payload = JSON.parse(rawBody);
-    const eventType = payload.event || 'unknown';
-    const eventId = payload.id || `rzp_event_${payload.created_at || Date.now()}`;
+    interface RazorpayWebhookPayload {
+      id?: string;
+      event?: string;
+      payload?: {
+        payment?: {
+          entity?: {
+            id?: string;
+            amount?: number;
+            currency?: string;
+            email?: string;
+            contact?: string;
+            subscription_id?: string;
+            error_description?: string;
+            notes?: Record<string, string>;
+          };
+        };
+        subscription?: {
+          entity?: {
+            id?: string;
+            customer_id?: string;
+            current_start?: number;
+            current_end?: number;
+            notes?: Record<string, string>;
+          };
+        };
+      };
+    }
+
+    let payload: RazorpayWebhookPayload;
+    try {
+      payload = JSON.parse(rawBody) as RazorpayWebhookPayload;
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 });
+    }
+
+    const eventType = payload?.event || 'unknown';
+    const headerEventId = request.headers.get('x-razorpay-event-id')?.trim();
+    const eventId =
+      headerEventId ||
+      (typeof payload?.id === 'string' && payload.id.trim() ? payload.id.trim() : null) ||
+      `rzp_sha256_${createHash('sha256').update(rawBody).digest('hex')}`;
 
     // 2. Replay Protection: Check if event was already processed
     const { isDuplicate } = await recordProcessedWebhook('razorpay', eventId, eventType, rawBody);
@@ -56,21 +114,102 @@ export async function POST(request: NextRequest) {
     if (eventType === 'payment.captured' || eventType === 'order.paid') {
       const paymentEntity = payload.payload?.payment?.entity;
       const notes = paymentEntity?.notes || {};
-      const invoiceId = notes.invoice_id;
+      const invoiceId = typeof notes.invoice_id === 'string' ? notes.invoice_id.trim() : '';
 
       if (invoiceId) {
-        await supabase
-          .from('invoices')
-          .update({
-            status: 'paid',
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', invoiceId);
+        const currency = typeof paymentEntity?.currency === 'string'
+          ? paymentEntity.currency.toUpperCase()
+          : '';
+        const capturedAmount = Number(paymentEntity?.amount);
 
-        logger.info('Invoice reconciled via Razorpay webhook', {
-          invoiceId,
-          paymentId: paymentEntity?.id,
-        });
+        if (currency !== 'INR' || !Number.isInteger(capturedAmount) || capturedAmount <= 0) {
+          logger.warn('Rejected Razorpay invoice payment with invalid currency or amount', {
+            invoiceId,
+            paymentId: paymentEntity?.id,
+            currency,
+          });
+          await sendSecurityAlert({
+            type: 'PAYMENT_FAILURE',
+            severity: 'HIGH',
+            source: 'razorpay_webhook',
+            details: {
+              reason: 'invalid_invoice_payment_currency_or_amount',
+              invoiceId,
+              paymentId: paymentEntity?.id,
+              currency,
+              capturedAmount,
+            },
+            ip: clientIp,
+          });
+        } else {
+          const { data: invoice } = await supabase
+            .from('invoices')
+            .select('id, status, total_paise')
+            .eq('id', invoiceId)
+            .maybeSingle();
+
+          if (!invoice) {
+            logger.warn('Razorpay webhook referenced unknown invoice', {
+              invoiceId,
+              paymentId: paymentEntity?.id,
+            });
+          } else if (invoice.status === 'cancelled') {
+            logger.warn('Rejected Razorpay payment for cancelled invoice', {
+              invoiceId,
+              paymentId: paymentEntity?.id,
+            });
+            await sendSecurityAlert({
+              type: 'PAYMENT_FAILURE',
+              severity: 'HIGH',
+              source: 'razorpay_webhook',
+              details: {
+                reason: 'payment_for_cancelled_invoice',
+                invoiceId,
+                paymentId: paymentEntity?.id,
+              },
+              ip: clientIp,
+            });
+          } else if (invoice.status === 'paid') {
+            logger.info('Invoice already marked paid; skipping duplicate update', {
+              invoiceId,
+              paymentId: paymentEntity?.id,
+            });
+          } else if (capturedAmount < Number(invoice.total_paise)) {
+            logger.warn('Rejected underpaid Razorpay capture for invoice', {
+              invoiceId,
+              paymentId: paymentEntity?.id,
+              capturedAmount,
+              expectedPaise: invoice.total_paise,
+            });
+            await sendSecurityAlert({
+              type: 'PAYMENT_FAILURE',
+              severity: 'HIGH',
+              source: 'razorpay_webhook',
+              details: {
+                reason: 'underpaid_invoice_capture',
+                invoiceId,
+                paymentId: paymentEntity?.id,
+                capturedAmount,
+                expectedPaise: invoice.total_paise,
+              },
+              ip: clientIp,
+            });
+          } else {
+            await supabase
+              .from('invoices')
+              .update({
+                status: 'paid',
+                updated_at: new Date().toISOString(),
+              })
+              .eq('id', invoiceId)
+              .neq('status', 'cancelled');
+
+            logger.info('Invoice reconciled via Razorpay webhook', {
+              invoiceId,
+              paymentId: paymentEntity?.id,
+            });
+          }
+        }
       }
     }
 
@@ -80,34 +219,49 @@ export async function POST(request: NextRequest) {
     const subEntity = payload.payload?.subscription?.entity;
     const paymentEntity = payload.payload?.payment?.entity;
 
-    if (subEntity) {
-      const subId = subEntity.id;
+    const subId = typeof subEntity?.id === 'string' ? subEntity.id.trim() : '';
+
+    if (subEntity && subId) {
       const notes = subEntity.notes || {};
-      let userId = notes.user_id;
+      const notesUserId = typeof notes.user_id === 'string' ? notes.user_id.trim() : '';
 
-      // Fallback: look up pending_checkout or existing subscription if notes are empty
-      if (!userId) {
-        const { data: pending } = await supabase
-          .from('pending_checkout')
-          .select('user_id, plan, billing_cycle')
-          .eq('subscription_id', subId)
-          .maybeSingle();
+      const { data: pending } = await supabase
+        .from('pending_checkout')
+        .select('user_id, plan, billing_cycle, total_paise')
+        .eq('subscription_id', subId)
+        .maybeSingle();
 
-        if (pending) {
-          userId = pending.user_id;
-        } else {
-          const { data: existingSub } = await supabase
-            .from('subscriptions')
-            .select('user_id')
-            .eq('razorpay_subscription_id', subId)
-            .maybeSingle();
-          userId = existingSub?.user_id;
-        }
+      const { data: existingSub } = await supabase
+        .from('subscriptions')
+        .select('user_id, plan, billing_cycle')
+        .eq('razorpay_subscription_id', subId)
+        .maybeSingle();
+
+      if (pending && notesUserId && notesUserId !== pending.user_id) {
+        logger.warn('Rejected Razorpay subscription event with mismatched pending_checkout user', {
+          subId,
+          pendingUserId: pending.user_id,
+          notesUserId,
+        });
+        await sendSecurityAlert({
+          type: 'PAYMENT_FAILURE',
+          severity: 'HIGH',
+          source: 'razorpay_webhook',
+          details: {
+            reason: 'subscription_user_mismatch',
+            subId,
+          },
+          ip: clientIp,
+        });
+        return NextResponse.json({ received: true });
       }
 
-      const rawPlan = normalizePlanId(notes.plan || 'basic');
+      const userId = pending?.user_id || existingSub?.user_id || notesUserId || undefined;
+      const rawPlan = normalizePlanId(pending?.plan || existingSub?.plan || notes.plan || 'basic');
       const planId: 'basic' | 'pro' = rawPlan === 'pro' ? 'pro' : 'basic';
-      const billingCycle: BillingCycle = notes.billing_cycle === 'yearly' ? 'yearly' : 'monthly';
+      const billingCycleSource =
+        pending?.billing_cycle || existingSub?.billing_cycle || notes.billing_cycle;
+      const billingCycle: BillingCycle = billingCycleSource === 'yearly' ? 'yearly' : 'monthly';
 
       const currentPeriodStart = subEntity.current_start
         ? new Date(subEntity.current_start * 1000).toISOString()
@@ -124,6 +278,47 @@ export async function POST(request: NextRequest) {
         eventType === 'subscription.authenticated'
       ) {
         if (userId) {
+          const expectedMinPaise =
+            pending?.total_paise ??
+            calculateSubscriptionPrice(planId, billingCycle).totalAmountINR * 100;
+
+          if (paymentEntity) {
+            const subCurrency = typeof paymentEntity.currency === 'string'
+              ? paymentEntity.currency.toUpperCase()
+              : '';
+            const subCapturedAmount = Number(paymentEntity.amount);
+            if (
+              subCurrency !== 'INR' ||
+              !Number.isInteger(subCapturedAmount) ||
+              subCapturedAmount < Number(expectedMinPaise)
+            ) {
+              logger.warn('Rejected Razorpay subscription activation with underpaid or invalid payment', {
+                subId,
+                userId,
+                paymentId: paymentEntity.id,
+                subCurrency,
+                subCapturedAmount,
+                expectedMinPaise,
+              });
+              await sendSecurityAlert({
+                type: 'PAYMENT_FAILURE',
+                severity: 'HIGH',
+                source: 'razorpay_webhook',
+                userId,
+                details: {
+                  reason: 'underpaid_or_invalid_subscription_payment',
+                  subId,
+                  paymentId: paymentEntity.id,
+                  subCurrency,
+                  subCapturedAmount,
+                  expectedMinPaise,
+                },
+                ip: clientIp,
+              });
+              return NextResponse.json({ received: true });
+            }
+          }
+
           // 1. Authoritatively update creator tier in profiles
           await supabase
             .from('profiles')
@@ -170,7 +365,10 @@ export async function POST(request: NextRequest) {
           const customerEmail =
             billingProfile?.email || paymentEntity?.email || 'customer@paytrail.in';
           const customerName = billingProfile?.full_name || 'Creator';
-          const amountPaise = paymentEntity?.amount || (planId === 'pro' ? 79900 : 39900);
+          const amountPaise =
+            paymentEntity?.amount ||
+            pending?.total_paise ||
+            calculateSubscriptionPrice(planId, billingCycle).totalAmountINR * 100;
           const paymentId = paymentEntity?.id || subId;
 
           const formattedRenewal = new Date(currentPeriodEnd).toLocaleDateString('en-IN', {

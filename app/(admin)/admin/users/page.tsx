@@ -3,8 +3,11 @@ import { getVerifiedAdminContext } from '@/lib/security/admin-guard';
 import { createServiceClient } from '@/lib/supabase/service';
 import { Search, Users, ArrowRight, ShieldAlert, Sparkles, Filter } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
+import { escapePostgrestFilterValue } from '@/lib/security/sanitize';
 
 export const dynamic = 'force-dynamic';
+
+const ALLOWED_PLAN_FILTERS = new Set(['free', 'basic', 'pro', 'intermediate']);
 
 export default async function AdminUsersPage({
   searchParams,
@@ -20,12 +23,13 @@ export default async function AdminUsersPage({
     .select('id, full_name, handle, business_name, plan, is_frozen, created_at')
     .order('created_at', { ascending: false });
 
-  if (plan && plan !== 'all') {
+  if (plan && ALLOWED_PLAN_FILTERS.has(plan)) {
     query = query.eq('plan', plan as 'free' | 'basic' | 'pro' | 'intermediate');
   }
 
-  if (q && q.trim()) {
-    const term = `%${q.trim()}%`;
+  const cleanQ = escapePostgrestFilterValue(q, 80);
+  if (cleanQ) {
+    const term = `%${cleanQ}%`;
     query = query.or(`full_name.ilike.${term},handle.ilike.${term},business_name.ilike.${term}`);
   }
 

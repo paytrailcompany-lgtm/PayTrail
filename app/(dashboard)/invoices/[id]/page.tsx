@@ -16,9 +16,9 @@ import {
   type InvoiceLineItem,
 } from '@/lib/invoice-math';
 import {
-  decryptPan,
-  decryptGstin,
-  decryptBankDetails,
+  safeDecryptPan,
+  safeDecryptGstin,
+  safeDecryptBankDetails,
 } from '@/lib/security/encryption';
 
 interface PageProps {
@@ -158,11 +158,11 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
     full_name: profile.full_name,
     business_name: profile.business_name,
     handle: profile.handle,
-    pan: decryptPan(profile.pan),
-    gstin: decryptGstin(profile.gstin),
+    pan: safeDecryptPan(profile.pan).value,
+    gstin: safeDecryptGstin(profile.gstin).value,
     address: profile.address,
     upi_id: profile.upi_id,
-    bank_details: decryptBankDetails(profile.bank_details),
+    bank_details: safeDecryptBankDetails(profile.bank_details).value,
   };
 
   const typedDeal: DealDetailsData = {

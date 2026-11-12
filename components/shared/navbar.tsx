@@ -100,6 +100,10 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
+const VISIBLE_NAV_ITEMS: NavItem[] = NAV_ITEMS.filter(
+  (item) => item.id !== 'designSystem' || process.env.NODE_ENV !== 'production'
+);
+
 export function Navbar({ user, profile }: NavbarProps) {
   const pathname = usePathname();
   const { t } = useLocale();
@@ -166,7 +170,7 @@ export function Navbar({ user, profile }: NavbarProps) {
           aria-label="Main Navigation"
           className="hidden md:flex items-center gap-1 p-1 rounded-xl bg-secondary/40 dark:bg-white/[0.03] border border-border/60 dark:border-white/[0.06] shadow-xs"
         >
-          {NAV_ITEMS.map((item) => {
+          {VISIBLE_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = item.isActive(pathname);
 
@@ -318,7 +322,7 @@ export function Navbar({ user, profile }: NavbarProps) {
 
           {/* Mobile Vertical Navigation List */}
           <nav className="flex flex-col space-y-1">
-            {NAV_ITEMS.map((item) => {
+            {VISIBLE_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = item.isActive(pathname);
 

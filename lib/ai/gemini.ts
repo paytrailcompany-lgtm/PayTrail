@@ -73,7 +73,7 @@ async function callGemini(
     throw new AiServiceError('AI generation service is not configured. GEMINI_API_KEY is missing or invalid.');
   }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
   let lastError: Error | null = null;
 
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -83,7 +83,10 @@ async function callGemini(
     try {
       const response = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
         signal: controller.signal,
         body: JSON.stringify({
           systemInstruction: {

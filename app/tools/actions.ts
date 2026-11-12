@@ -8,84 +8,92 @@ import { checkRateLimit } from '@/lib/security/ratelimit';
 import { PRICING_PLANS, normalizePlanId } from '@/lib/plans';
 import { rupeesToPaise } from '@/lib/utils';
 
-const freeInvoiceSaveSchema = z.object({
-  invoiceNumber: z
-    .string()
-    .trim()
-    .min(1, 'Invoice number is required')
-    .max(50, 'Invoice number cannot exceed 50 characters'),
-  dealDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Issue date must be in YYYY-MM-DD format'),
-  dueDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Due date must be in YYYY-MM-DD format'),
-  clientName: z
-    .string()
-    .trim()
-    .min(2, 'Client / Brand name must be at least 2 characters')
-    .max(120, 'Client name cannot exceed 120 characters'),
-  clientEmail: z
-    .string()
-    .trim()
-    .email('Please enter a valid email address')
-    .optional()
-    .or(z.literal('')),
-  clientAddress: z
-    .string()
-    .trim()
-    .max(500, 'Address is too long')
-    .optional()
-    .or(z.literal('')),
-  clientGstin: z
-    .string()
-    .trim()
-    .max(20, 'GSTIN cannot exceed 20 characters')
-    .optional()
-    .or(z.literal('')),
-  lineItems: z
-    .array(
-      z.object({
-        id: z.string().optional(),
-        description: z
-          .string()
-          .trim()
-          .min(1, 'Item description is required')
-          .max(250, 'Item description is too long'),
-        quantity: z
-          .number()
-          .int('Quantity must be an integer')
-          .positive('Quantity must be at least 1')
-          .max(10000, 'Quantity too large'),
-        rateINR: z
-          .number()
-          .nonnegative('Rate cannot be negative')
-          .max(100_000_000, 'Rate too large'),
-        amountINR: z
-          .number()
-          .nonnegative('Amount cannot be negative')
-          .max(100_000_000, 'Amount too large'),
-      })
-    )
-    .min(1, 'At least one line item is required')
-    .max(50, 'Maximum 50 line items allowed'),
-  gstRate: z
-    .number()
-    .nonnegative()
-    .max(100, 'Invalid GST rate')
-    .default(0),
-  tdsRate: z
-    .number()
-    .nonnegative()
-    .max(100, 'Invalid TDS rate')
-    .default(0),
-  notes: z
-    .string()
-    .trim()
-    .max(1000, 'Notes cannot exceed 1000 characters')
-    .optional()
-    .or(z.literal('')),
-});
+const freeInvoiceSaveSchema = z
+  .object({
+    invoiceNumber: z
+      .string()
+      .trim()
+      .min(1, 'Invoice number is required')
+      .max(50, 'Invoice number cannot exceed 50 characters'),
+    dealDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Issue date must be in YYYY-MM-DD format'),
+    dueDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Due date must be in YYYY-MM-DD format'),
+    clientName: z
+      .string()
+      .trim()
+      .min(2, 'Client / Brand name must be at least 2 characters')
+      .max(120, 'Client name cannot exceed 120 characters'),
+    clientEmail: z
+      .string()
+      .trim()
+      .email('Please enter a valid email address')
+      .optional()
+      .or(z.literal('')),
+    clientAddress: z
+      .string()
+      .trim()
+      .max(500, 'Address is too long')
+      .optional()
+      .or(z.literal('')),
+    clientGstin: z
+      .string()
+      .trim()
+      .max(20, 'GSTIN cannot exceed 20 characters')
+      .optional()
+      .or(z.literal('')),
+    lineItems: z
+      .array(
+        z
+          .object({
+            id: z.string().max(64).optional(),
+            description: z
+              .string()
+              .trim()
+              .min(1, 'Item description is required')
+              .max(250, 'Item description is too long'),
+            quantity: z
+              .number()
+              .int('Quantity must be an integer')
+              .positive('Quantity must be at least 1')
+              .max(10000, 'Quantity too large'),
+            rateINR: z
+              .number()
+              .nonnegative('Rate cannot be negative')
+              .max(100_000_000, 'Rate too large')
+              .refine((v) => Number.isFinite(v), { message: 'Invalid rate' }),
+            amountINR: z
+              .number()
+              .nonnegative('Amount cannot be negative')
+              .max(100_000_000, 'Amount too large')
+              .refine((v) => Number.isFinite(v), { message: 'Invalid amount' }),
+          })
+          .strict()
+      )
+      .min(1, 'At least one line item is required')
+      .max(50, 'Maximum 50 line items allowed'),
+    gstRate: z
+      .number()
+      .nonnegative()
+      .max(100, 'Invalid GST rate')
+      .refine((v) => Number.isFinite(v), { message: 'Invalid GST rate' })
+      .default(0),
+    tdsRate: z
+      .number()
+      .nonnegative()
+      .max(100, 'Invalid TDS rate')
+      .refine((v) => Number.isFinite(v), { message: 'Invalid TDS rate' })
+      .default(0),
+    notes: z
+      .string()
+      .trim()
+      .max(1000, 'Notes cannot exceed 1000 characters')
+      .optional()
+      .or(z.literal('')),
+  })
+  .strict();
 
 export type FreeInvoiceSaveInput = z.infer<typeof freeInvoiceSaveSchema>;
 

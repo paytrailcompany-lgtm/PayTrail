@@ -10,6 +10,7 @@ vi.mock('next/cache', () => ({
 // Mock next/headers
 vi.mock('next/headers', () => ({
   headers: vi.fn().mockResolvedValue(new Headers()),
+  cookies: vi.fn().mockResolvedValue({ get: () => undefined }),
 }));
 
 // Mock audit log

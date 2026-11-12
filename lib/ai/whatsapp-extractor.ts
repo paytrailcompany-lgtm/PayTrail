@@ -57,7 +57,7 @@ export async function extractDealFromMessage(params: {
     return parseMockExtraction(text || 'Voice note audio');
   }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
   try {
     const contents: Array<{
@@ -88,7 +88,10 @@ export async function extractDealFromMessage(params: {
 
     const response = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
       signal: controller.signal,
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: EXTRACTOR_SYSTEM_PROMPT }] },

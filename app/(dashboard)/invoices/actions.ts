@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { invoiceFormSchema, type InvoiceFormValues } from '@/lib/validations/invoice';
 import { calculateInvoiceTotals, type InvoiceLineItem } from '@/lib/invoice-math';
 import { rupeesToPaise } from '@/lib/utils';
-import { rateLimitInvoices } from '@/lib/security/ratelimit';
+import { rateLimitInvoices, rateLimitPortalTokenCreation } from '@/lib/security/ratelimit';
 import { logAuditEvent } from '@/lib/audit';
 import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import { PRICING_PLANS, normalizePlanId } from '@/lib/plans';
@@ -303,6 +303,12 @@ export async function generateInvoicePortalLinkAction(invoiceId: string): Promis
   } = await supabase.auth.getUser();
 
   if (!user) return { error: 'Authentication required.' };
+  await assertNotViewAsReadOnly();
+
+  const tokenRl = await rateLimitPortalTokenCreation(user.id);
+  if (!tokenRl.success) {
+    return { error: 'Too many portal links created. Please wait a minute before trying again.' };
+  }
 
   // Verify ownership
   const { data: invoice } = await supabase
@@ -360,6 +366,7 @@ export async function revokeInvoicePortalLinkAction(invoiceId: string): Promise<
   } = await supabase.auth.getUser();
 
   if (!user) return { error: 'Authentication required.' };
+  await assertNotViewAsReadOnly();
 
   const { error } = await supabase
     .from('invoice_portal_tokens')

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import {
   recordPaymentSchema,
   disputeSchema,
@@ -22,6 +23,7 @@ export type PaymentActionResult = {
 };
 
 export async function recordPaymentAction(formData: FormData): Promise<PaymentActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {
@@ -160,6 +162,7 @@ export async function recordPaymentAction(formData: FormData): Promise<PaymentAc
 }
 
 export async function markMilestoneDisputedAction(formData: FormData): Promise<PaymentActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {
@@ -232,6 +235,7 @@ export async function resolveDisputeAction(
   milestoneId: string,
   dealId: string
 ): Promise<PaymentActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {
@@ -310,6 +314,7 @@ export async function deletePaymentAction(
   milestoneId: string,
   dealId: string
 ): Promise<PaymentActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import { createServiceClient } from '@/lib/supabase/service';
 import { cancelRazorpaySubscription } from '@/lib/razorpay';
 import { sendSubscriptionCancelledEmail } from '@/lib/billing-emails';
@@ -19,6 +20,7 @@ export interface CancelSubscriptionResult {
  * Preserves access until period conclusion; does not delete historical data.
  */
 export async function cancelUserSubscriptionAction(): Promise<CancelSubscriptionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
   const {
     data: { user },

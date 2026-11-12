@@ -16,6 +16,7 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import Link from 'next/link';
+import { sanitizeRenderableHref } from '@/lib/security/sanitize';
 
 interface BrandDetailHeaderProps {
   brand: BrandData;
@@ -52,19 +53,22 @@ export function BrandDetailHeader({ brand, isOwner }: BrandDetailHeaderProps) {
                   {brand.category}
                 </Badge>
               </div>
-              {brand.website ? (
-                <a
-                  href={brand.website}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-1 inline-flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300"
-                >
-                  <span>{brand.website.replace(/^https?:\/\//, '')}</span>
-                  <ExternalLink className="size-3" />
-                </a>
-              ) : (
-                <p className="mt-1 text-xs text-zinc-400">No official website listed</p>
-              )}
+              {(() => {
+                const safeWebsite = sanitizeRenderableHref(brand.website);
+                return safeWebsite ? (
+                  <a
+                    href={safeWebsite}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1 inline-flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300"
+                  >
+                    <span>{safeWebsite.replace(/^https?:\/\//, '')}</span>
+                    <ExternalLink className="size-3" />
+                  </a>
+                ) : (
+                  <p className="mt-1 text-xs text-zinc-400">No official website listed</p>
+                );
+              })()}
             </div>
           </div>
 

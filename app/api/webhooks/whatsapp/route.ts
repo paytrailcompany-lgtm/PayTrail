@@ -3,6 +3,7 @@ import { verifyWhatsAppSignature, recordProcessedWebhook } from '@/lib/security/
 import { createServiceClient } from '@/lib/supabase/service';
 import { logger } from '@/lib/logger';
 import { sendSecurityAlert } from '@/lib/security/alerts';
+import { rateLimitWebhook } from '@/lib/security/ratelimit';
 import { processIncomingWhatsAppMessage } from '@/lib/whatsapp/message-handler';
 import type { WhatsAppReminderLogStatus, Database } from '@/lib/types/database';
 
@@ -38,6 +39,19 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
+    const clientIp =
+      request.headers.get('x-real-ip')?.trim() ||
+      request.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
+      'unknown';
+
+    const rl = await rateLimitWebhook('whatsapp', clientIp);
+    if (!rl.success) {
+      return NextResponse.json(
+        { error: 'Too many webhook requests' },
+        { status: 429, headers: { 'Retry-After': '60' } }
+      );
+    }
+
     const rawBody = await request.text();
     const signature = request.headers.get('x-hub-signature-256');
     const appSecret = process.env.WHATSAPP_APP_SECRET;
@@ -55,7 +69,7 @@ export async function POST(request: NextRequest) {
         severity: 'HIGH',
         source: 'whatsapp_webhook',
         details: { hasSignature: Boolean(signature) },
-        ip: request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown',
+        ip: clientIp,
       });
       return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
     }

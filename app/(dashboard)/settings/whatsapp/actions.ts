@@ -4,6 +4,7 @@ import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
+import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import { logger } from '@/lib/logger';
 import { encrypt, decrypt } from '@/lib/security/encryption';
 import { rateLimitWhatsAppVerification } from '@/lib/security/ratelimit';
@@ -46,6 +47,7 @@ export async function startWhatsAppVerificationAction(input: {
   phone: string;
   turnstileToken?: string;
 }): Promise<WhatsAppActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   // 1. Session Authentication Guard
@@ -282,6 +284,7 @@ export async function getVerificationStatusAction(verificationId: string): Promi
 export async function cancelVerificationAction(
   verificationId: string
 ): Promise<{ success: boolean }> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
   const {
     data: { user },
@@ -304,6 +307,7 @@ export async function cancelVerificationAction(
  * Unlinks the creator's WhatsApp account from both profiles and creator_whatsapp_accounts.
  */
 export async function unlinkWhatsAppAccountAction(): Promise<WhatsAppActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {
@@ -389,6 +393,7 @@ export async function sendWhatsAppVerificationCodeAction(
 export async function confirmWhatsAppVerificationCodeAction(
   input: PhoneVerificationConfirmInput
 ): Promise<WhatsAppActionResult> {
+  await assertNotViewAsReadOnly();
   // Legacy stub retained so existing callers do not fail compilation
   return { success: true };
 }

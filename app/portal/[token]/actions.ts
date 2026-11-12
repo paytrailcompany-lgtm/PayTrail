@@ -4,7 +4,7 @@ import { headers } from 'next/headers';
 import { createServiceClient } from '@/lib/supabase/service';
 import { hashPortalToken, hashClientIp } from '@/lib/security/portal-token';
 import { checkRateLimit } from '@/lib/security/ratelimit';
-import { verifyTurnstileToken } from '@/lib/security/turnstile';
+import { verifyTurnstileToken, isTurnstileConfigured } from '@/lib/security/turnstile';
 import {
   brandApproveSchema,
   brandRequestChangesSchema,
@@ -32,11 +32,24 @@ interface PortalJoinedProfile {
 
 async function getClientIp(): Promise<string> {
   const headerList = await headers();
+  const realIp = headerList.get('x-real-ip')?.trim();
+  if (realIp) return realIp;
   const forwarded = headerList.get('x-forwarded-for');
   if (forwarded) return forwarded.split(',')[0].trim();
-  const realIp = headerList.get('x-real-ip');
-  if (realIp) return realIp.trim();
   return '127.0.0.1';
+}
+
+async function assertPortalTurnstile(
+  token: string | undefined,
+  ip: string
+): Promise<string | null> {
+  if (process.env.NODE_ENV === 'production' || Boolean(token) || isTurnstileConfigured()) {
+    const humanCheck = await verifyTurnstileToken(token || '', ip);
+    if (!humanCheck.success) {
+      return 'Bot verification failed. Please complete the security challenge and try again.';
+    }
+  }
+  return null;
 }
 
 /**
@@ -114,9 +127,9 @@ export async function approveInvoiceAction(rawToken: string, input: unknown) {
     return { error: parsed.error.issues[0]?.message || 'Invalid input.' };
   }
 
-  if (parsed.data.turnstileToken) {
-    const isHuman = await verifyTurnstileToken(parsed.data.turnstileToken);
-    if (!isHuman) return { error: 'Bot verification failed. Please try again.' };
+  const turnstileErr = await assertPortalTurnstile(parsed.data.turnstileToken, ip);
+  if (turnstileErr) {
+    return { error: turnstileErr };
   }
 
   const resolved = await resolvePortalToken(rawToken);
@@ -165,9 +178,9 @@ export async function requestChangesAction(rawToken: string, input: unknown) {
     return { error: parsed.error.issues[0]?.message || 'Invalid input.' };
   }
 
-  if (parsed.data.turnstileToken) {
-    const isHuman = await verifyTurnstileToken(parsed.data.turnstileToken);
-    if (!isHuman) return { error: 'Bot verification failed. Please try again.' };
+  const turnstileErr = await assertPortalTurnstile(parsed.data.turnstileToken, ip);
+  if (turnstileErr) {
+    return { error: turnstileErr };
   }
 
   const resolved = await resolvePortalToken(rawToken);
@@ -235,9 +248,9 @@ export async function raiseDisputeAction(rawToken: string, input: unknown) {
     return { error: parsed.error.issues[0]?.message || 'Invalid input.' };
   }
 
-  if (parsed.data.turnstileToken) {
-    const isHuman = await verifyTurnstileToken(parsed.data.turnstileToken);
-    if (!isHuman) return { error: 'Bot verification failed. Please try again.' };
+  const turnstileErr = await assertPortalTurnstile(parsed.data.turnstileToken, ip);
+  if (turnstileErr) {
+    return { error: turnstileErr };
   }
 
   const resolved = await resolvePortalToken(rawToken);
@@ -311,9 +324,9 @@ export async function claimPaymentAction(rawToken: string, input: unknown) {
     return { error: parsed.error.issues[0]?.message || 'Invalid input.' };
   }
 
-  if (parsed.data.turnstileToken) {
-    const isHuman = await verifyTurnstileToken(parsed.data.turnstileToken);
-    if (!isHuman) return { error: 'Bot verification failed. Please try again.' };
+  const turnstileErr = await assertPortalTurnstile(parsed.data.turnstileToken, ip);
+  if (turnstileErr) {
+    return { error: turnstileErr };
   }
 
   const resolved = await resolvePortalToken(rawToken);

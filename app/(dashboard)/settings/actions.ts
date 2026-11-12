@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import type { Json, BankDetails } from '@/lib/types/database';
 import {
   profileSettingsSchema,
@@ -14,11 +15,11 @@ import {
 } from '@/lib/validations/settings';
 import {
   encryptPan,
-  decryptPan,
+  safeDecryptPan,
   encryptGstin,
-  decryptGstin,
+  safeDecryptGstin,
   encryptBankDetails,
-  decryptBankDetails,
+  safeDecryptBankDetails,
 } from '@/lib/security/encryption';
 import { logAuditEvent } from '@/lib/audit';
 
@@ -35,6 +36,7 @@ export type SettingsActionResult = {
 export async function updateProfileSettingsAction(
   formData: FormData
 ): Promise<SettingsActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {
@@ -111,6 +113,7 @@ export async function updateProfileSettingsAction(
 export async function updateTaxAndBankSettingsAction(
   formData: FormData
 ): Promise<SettingsActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {
@@ -165,7 +168,7 @@ export async function updateTaxAndBankSettingsAction(
 
   // 3. Resolve Bank Details
   let resolvedBankDetails: BankDetails | null = null;
-  const currentBank = decryptBankDetails(currentProfile?.bank_details);
+  const { value: currentBank } = safeDecryptBankDetails(currentProfile?.bank_details);
 
   const hasBankInput = data.accountNumber || data.ifsc || data.bankName || data.beneficiaryName;
   if (hasBankInput) {
@@ -228,6 +231,7 @@ export async function updateTaxAndBankSettingsAction(
 export async function revealSensitiveFieldAction(
   field: 'pan' | 'account_number' | 'gstin'
 ): Promise<{ success: boolean; value?: string; error?: string }> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {
@@ -249,9 +253,15 @@ export async function revealSensitiveFieldAction(
   }
 
   let value = '';
+  const undecryptableMessage =
+    'Saved credential could not be decrypted with the current encryption key. Please re-enter and save it.';
 
   if (field === 'pan') {
-    value = decryptPan(profile.pan) || '';
+    const panResult = safeDecryptPan(profile.pan);
+    if (panResult.undecryptable) {
+      return { success: false, error: undecryptableMessage };
+    }
+    value = panResult.value || '';
     await logAuditEvent({
       userId: user.id,
       action: 'reveal_pan',
@@ -260,8 +270,11 @@ export async function revealSensitiveFieldAction(
       metadata: { field: 'pan' },
     });
   } else if (field === 'account_number') {
-    const bank = decryptBankDetails(profile.bank_details);
-    value = bank?.account_number || '';
+    const bankResult = safeDecryptBankDetails(profile.bank_details);
+    if (bankResult.undecryptable) {
+      return { success: false, error: undecryptableMessage };
+    }
+    value = bankResult.value?.account_number || '';
     await logAuditEvent({
       userId: user.id,
       action: 'reveal_bank_details',
@@ -270,7 +283,11 @@ export async function revealSensitiveFieldAction(
       metadata: { field: 'bank_account_number' },
     });
   } else if (field === 'gstin') {
-    value = decryptGstin(profile.gstin) || '';
+    const gstinResult = safeDecryptGstin(profile.gstin);
+    if (gstinResult.undecryptable) {
+      return { success: false, error: undecryptableMessage };
+    }
+    value = gstinResult.value || '';
   }
 
   return { success: true, value };
@@ -282,6 +299,7 @@ export async function revealSensitiveFieldAction(
 export async function updateReminderRulesAction(
   steps: ReminderStepConfig[]
 ): Promise<SettingsActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {
@@ -346,6 +364,7 @@ export async function updateReminderRulesAction(
 export async function updateThemePreferenceAction(
   theme: unknown
 ): Promise<SettingsActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {

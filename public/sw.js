@@ -21,12 +21,16 @@ const PRECACHE_ASSETS = [
 // Paths strictly excluded from caching (Privacy & Security)
 const EXCLUDED_PATHS = [
   '/api/',
+  '/admin',
   '/dashboard',
   '/deals',
   '/invoices',
   '/brands',
   '/settings',
   '/studio',
+  '/checkout',
+  '/onboarding',
+  '/portal',
   '/u/',
   '/auth/',
 ];

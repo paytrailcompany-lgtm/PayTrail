@@ -209,6 +209,14 @@ async function runRLSTestSuite() {
   assert(waVerifMigrationSql.includes('REVOKE SELECT ON public.whatsapp_verifications FROM authenticated;'), 'Unrestricted SELECT revoked on whatsapp_verifications');
   assert(waVerifMigrationSql.includes('GRANT SELECT (id, user_id, status, expires_at, attempts, created_at) ON public.whatsapp_verifications TO authenticated;'), 'Column-level SELECT restricted to non-sensitive fields');
 
+  // Phase 2 Group B Hardening Migration Checks
+  const groupBMigrationPath = path.join(import.meta.dirname, '../db/migrations/20261110_phase2_group_b_rls_and_rpc_hardening.sql');
+  const groupBMigrationSql = fs.readFileSync(groupBMigrationPath, 'utf8');
+  assert(groupBMigrationSql.includes('SET search_path = public, pg_temp'), 'Phase 2 Group B pins search_path on SECURITY DEFINER functions');
+  assert(groupBMigrationSql.includes('REVOKE ALL ON FUNCTION public.anonymize_and_deactivate_creator_account(UUID) FROM PUBLIC, anon, authenticated;'), 'Phase 2 Group B restricts anonymize_and_deactivate_creator_account to service_role');
+  assert(groupBMigrationSql.includes('REVOKE ALL ON FUNCTION public.increment_studio_usage(UUID, TEXT, DATE, INT) FROM PUBLIC, anon, authenticated;'), 'Phase 2 Group B restricts increment_studio_usage to service_role');
+  assert(groupBMigrationSql.includes('REVOKE SELECT ON public.creator_link_pages FROM anon;'), 'Phase 2 Group B revokes anon table scan on creator_link_pages');
+
   console.log('\nSECTION 2: Unauthenticated Access Isolation Tests...');
   // Core Tables
   const { data: anonProfiles, error: anonProfErr } = await anonClient.from('profiles').select('*').limit(5);
@@ -404,8 +412,109 @@ async function runRLSTestSuite() {
     const { data: custBlocked } = await clientA.from('admin_blocked_attempts').select('*');
     assert(!custBlocked || custBlocked.length === 0, 'Customer User A CANNOT read security blocked attempts ledger (0 rows via RLS)');
 
-    const { error: custSettingsUpdateErr } = await clientA.from('admin_settings').update({ whatsapp_kill_switch: true }).eq('is_singleton', true);
-    assert(Boolean(custSettingsUpdateErr) || custSettingsUpdateErr === null, 'Customer User A CANNOT mutate admin_settings kill switches');
+    const { data: custSettingsUpdateRows, error: custSettingsUpdateErr } = await clientA.from('admin_settings').update({ whatsapp_kill_switch: true }).eq('is_singleton', true).select('whatsapp_kill_switch');
+    assert(Boolean(custSettingsUpdateErr) || !custSettingsUpdateRows || custSettingsUpdateRows.length === 0, 'Customer User A CANNOT mutate admin_settings kill switches');
+
+    // Extended Two-User Isolation: Billing, Studio, WABA, Portal, & Private Storage
+    if (serviceClient) {
+      const bpRes = await clientA.from('billing_profiles').insert({
+        user_id: userA.id,
+        full_name: 'Alice Studio',
+        email: userA.email,
+        phone: '9876543210',
+        address_line1: '101 Marine Dr',
+        city: 'Mumbai',
+        state: 'Maharashtra',
+        postal_code: '400001',
+      }).select('id').single();
+      assert(Boolean(bpRes.data?.id), 'User A can create own billing_profiles row', bpRes.error?.message);
+
+      const { data: bpReadB } = await clientB.from('billing_profiles').select('*').eq('user_id', userA.id);
+      assert(!bpReadB || bpReadB.length === 0, "User B CANNOT read User A's billing_profiles");
+
+      const { data: bpUpdB } = await clientB.from('billing_profiles').update({ full_name: 'Hijacked' }).eq('user_id', userA.id).select();
+      assert(!bpUpdB || bpUpdB.length === 0, "User B CANNOT update User A's billing_profiles");
+
+      const subRes = await serviceClient.from('subscriptions').insert({
+        user_id: userA.id,
+        razorpay_subscription_id: `sub_rls_${runTimestamp}`,
+        plan: 'pro',
+        billing_cycle: 'monthly',
+        status: 'active',
+      }).select('id').single();
+      assert(Boolean(subRes.data?.id), 'Service role seeds User A subscription row', subRes.error?.message);
+
+      const { data: subReadB } = await clientB.from('subscriptions').select('*').eq('user_id', userA.id);
+      assert(!subReadB || subReadB.length === 0, "User B CANNOT read User A's subscription");
+
+      const { error: subInsB } = await clientB.from('subscriptions').insert({
+        user_id: userB.id,
+        razorpay_subscription_id: `sub_forge_${runTimestamp}`,
+        plan: 'pro',
+        billing_cycle: 'monthly',
+        status: 'active',
+      });
+      assert(Boolean(subInsB), 'Customer CANNOT self-insert active subscription bypassing checkout/webhook');
+
+      const pcRes = await clientA.from('pending_checkout').insert({
+        user_id: userA.id,
+        plan: 'pro',
+        billing_cycle: 'monthly',
+        subscription_id: `sub_pc_${runTimestamp}`,
+        amount_paise: 149900,
+        total_paise: 176882,
+      }).select('id').single();
+      assert(Boolean(pcRes.data?.id), 'User A can create own pending_checkout row', pcRes.error?.message);
+
+      const { data: pcReadB } = await clientB.from('pending_checkout').select('*').eq('user_id', userA.id);
+      assert(!pcReadB || pcReadB.length === 0, "User B CANNOT read User A's pending_checkout");
+
+      const fldRes = await clientA.from('studio_folders').insert({ user_id: userA.id, name: `FolderA_${runTimestamp}` }).select('id').single();
+      assert(Boolean(fldRes.data?.id), 'User A can create own studio_folders row', fldRes.error?.message);
+      const { data: fldReadB } = await clientB.from('studio_folders').select('*').eq('user_id', userA.id);
+      assert(!fldReadB || fldReadB.length === 0, "User B CANNOT read User A's studio_folders");
+
+      await serviceClient.from('studio_generations').insert({
+        user_id: userA.id, feature: 'captions', input_params: { topic: 'a' }, output_data: { out: 'b' },
+      });
+      const { data: genReadB } = await clientB.from('studio_generations').select('*').eq('user_id', userA.id);
+      assert(!genReadB || genReadB.length === 0, "User B CANNOT read User A's studio_generations");
+
+      await serviceClient.from('creator_waba_connections').insert({
+        user_id: userA.id,
+        waba_id: `${runTimestamp}1`,
+        phone_number_id: `${runTimestamp}2`,
+        phone_number: `+9198111${String(runTimestamp).slice(-5)}`,
+        business_name: 'Alice WABA',
+        encrypted_access_token: 'v1:mock:enc:token',
+      });
+      const { data: wabaReadB } = await clientB.from('creator_waba_connections').select('*').eq('user_id', userA.id);
+      assert(!wabaReadB || wabaReadB.length === 0, "User B CANNOT read User A's encrypted WABA credentials");
+
+      // Private Invoices Storage Bucket Isolation
+      const pdfPathA = `${userA.id}/rls_${runTimestamp}.pdf`;
+      const upA = await clientA.storage.from('invoices').upload(pdfPathA, Buffer.from('%PDF-1.4 rls'), { contentType: 'application/pdf' });
+      assert(!upA.error, 'User A can upload PDF into own storage folder', upA.error?.message);
+
+      const upBintoA = await clientB.storage.from('invoices').upload(`${userA.id}/hijack_${runTimestamp}.pdf`, Buffer.from('%PDF-1.4'), { contentType: 'application/pdf' });
+      assert(Boolean(upBintoA.error), 'User B CANNOT upload PDF into User A storage folder');
+
+      const dlB = await clientB.storage.from('invoices').download(pdfPathA);
+      assert(Boolean(dlB.error), 'User B CANNOT download User A invoice PDF');
+
+      const dlAnon = await anonClient.storage.from('invoices').download(pdfPathA);
+      assert(Boolean(dlAnon.error), 'Unauthenticated client CANNOT download User A invoice PDF');
+
+      if (!upA.error) {
+        await serviceClient.storage.from('invoices').remove([pdfPathA]);
+      }
+      await serviceClient.from('creator_waba_connections').delete().eq('user_id', userA.id);
+      await serviceClient.from('studio_generations').delete().eq('user_id', userA.id);
+      await serviceClient.from('studio_folders').delete().eq('user_id', userA.id);
+      await serviceClient.from('pending_checkout').delete().eq('user_id', userA.id);
+      await serviceClient.from('subscriptions').delete().eq('user_id', userA.id);
+      await serviceClient.from('billing_profiles').delete().eq('user_id', userA.id);
+    }
 
     const { data: waVerifInserted, error: waVerifInsertErr } = await clientA.from('whatsapp_verifications').insert({
       user_id: userA.id,

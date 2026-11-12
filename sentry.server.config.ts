@@ -1,15 +1,29 @@
 import * as Sentry from '@sentry/nextjs';
-import { scrubSentryEvent } from '@/lib/security/sentry-scrubber';
+import {
+  SENTRY_IGNORED_ERRORS,
+  SENTRY_SAFE_DATA_COLLECTION,
+  scrubSentryBreadcrumb,
+  scrubSentryEvent,
+  scrubSentrySpan,
+} from '@/lib/security/sentry-scrubber';
 
-const SENTRY_DSN = process.env.SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN;
+const serverDsn = process.env.SENTRY_DSN;
 
-if (SENTRY_DSN) {
+if (serverDsn) {
   Sentry.init({
-    dsn: SENTRY_DSN,
+    dsn: serverDsn,
+    environment: process.env.NODE_ENV,
+    dataCollection: { ...SENTRY_SAFE_DATA_COLLECTION },
     tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.2 : 1.0,
+    ignoreErrors: SENTRY_IGNORED_ERRORS,
     beforeSend(event, hint) {
       return scrubSentryEvent(event, hint);
     },
+    beforeBreadcrumb(breadcrumb) {
+      return scrubSentryBreadcrumb(breadcrumb);
+    },
+    beforeSendSpan(span) {
+      return scrubSentrySpan(span);
+    },
   });
 }
-

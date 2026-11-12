@@ -77,11 +77,36 @@ describe('Admin Security Alerts & Summarization Engine', () => {
       expect(result.subject).toContain('⚠️ [HIGH]');
       expect(result.subject).toContain('Successful Owner Admin Login (AAL2)');
       expect(result.html).toContain('203.0.113.42');
-      expect(result.html).toContain('Mozilla/5.0');
+      expect(result.html).toContain('Mozilla&#x2F;5.0');
 
       // Sensitive PAN must be scrubbed
       expect(result.html).not.toContain('ABCDE1234F');
       expect(result.html).toContain('ABCDE****F');
+    });
+
+    it('HTML-escapes attacker-controlled User-Agent, title, targetUser, reason, and details in alert emails', () => {
+      const payload: AdminAlertPayload = {
+        type: 'ADMIN_UNAUTHORIZED_ACCESS',
+        severity: 'CRITICAL',
+        title: 'Probe <script>alert(1)</script>\r\nBcc: evil@attacker.tld',
+        ip: '198.51.100.77" onclick="alert(1)',
+        userAgent: '<img src=x onerror=alert("xss")>',
+        targetUser: '<b>Attacker</b>',
+        reason: '"onfocus="alert(1)" <svg onload=alert(1)>',
+        details: {
+          path: '/admin?x=<script>bad()</script>',
+        },
+      };
+
+      const result = buildAdminAlertEmailHtml(payload);
+
+      expect(result.subject).not.toContain('\r');
+      expect(result.subject).not.toContain('\n');
+      expect(result.html).not.toContain('<script>');
+      expect(result.html).not.toContain('<img src=x');
+      expect(result.html).not.toContain('<svg ');
+      expect(result.html).toContain('&lt;img src&#x3D;x onerror&#x3D;alert(&quot;xss&quot;)&gt;');
+      expect(result.html).toContain('&lt;script&gt;bad()&lt;&#x2F;script&gt;');
     });
 
     it('includes aggregated activity banner when summaryCount > 1', () => {

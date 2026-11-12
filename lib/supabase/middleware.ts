@@ -12,13 +12,90 @@ import {
 import { rateLimitAdmin, rateLimitPortal } from '@/lib/security/ratelimit';
 import { sendAdminSecurityAlert } from '@/lib/security/admin-alerts';
 import { constantTimeCompare } from '@/lib/security/constant-time';
+import { generateCspNonce, buildCspHeader } from '@/lib/security/csp';
 
 export async function updateSession(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({
-    request,
+  const nonce = generateCspNonce();
+  const isDev = process.env.NODE_ENV === 'development';
+  const isHttpsRequest =
+    request.nextUrl.protocol === 'https:' ||
+    request.headers.get('x-forwarded-proto') === 'https';
+
+  const cspHeaderValue = buildCspHeader({
+    nonce,
+    isDev,
+    upgradeInsecureRequests: !isDev && isHttpsRequest,
   });
 
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-nonce', nonce);
+  requestHeaders.set('Content-Security-Policy', cspHeaderValue);
+
   const path = request.nextUrl.pathname;
+  const isSensitiveCachePath =
+    path.startsWith('/admin') ||
+    path.startsWith('/api/admin') ||
+    path.startsWith('/portal/') ||
+    path.startsWith('/checkout') ||
+    path.startsWith('/settings') ||
+    path.startsWith('/invoices') ||
+    path.startsWith('/dashboard') ||
+    path.startsWith('/deals') ||
+    path.startsWith('/brands') ||
+    path.startsWith('/studio') ||
+    path.startsWith('/onboarding');
+
+  const withCsp = (response: NextResponse): NextResponse => {
+    response.headers.set('Content-Security-Policy', cspHeaderValue);
+    if (isSensitiveCachePath) {
+      response.headers.set(
+        'Cache-Control',
+        'private, no-store, no-cache, must-revalidate, max-age=0'
+      );
+      response.headers.set('Pragma', 'no-cache');
+    }
+    return response;
+  };
+
+  let supabaseResponse = NextResponse.next({
+    request: {
+      headers: requestHeaders,
+    },
+  });
+
+  // ----------------------------------------------------------------------------
+  // 0. BLOCK SENSITIVE REPO / CONFIG / SOURCEMAP / INTERNAL FILES (Plain 404)
+  // ----------------------------------------------------------------------------
+  const lowerPath = path.toLowerCase();
+  const isDotPath =
+    (lowerPath.startsWith('/.') || lowerPath.includes('/.')) &&
+    !lowerPath.startsWith('/.well-known/');
+  const isBlockedRepoOrConfigPath =
+    isDotPath ||
+    /\.(sql|map|env|bak|log|md)$/i.test(lowerPath) ||
+    lowerPath === '/package.json' ||
+    lowerPath === '/package-lock.json' ||
+    lowerPath === '/tsconfig.json' ||
+    lowerPath.startsWith('/next.config') ||
+    lowerPath === '/db' ||
+    lowerPath.startsWith('/db/') ||
+    lowerPath === '/docs' ||
+    lowerPath.startsWith('/docs/') ||
+    lowerPath === '/scripts' ||
+    lowerPath.startsWith('/scripts/');
+
+  if (isBlockedRepoOrConfigPath) {
+    return withCsp(NextResponse.rewrite(new URL('/not-found', request.url), { status: 404 }));
+  }
+
+  // Block internal /design-system showcase in production builds with real HTTP 404
+  const cleanPathEarly = path.replace(/\/+$/, '') || '/';
+  if (
+    process.env.NODE_ENV === 'production' &&
+    (cleanPathEarly === '/design-system' || lowerPath.startsWith('/design-system/'))
+  ) {
+    return withCsp(NextResponse.rewrite(new URL('/not-found', request.url), { status: 404 }));
+  }
 
   // ----------------------------------------------------------------------------
   // 1. STATIC ASSETS & METADATA (Always public, never redirected)
@@ -39,6 +116,10 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse;
   }
 
+  if (path === '/not-found' || path === '/_not-found') {
+    return withCsp(supabaseResponse);
+  }
+
   // ----------------------------------------------------------------------------
   // 2. CRON JOBS (Secret-protected via Bearer CRON_SECRET, constant-time compare)
   // ----------------------------------------------------------------------------
@@ -47,19 +128,21 @@ export async function updateSession(request: NextRequest) {
     const authHeader = request.headers.get('authorization') || '';
 
     if (!cronSecret || !constantTimeCompare(authHeader, `Bearer ${cronSecret}`)) {
-      return NextResponse.json(
-        { error: 'Unauthorized: Missing or invalid cron authentication secret' },
-        { status: 401 }
+      return withCsp(
+        NextResponse.json(
+          { error: 'Unauthorized: Missing or invalid cron authentication secret' },
+          { status: 401 }
+        )
       );
     }
-    return supabaseResponse;
+    return withCsp(supabaseResponse);
   }
 
   // ----------------------------------------------------------------------------
   // 3. WEBHOOKS (Bypass session check; route handlers verify cryptographic signatures)
   // ----------------------------------------------------------------------------
   if (path === '/api/webhooks' || path.startsWith('/api/webhooks/')) {
-    return supabaseResponse;
+    return withCsp(supabaseResponse);
   }
 
   // ----------------------------------------------------------------------------
@@ -67,16 +150,20 @@ export async function updateSession(request: NextRequest) {
   // ----------------------------------------------------------------------------
   if (path.startsWith('/portal/')) {
     const forwardedFor = request.headers.get('x-forwarded-for');
-    const clientIp = forwardedFor ? forwardedFor.split(',')[0].trim() : request.headers.get('x-real-ip') || 'unknown';
+    const clientIp = request.headers.get('x-real-ip')?.trim() || (forwardedFor ? forwardedFor.split(',')[0].trim() : 'unknown');
 
     const rl = await rateLimitPortal(clientIp);
     if (!rl.success) {
-      return new NextResponse('Too many requests. Please wait a moment before trying again.', { status: 429 });
+      return withCsp(
+        new NextResponse('Too many requests. Please wait a moment before trying again.', {
+          status: 429,
+        })
+      );
     }
 
     supabaseResponse.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
     supabaseResponse.headers.set('Referrer-Policy', 'no-referrer');
-    return supabaseResponse;
+    return withCsp(supabaseResponse);
   }
 
   // ----------------------------------------------------------------------------
@@ -103,7 +190,7 @@ export async function updateSession(request: NextRequest) {
   const isAuthCallback = cleanPath === '/callback' || path.startsWith('/auth/callback');
 
   if (isPublicMarketingPage || isPublicToolRoute || isPublicCreatorProfile || isAuthCallback) {
-    return supabaseResponse;
+    return withCsp(supabaseResponse);
   }
 
   // ----------------------------------------------------------------------------
@@ -114,7 +201,7 @@ export async function updateSession(request: NextRequest) {
 
   if (!supabaseUrl || !supabaseAnonKey || supabaseUrl.includes('placeholder')) {
     // If credentials are placeholder and this is a protected route, let the page render or handle gracefully
-    return supabaseResponse;
+    return withCsp(supabaseResponse);
   }
 
   const supabase = createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
@@ -125,7 +212,9 @@ export async function updateSession(request: NextRequest) {
       setAll(cookiesToSet) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
         supabaseResponse = NextResponse.next({
-          request,
+          request: {
+            headers: requestHeaders,
+          },
         });
         cookiesToSet.forEach(({ name, value, options }) =>
           supabaseResponse.cookies.set(name, value, {
@@ -152,33 +241,33 @@ export async function updateSession(request: NextRequest) {
   if (isAdminRoute) {
     const headerList = request.headers;
     const forwardedFor = headerList.get('x-forwarded-for');
-    const clientIp = forwardedFor ? forwardedFor.split(',')[0].trim() : headerList.get('x-real-ip') || 'unknown';
+    const clientIp = headerList.get('x-real-ip')?.trim() || (forwardedFor ? forwardedFor.split(',')[0].trim() : 'unknown');
 
     // 1. IP Allowlist (optional via ADMIN_ALLOWED_IPS, off by default)
     const allowedIpsRaw = process.env.ADMIN_ALLOWED_IPS?.trim();
     if (allowedIpsRaw) {
       const allowedIps = allowedIpsRaw.split(',').map((ip) => ip.trim()).filter(Boolean);
       if (allowedIps.length > 0 && !allowedIps.includes(clientIp)) {
-        return NextResponse.rewrite(new URL('/not-found', request.url), { status: 404 });
+        return withCsp(NextResponse.rewrite(new URL('/not-found', request.url), { status: 404 }));
       }
     }
 
     // 2. Strict rate-limiting for admin scanning / attempts
     const rateLimit = await rateLimitAdmin(clientIp);
     if (!rateLimit.success) {
-      return NextResponse.rewrite(new URL('/not-found', request.url), { status: 404 });
+      return withCsp(NextResponse.rewrite(new URL('/not-found', request.url), { status: 404 }));
     }
 
     // 3. Same-origin & strict method check for /api/admin/*
     if (path.startsWith('/api/admin')) {
       if (request.method !== 'GET' && request.method !== 'POST') {
-        return NextResponse.rewrite(new URL('/not-found', request.url), { status: 404 });
+        return withCsp(NextResponse.rewrite(new URL('/not-found', request.url), { status: 404 }));
       }
       if (request.method === 'POST') {
         const origin = headerList.get('origin');
         const expectedOrigin = request.nextUrl.origin;
         if (origin && origin !== expectedOrigin) {
-          return NextResponse.rewrite(new URL('/not-found', request.url), { status: 404 });
+          return withCsp(NextResponse.rewrite(new URL('/not-found', request.url), { status: 404 }));
         }
       }
     }
@@ -196,12 +285,12 @@ export async function updateSession(request: NextRequest) {
         details: { path, method: request.method, target_user: user?.id || null },
       }).catch(() => {});
 
-      return NextResponse.rewrite(new URL('/not-found', request.url), { status: 404 });
+      return withCsp(NextResponse.rewrite(new URL('/not-found', request.url), { status: 404 }));
     }
 
     // 5. Verified Owner: Check AAL2 MFA & Admin Session Limits
     if (path === '/admin/verify-mfa') {
-      return supabaseResponse;
+      return withCsp(supabaseResponse);
     }
 
     const cookieName = getAdminSessionCookieName();
@@ -211,11 +300,11 @@ export async function updateSession(request: NextRequest) {
 
     if (!sessionValidation.valid || !sessionValidation.session) {
       if (path.startsWith('/api/admin')) {
-        return NextResponse.rewrite(new URL('/not-found', request.url), { status: 404 });
+        return withCsp(NextResponse.rewrite(new URL('/not-found', request.url), { status: 404 }));
       }
       const mfaUrl = request.nextUrl.clone();
       mfaUrl.pathname = '/admin/verify-mfa';
-      return NextResponse.redirect(mfaUrl);
+      return withCsp(NextResponse.redirect(mfaUrl));
     }
 
     // Refresh sliding idle timeout (as long as under 4h cap)
@@ -224,25 +313,32 @@ export async function updateSession(request: NextRequest) {
     const cookieOptions = getAdminSessionCookieOptions();
 
     supabaseResponse.cookies.set(cookieName, refreshedCiphertext, cookieOptions);
-    return supabaseResponse;
+    return withCsp(supabaseResponse);
   }
 
   // ----------------------------------------------------------------------------
-  // 8. AUTHENTICATION PAGES (/login, /signup, /auth/confirm-email)
+  // 8. AUTHENTICATION PAGES (/login, /signup, /forgot-password, /update-password, /auth/confirm-email)
   // ----------------------------------------------------------------------------
   const isAuthPage =
-    path.startsWith('/login') || path.startsWith('/signup') || path.startsWith('/auth/confirm-email');
+    path.startsWith('/login') ||
+    path.startsWith('/signup') ||
+    path.startsWith('/forgot-password') ||
+    path.startsWith('/update-password') ||
+    path.startsWith('/auth/confirm-email');
 
-  // Authenticated and confirmed users on auth pages get redirected to dashboard
-  if (user && isAuthPage && path !== '/auth/confirm-email') {
+  // Authenticated and confirmed users on login/signup get redirected to dashboard
+  if (
+    user &&
+    (path.startsWith('/login') || path.startsWith('/signup') || path.startsWith('/forgot-password'))
+  ) {
     const url = request.nextUrl.clone();
     url.pathname = '/dashboard';
-    return NextResponse.redirect(url);
+    return withCsp(NextResponse.redirect(url));
   }
 
   // Allow unauthenticated visitors to view login/signup
   if (isAuthPage) {
-    return supabaseResponse;
+    return withCsp(supabaseResponse);
   }
 
   // ----------------------------------------------------------------------------
@@ -255,7 +351,7 @@ export async function updateSession(request: NextRequest) {
     // Preserve full path and search parameters (e.g. /checkout?plan=pro&billing=yearly)
     const fullTarget = path + (request.nextUrl.search || '');
     url.searchParams.set('redirectTo', fullTarget);
-    return NextResponse.redirect(url);
+    return withCsp(NextResponse.redirect(url));
   }
 
   // Enforce email confirmation before dashboard access in production
@@ -267,8 +363,8 @@ export async function updateSession(request: NextRequest) {
   ) {
     const url = request.nextUrl.clone();
     url.pathname = '/auth/confirm-email';
-    return NextResponse.redirect(url);
+    return withCsp(NextResponse.redirect(url));
   }
 
-  return supabaseResponse;
+  return withCsp(supabaseResponse);
 }

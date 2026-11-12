@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useEffect } from 'react';
+import * as Sentry from '@sentry/nextjs';
 import { ErrorStateView, type ErrorType } from '@/components/errors/error-state-view';
 
 export default function RouteError({
@@ -12,12 +13,15 @@ export default function RouteError({
   reset: () => void;
 }) {
   useEffect(() => {
-    // Log unexpected exceptions without exposing secrets
-    console.error('[PayTrail App Route Error]', {
-      name: error.name,
-      message: error.message,
-      digest: error.digest,
-    });
+    Sentry.captureException(error);
+
+    if (process.env.NODE_ENV !== 'production') {
+      console.error('[PayTrail App Route Error]', {
+        name: error.name,
+        message: error.message,
+        digest: error.digest,
+      });
+    }
   }, [error]);
 
   // Derive appropriate error state

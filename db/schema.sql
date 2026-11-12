@@ -22,12 +22,16 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 -- ------------------------------------------------------------------------------
 -- Automatically updates updated_at column on row changes
 CREATE OR REPLACE FUNCTION public.handle_updated_at()
-RETURNS TRIGGER AS $$
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
 BEGIN
     NEW.updated_at = timezone('utc'::text, now());
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$;
 
 -- ------------------------------------------------------------------------------
 -- 3. PROFILES TABLE (AUTHENTICATION & CREATOR IDENTITY)
@@ -447,14 +451,18 @@ CREATE INDEX IF NOT EXISTS idx_brand_reports_user_brand ON public.brand_reports(
 
 -- Privilege Escalation Guard on profiles.plan
 CREATE OR REPLACE FUNCTION public.prevent_unauthorized_plan_update()
-RETURNS TRIGGER AS $$
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
 BEGIN
     IF (OLD.plan IS DISTINCT FROM NEW.plan) AND (auth.role() = 'authenticated') THEN
         RAISE EXCEPTION 'Unauthorized: Creator tier plan modifications require verified billing confirmation via service role.';
     END IF;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$;
 
 DROP TRIGGER IF EXISTS trg_prevent_unauthorized_plan_update ON public.profiles;
 CREATE TRIGGER trg_prevent_unauthorized_plan_update
@@ -1086,7 +1094,7 @@ DROP POLICY IF EXISTS "Users can insert own audit logs" ON public.audit_log;
 CREATE POLICY "Users can insert own audit logs"
     ON public.audit_log FOR INSERT
     TO authenticated
-    WITH CHECK (auth.uid() = user_id OR user_id IS NULL);
+    WITH CHECK (auth.uid() = user_id AND user_id IS NOT NULL);
 
 -- Explicitly NO UPDATE policy and NO DELETE policy created for audit_log.
 
@@ -1116,21 +1124,20 @@ CREATE POLICY "Only verified owner can read blocked attempts"
     USING (public.is_owner() = TRUE);
 
 DROP POLICY IF EXISTS "Service role can insert blocked attempts" ON public.admin_blocked_attempts;
+REVOKE INSERT, UPDATE, DELETE ON public.admin_blocked_attempts FROM anon, authenticated;
 CREATE POLICY "Service role can insert blocked attempts"
     ON public.admin_blocked_attempts FOR INSERT
-    TO authenticated
+    TO service_role
     WITH CHECK (TRUE);
 
 
 -- ==============================================================================
--- 15. PUBLIC PRIVILEGES & GLOBAL BRAND DISCOVERY
+-- 15. PUBLIC PRIVILEGES & FUNCTION SECURITY DEFAULTS
 -- All PayTrail tables enforce strict Row Level Security (RLS) policies.
 -- Prevent automatic execution privileges for anonymous callers on future functions.
 -- ==============================================================================
 ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM anon;
-
--- Explicitly allow anon to view the global brand directory for public discovery
-GRANT SELECT ON public.brands TO anon;
+REVOKE SELECT ON public.brands FROM anon;
 
 -- ==============================================================================
 -- 14. INITIAL VERIFIED BRAND DATA (INDIAN CREATOR ECOSYSTEM)
@@ -1243,8 +1250,16 @@ REVOKE ALL ON public.processed_webhooks FROM authenticated;
 -- 17. ACCOUNT DEACTIVATION & STATUTORY ANONYMIZATION FUNCTION (DPDP ACT 2023)
 -- ==============================================================================
 CREATE OR REPLACE FUNCTION public.anonymize_and_deactivate_creator_account(target_user_id UUID)
-RETURNS VOID AS $$
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
 BEGIN
+    IF auth.role() IS DISTINCT FROM 'service_role' AND auth.uid() IS DISTINCT FROM target_user_id THEN
+        RAISE EXCEPTION 'Unauthorized: Only service_role or the account owner may deactivate this account.';
+    END IF;
+
     DELETE FROM public.contacts WHERE user_id = target_user_id;
     DELETE FROM public.reminders WHERE user_id = target_user_id;
     DELETE FROM public.reminder_rules WHERE user_id = target_user_id;
@@ -1265,12 +1280,14 @@ BEGIN
 
     UPDATE public.deals
     SET
-        status = 'cancelled',
         notes = '[Account closed by creator]',
         updated_at = now()
     WHERE user_id = target_user_id AND status = 'draft';
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$;
+
+REVOKE ALL ON FUNCTION public.anonymize_and_deactivate_creator_account(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.anonymize_and_deactivate_creator_account(UUID) TO service_role;
 
 -- ==============================================================================
 -- 18. VIRAL CONTENT STUDIO (PHASE 8)
@@ -1399,11 +1416,19 @@ CREATE OR REPLACE FUNCTION public.increment_studio_usage(
     p_feature TEXT,
     p_period_start DATE,
     p_max_allowed INT
-) RETURNS JSONB AS $$
+) RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
 DECLARE
     v_current INT;
     v_new INT;
 BEGIN
+    IF auth.role() IS DISTINCT FROM 'service_role' AND auth.uid() IS DISTINCT FROM p_user_id THEN
+        RAISE EXCEPTION 'Unauthorized: Cannot modify another user studio usage quota.';
+    END IF;
+
     SELECT count INTO v_current
     FROM public.studio_usage_counters
     WHERE user_id = p_user_id AND feature = p_feature AND period_start = p_period_start
@@ -1423,7 +1448,10 @@ BEGIN
         RETURN jsonb_build_object('success', true, 'remaining', p_max_allowed - v_new, 'used', v_new);
     END IF;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$;
+
+REVOKE ALL ON FUNCTION public.increment_studio_usage(UUID, TEXT, DATE, INT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.increment_studio_usage(UUID, TEXT, DATE, INT) TO service_role;
 
 -- Automatic updated_at triggers for studio & support tables
 DROP TRIGGER IF EXISTS set_studio_guides_updated_at ON public.studio_guides;
@@ -1490,9 +1518,11 @@ CREATE POLICY "Owner can manage all support inquiries"
 
 DROP POLICY IF EXISTS "Creators and visitors can insert support inquiries" ON public.support_inquiries;
 DROP POLICY IF EXISTS "Creators can insert own support inquiries" ON public.support_inquiries;
-CREATE POLICY "Creators and visitors can insert support inquiries"
+REVOKE INSERT ON public.support_inquiries FROM anon;
+CREATE POLICY "Creators can insert own support inquiries"
     ON public.support_inquiries FOR INSERT
-    WITH CHECK (auth.uid() = user_id OR user_id IS NULL);
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id AND user_id IS NOT NULL);
 
 DROP POLICY IF EXISTS "studio_folders_user_isolation" ON public.studio_folders;
 CREATE POLICY "studio_folders_user_isolation" ON public.studio_folders
@@ -1556,21 +1586,23 @@ CREATE TABLE IF NOT EXISTS public.link_page_abuse_reports (
 CREATE INDEX IF NOT EXISTS idx_link_page_abuse_reports_handle ON public.link_page_abuse_reports(handle);
 
 CREATE OR REPLACE FUNCTION public.increment_link_page_views(p_handle TEXT)
-RETURNS VOID AS $$
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
 BEGIN
     UPDATE public.creator_link_pages
     SET view_count = view_count + 1
     WHERE handle = lower(trim(p_handle)) AND is_enabled = TRUE;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$;
 
 ALTER TABLE public.creator_link_pages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.link_page_abuse_reports ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Public can view active creator link pages" ON public.creator_link_pages;
-CREATE POLICY "Public can view active creator link pages"
-    ON public.creator_link_pages FOR SELECT
-    USING (is_enabled = TRUE);
+REVOKE SELECT ON public.creator_link_pages FROM anon;
 
 DROP POLICY IF EXISTS "Users can manage own link page" ON public.creator_link_pages;
 CREATE POLICY "Users can manage own link page"
@@ -1580,9 +1612,7 @@ CREATE POLICY "Users can manage own link page"
     WITH CHECK (auth.uid() = user_id);
 
 DROP POLICY IF EXISTS "Anyone can submit abuse reports" ON public.link_page_abuse_reports;
-CREATE POLICY "Anyone can submit abuse reports"
-    ON public.link_page_abuse_reports FOR INSERT
-    WITH CHECK (TRUE);
+REVOKE INSERT ON public.link_page_abuse_reports FROM anon, authenticated;
 
 DROP POLICY IF EXISTS "Service role can view abuse reports" ON public.link_page_abuse_reports;
 CREATE POLICY "Service role can view abuse reports"
@@ -1590,10 +1620,8 @@ CREATE POLICY "Service role can view abuse reports"
     TO service_role
     USING (TRUE);
 
--- Explicitly grant public discovery access for enabled creator link pages & abuse reporting
-GRANT SELECT ON public.creator_link_pages TO anon;
-GRANT INSERT ON public.link_page_abuse_reports TO anon;
-GRANT EXECUTE ON FUNCTION public.increment_link_page_views(TEXT) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.increment_link_page_views(TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.increment_link_page_views(TEXT) TO service_role;
 
 -- ==============================================================================
 -- 20. WHATSAPP VOICE-NOTE DEAL LOGGING (PHASE 11)

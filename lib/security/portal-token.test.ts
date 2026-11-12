@@ -47,4 +47,14 @@ describe('Portal Token Cryptography & Security', () => {
     expect(hash).not.toContain(ip);
     expect(hashClientIp(ip)).toBe(hash);
   });
+
+  it('throws if ENCRYPTION_KEY is unset when hashing client IPs', () => {
+    const prevKey = process.env.ENCRYPTION_KEY;
+    try {
+      delete process.env.ENCRYPTION_KEY;
+      expect(() => hashClientIp('192.168.1.1')).toThrow(/ENCRYPTION_KEY/);
+    } finally {
+      if (prevKey !== undefined) process.env.ENCRYPTION_KEY = prevKey;
+    }
+  });
 });

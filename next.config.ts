@@ -1,27 +1,9 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
-const cspHeader = `
-  default-src 'self';
-  script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com;
-  style-src 'self' 'unsafe-inline';
-  img-src 'self' blob: data: https://*.supabase.co https://*.razorpay.com;
-  font-src 'self' data:;
-  object-src 'none';
-  base-uri 'self';
-  form-action 'self';
-  frame-ancestors 'none';
-  frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com;
-  connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://*.upstash.io https://*.ingest.sentry.io https://*.ingest.us.sentry.io;
-  upgrade-insecure-requests;
-`
-  .replace(/\s{2,}/g, ' ')
-  .trim();
-
+// NOTE: Dynamic per-request nonce Content-Security-Policy is injected by proxy.ts
+// via lib/supabase/middleware.ts so script-src requires zero 'unsafe-inline' in production.
 const securityHeaders = [
-  {
-    key: 'Content-Security-Policy',
-    value: cspHeader,
-  },
   {
     key: 'Strict-Transport-Security',
     value: 'max-age=63072000; includeSubDomains; preload',
@@ -46,9 +28,29 @@ const securityHeaders = [
     key: 'X-DNS-Prefetch-Control',
     value: 'on',
   },
+  {
+    key: 'Cross-Origin-Opener-Policy',
+    value: 'same-origin',
+  },
+  {
+    key: 'Cross-Origin-Resource-Policy',
+    value: 'same-origin',
+  },
+];
+
+const noStoreHeaders = [
+  {
+    key: 'Cache-Control',
+    value: 'private, no-store, no-cache, must-revalidate, max-age=0',
+  },
+  {
+    key: 'Pragma',
+    value: 'no-cache',
+  },
 ];
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   turbopack: {
     rules: {
       "*.css": {
@@ -60,12 +62,165 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        // Apply security headers to all routes
+        // Baseline security headers for all routes
         source: '/(.*)',
         headers: securityHeaders,
+      },
+      {
+        // Razorpay Checkout may open bank/3DS popups requiring opener preservation
+        source: '/checkout/:path*',
+        headers: [
+          {
+            key: 'Cross-Origin-Opener-Policy',
+            value: 'same-origin-allow-popups',
+          },
+          ...noStoreHeaders,
+        ],
+      },
+      {
+        source: '/checkout',
+        headers: [
+          {
+            key: 'Cross-Origin-Opener-Policy',
+            value: 'same-origin-allow-popups',
+          },
+          ...noStoreHeaders,
+        ],
+      },
+      // Allow social/link preview scrapers to fetch OG images & icons
+      {
+        source: '/u/:handle/opengraph-image',
+        headers: [
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
+      {
+        source: '/icon.png',
+        headers: [
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
+      {
+        source: '/apple-icon.png',
+        headers: [
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
+      {
+        source: '/images/:path*',
+        headers: [
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
+      // Prevent shared-proxy or browser HTTP caching on sensitive/tokenized routes
+      {
+        source: '/admin/:path*',
+        headers: noStoreHeaders,
+      },
+      {
+        source: '/admin',
+        headers: noStoreHeaders,
+      },
+      {
+        source: '/api/admin/:path*',
+        headers: noStoreHeaders,
+      },
+      {
+        source: '/portal/:path*',
+        headers: noStoreHeaders,
+      },
+      {
+        source: '/settings/:path*',
+        headers: noStoreHeaders,
+      },
+      {
+        source: '/settings',
+        headers: noStoreHeaders,
+      },
+      {
+        source: '/invoices/:path*',
+        headers: noStoreHeaders,
+      },
+      {
+        source: '/invoices',
+        headers: noStoreHeaders,
+      },
+      {
+        source: '/dashboard/:path*',
+        headers: noStoreHeaders,
+      },
+      {
+        source: '/dashboard',
+        headers: noStoreHeaders,
+      },
+      {
+        source: '/deals/:path*',
+        headers: noStoreHeaders,
+      },
+      {
+        source: '/deals',
+        headers: noStoreHeaders,
+      },
+      {
+        source: '/brands/:path*',
+        headers: noStoreHeaders,
+      },
+      {
+        source: '/brands',
+        headers: noStoreHeaders,
+      },
+      {
+        source: '/studio/:path*',
+        headers: noStoreHeaders,
+      },
+      {
+        source: '/studio',
+        headers: noStoreHeaders,
+      },
+      {
+        source: '/onboarding',
+        headers: noStoreHeaders,
       },
     ];
   },
 };
 
-export default nextConfig;
+const hasSentryUploadCredentials = Boolean(
+  process.env.SENTRY_AUTH_TOKEN &&
+    process.env.SENTRY_ORG &&
+    process.env.SENTRY_PROJECT
+);
+
+export default withSentryConfig(nextConfig, {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.CI,
+  widenClientFileUpload: true,
+  // Exclude internal/stealth routes from the client route manifest bundle
+  routeManifestInjection: {
+    exclude: ['/admin', /^\/admin\//, '/design-system', /^\/api\/admin\//],
+  },
+  // Upload private sourcemaps only when CI/Vercel Sentry upload credentials are set,
+  // and always remove generated .map files afterward so source code is never publicly served.
+  sourcemaps: {
+    disable: !hasSentryUploadCredentials,
+    deleteSourcemapsAfterUpload: true,
+    filesToDeleteAfterUpload: ['.next/static/**/*.map', '.next/server/**/*.map'],
+  },
+  bundleSizeOptimizations: {
+    excludeDebugStatements: true,
+  },
+});

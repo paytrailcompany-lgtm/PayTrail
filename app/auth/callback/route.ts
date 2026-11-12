@@ -17,7 +17,7 @@ export async function GET(request: Request) {
         data: { user },
       } = await supabase.auth.getUser();
 
-      if (user) {
+      if (user && safeNext !== '/update-password') {
         const { data: profile } = await supabase
           .from('profiles')
           .select('onboarding_completed')

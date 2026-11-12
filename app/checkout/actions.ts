@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
+import { z } from 'zod';
 import { billingFormSchema, BillingFormValues } from '@/lib/validations/billing';
 import {
   PRICING_PLANS,
@@ -16,6 +17,7 @@ import {
 } from '@/lib/razorpay';
 import { rateLimitCheckout } from '@/lib/security/ratelimit';
 import { logger } from '@/lib/logger';
+import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 
 export interface CheckoutInitResult {
   success?: boolean;
@@ -45,6 +47,7 @@ export async function initiateCheckoutAction(
   rawBilling: string,
   formData: BillingFormValues
 ): Promise<CheckoutInitResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
   const {
     data: { user },
@@ -190,11 +193,26 @@ export async function initiateCheckoutAction(
  * Verifies client payment callback signature and records payment reference.
  * Note: Real plan entitlement activation occurs authoritatively via webhook.
  */
+const verifyCheckoutParamsSchema = z
+  .object({
+    subscriptionId: z.string().trim().min(5).max(120),
+    paymentId: z.string().trim().min(5).max(120),
+    signature: z.string().trim().min(16).max(256),
+  })
+  .strict();
+
 export async function verifyCheckoutPaymentAction(params: {
   subscriptionId: string;
   paymentId: string;
   signature: string;
 }): Promise<{ success: boolean; error?: string }> {
+  await assertNotViewAsReadOnly();
+  const parsed = verifyCheckoutParamsSchema.safeParse(params);
+  if (!parsed.success) {
+    return { success: false, error: 'Invalid checkout verification payload' };
+  }
+  const validParams = parsed.data;
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -204,11 +222,11 @@ export async function verifyCheckoutPaymentAction(params: {
     return { success: false, error: 'User session expired' };
   }
 
-  const isValid = verifySubscriptionPaymentSignature(params);
+  const isValid = verifySubscriptionPaymentSignature(validParams);
   if (!isValid) {
     logger.warn('Tampered or invalid signature submitted to verifyCheckoutPaymentAction', {
       userId: user.id,
-      subscriptionId: params.subscriptionId,
+      subscriptionId: validParams.subscriptionId,
     });
     return { success: false, error: 'Signature verification failed' };
   }
@@ -221,7 +239,7 @@ export async function verifyCheckoutPaymentAction(params: {
       status: 'completed',
       updated_at: new Date().toISOString(),
     })
-    .eq('subscription_id', params.subscriptionId)
+    .eq('subscription_id', validParams.subscriptionId)
     .eq('user_id', user.id);
 
   return { success: true };

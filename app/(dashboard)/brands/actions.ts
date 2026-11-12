@@ -3,6 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { brandSchema, contactSchema } from '@/lib/validations/brand';
+import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
+import { sanitizeHttpUrl } from '@/lib/security/sanitize';
 
 export type BrandActionResult = {
   success?: boolean;
@@ -13,6 +15,7 @@ export type BrandActionResult = {
 };
 
 export async function createBrandAction(formData: FormData): Promise<BrandActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {
@@ -39,12 +42,8 @@ export async function createBrandAction(formData: FormData): Promise<BrandAction
 
   const { name, category, website } = validation.data;
 
-  // Format website URL consistently
-  const formattedWebsite = website
-    ? website.startsWith('http://') || website.startsWith('https://')
-      ? website
-      : `https://${website}`
-    : null;
+  // Format and normalize website URL safely
+  const formattedWebsite = website ? sanitizeHttpUrl(website) : null;
 
   const { data, error } = await supabase
     .from('brands')
@@ -69,6 +68,7 @@ export async function updateBrandAction(
   brandId: string,
   formData: FormData
 ): Promise<BrandActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {
@@ -94,11 +94,7 @@ export async function updateBrandAction(
   }
 
   const { name, category, website } = validation.data;
-  const formattedWebsite = website
-    ? website.startsWith('http://') || website.startsWith('https://')
-      ? website
-      : `https://${website}`
-    : null;
+  const formattedWebsite = website ? sanitizeHttpUrl(website) : null;
 
   const { error } = await supabase
     .from('brands')
@@ -121,6 +117,7 @@ export async function updateBrandAction(
 }
 
 export async function deleteBrandAction(brandId: string): Promise<BrandActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {
@@ -160,6 +157,7 @@ export async function deleteBrandAction(brandId: string): Promise<BrandActionRes
 }
 
 export async function createContactAction(formData: FormData): Promise<BrandActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {
@@ -214,6 +212,7 @@ export async function updateContactAction(
   contactId: string,
   formData: FormData
 ): Promise<BrandActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {
@@ -270,6 +269,7 @@ export async function deleteContactAction(
   contactId: string,
   brandId?: string
 ): Promise<BrandActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {

@@ -1,5 +1,6 @@
 import 'server-only';
 import { logger } from '@/lib/logger';
+import { sanitizeWhatsAppTemplateParam } from '@/lib/security/sanitize';
 
 export const GRAPH_API_VERSION = process.env.META_GRAPH_VERSION || 'v22.0';
 export const GRAPH_BASE_URL = `https://graph.facebook.com/${GRAPH_API_VERSION}`;
@@ -236,7 +237,7 @@ export async function sendWabaTemplateMessage(options: {
           type: 'body',
           parameters: bodyParameters.map((val) => ({
             type: 'text',
-            text: String(val || ''),
+            text: sanitizeWhatsAppTemplateParam(val),
           })),
         },
       ],

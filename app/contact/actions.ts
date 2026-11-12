@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
 import { checkRateLimit } from '@/lib/security/ratelimit';
 import { verifyTurnstileToken, isTurnstileConfigured } from '@/lib/security/turnstile';
-import { escapeHtml } from '@/lib/security/sanitize';
+import { escapeHtml, sanitizeEmailHeader } from '@/lib/security/sanitize';
 import { siteConfig } from '@/lib/site-config';
 import { Resend } from 'resend';
 import { logger } from '@/lib/logger';
@@ -62,16 +62,17 @@ export async function submitContactInquiryAction(
       return { success: true };
     }
 
-    // Extract client IP
+    // Extract client IP (prefer Vercel trusted x-real-ip)
     const headerList = await headers();
     const forwardedFor = headerList.get('x-forwarded-for');
-    const remoteIp = forwardedFor
-      ? forwardedFor.split(',')[0].trim()
-      : headerList.get('x-real-ip') || '127.0.0.1';
+    const remoteIp =
+      headerList.get('x-real-ip')?.trim() ||
+      (forwardedFor ? forwardedFor.split(',')[0].trim() : null) ||
+      '127.0.0.1';
 
-    // 3. Cloudflare Turnstile Bot Protection
+    // 3. Cloudflare Turnstile Bot Protection (mandatory fail-closed in production)
     const turnstileConfigured = isTurnstileConfigured();
-    if (turnstileConfigured || turnstileToken) {
+    if (process.env.NODE_ENV === 'production' || turnstileConfigured || turnstileToken) {
       const turnstileResult = await verifyTurnstileToken(turnstileToken || '', remoteIp);
       if (!turnstileResult.success) {
         return {
@@ -81,35 +82,40 @@ export async function submitContactInquiryAction(
       }
     }
 
-    // 4. Dual Rate Limiting (5 per IP / hr, 3 per email / hr)
+    // 4. Dual Rate Limiting (5 per IP / hr, 3 per email / hr; fail-closed via shared Upstash Redis in prod)
     const ipHash = crypto.createHash('sha256').update(remoteIp).digest('hex').substring(0, 16);
     const emailHash = crypto.createHash('sha256').update(email.toLowerCase()).digest('hex').substring(0, 16);
 
-    const hasUpstash = Boolean(
-      process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
-    );
-
-    const ipLimit = await checkRateLimit(`inquiry_ip:${ipHash}`, 5, 3600, { isSensitive: hasUpstash });
+    const ipLimit = await checkRateLimit(`inquiry_ip:${ipHash}`, 5, 3600);
     if (!ipLimit.success) {
       return {
         success: false,
+        rateLimited: true,
+        retryAfterSeconds: Math.max(1, ipLimit.reset - Math.floor(Date.now() / 1000)),
         error: 'Too many requests from your connection. Please wait before submitting another message.',
       };
     }
 
-    const emailLimit = await checkRateLimit(`inquiry_email:${emailHash}`, 3, 3600, { isSensitive: hasUpstash });
+    const emailLimit = await checkRateLimit(`inquiry_email:${emailHash}`, 3, 3600);
     if (!emailLimit.success) {
       return {
         success: false,
+        rateLimited: true,
+        retryAfterSeconds: Math.max(1, emailLimit.reset - Math.floor(Date.now() / 1000)),
         error: 'Too many support requests submitted for this email address. Please allow our team time to reply.',
       };
     }
 
-  // 5. Input Sanitization
-  const cleanName = escapeHtml(name.trim());
-  const cleanMessage = escapeHtml(message.trim());
+  // 5. Store raw trimmed text in DB (rendered safely via React JSX escaping) and escape HTML for emails
+  const rawName = sanitizeEmailHeader(name, 100);
+  const rawEmail = sanitizeEmailHeader(email.toLowerCase(), 255);
+  const rawMessage = message.trim();
   const topicLabel = TOPIC_LABELS[topic] || topic;
-  const inquirySubject = `[${topicLabel}] Support Request from ${cleanName}`;
+  const inquirySubject = `[${topicLabel}] Support Request from ${rawName}`;
+  const cleanNameHtml = escapeHtml(rawName);
+  const cleanEmailHtml = escapeHtml(rawEmail);
+  const cleanMessageHtml = escapeHtml(rawMessage);
+  const cleanTopicHtml = escapeHtml(topicLabel);
 
   // 6. Check authenticated creator context
   let currentUserId: string | null = null;
@@ -130,36 +136,27 @@ export async function submitContactInquiryAction(
   let submissionTimestamp: string = new Date().toISOString();
 
   try {
-    let clientToUse: ReturnType<typeof createServiceClient> | Awaited<ReturnType<typeof createClient>> | null = null;
-    try {
-      clientToUse = createServiceClient();
-    } catch {
-      // If service role secret is unconfigured, fall back to anon server client
-      clientToUse = await createClient();
-    }
+    const serviceClient = createServiceClient();
+    const { data: record, error: dbError } = await serviceClient
+      .from('support_inquiries')
+      .insert({
+        user_id: currentUserId,
+        name: rawName,
+        email: rawEmail,
+        subject: inquirySubject,
+        message: rawMessage,
+        status: 'open',
+      })
+      .select('id, created_at')
+      .single();
 
-    if (clientToUse) {
-      const { data: record, error: dbError } = await clientToUse
-        .from('support_inquiries')
-        .insert({
-          user_id: currentUserId,
-          name: cleanName,
-          email: email.toLowerCase().trim(),
-          subject: inquirySubject,
-          message: cleanMessage,
-          status: 'open',
-        })
-        .select('id, created_at')
-        .single();
-
-      if (record?.id) {
-        ticketId = record.id;
-        submissionTimestamp = record.created_at;
-      } else if (dbError) {
-        logger.warn('Could not insert support inquiry into Supabase, proceeding with notification', {
-          dbErrorCode: dbError.code,
-        });
-      }
+    if (record?.id) {
+      ticketId = record.id;
+      submissionTimestamp = record.created_at;
+    } else if (dbError) {
+      logger.warn('Could not insert support inquiry into Supabase, proceeding with notification', {
+        dbErrorCode: dbError.code,
+      });
     }
   } catch (dbEx: unknown) {
     const msg = dbEx instanceof Error ? dbEx.message : String(dbEx);
@@ -199,26 +196,30 @@ export async function submitContactInquiryAction(
         }
       };
 
+      const cleanTicketIdHtml = escapeHtml(ticketId);
+      const cleanTimestampHtml = escapeHtml(submissionTimestamp);
+      const cleanUserIdHtml = currentUserId ? escapeHtml(currentUserId) : '';
+
       // A. Alert Owner of new inquiry
       if (ownerNotifyEmail) {
         await sendWithFallback(
           {
             from: fromEmail,
             to: [ownerNotifyEmail],
-            replyTo: email, // Owner can hit reply in inbox to contact submitter directly
-            subject: `[PayTrail Support] [${topicLabel}] ${cleanName}`,
+            replyTo: rawEmail, // Owner can hit reply in inbox to contact submitter directly
+            subject: sanitizeEmailHeader(`[PayTrail Support] [${topicLabel}] ${rawName}`),
             text: [
               `New Support Inquiry Received:`,
               `----------------------------------------`,
               `Ticket ID: ${ticketId}`,
-              `Name: ${cleanName}`,
-              `Email: ${email}`,
+              `Name: ${rawName}`,
+              `Email: ${rawEmail}`,
               `Topic: ${topicLabel}`,
               `Submitted At: ${submissionTimestamp}`,
               `User ID: ${currentUserId || 'Visitor (Logged out)'}`,
               `----------------------------------------`,
               `Message:`,
-              cleanMessage,
+              rawMessage,
               `----------------------------------------`,
               `Reply directly to this email or manage in owner inbox at /admin/support`,
             ].join('\n'),
@@ -230,20 +231,20 @@ export async function submitContactInquiryAction(
               </div>
 
               <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 13px;">
-                <tr><td style="padding: 6px 0; color: #666; width: 120px;"><strong>Ticket ID:</strong></td><td>${ticketId}</td></tr>
-                <tr><td style="padding: 6px 0; color: #666;"><strong>From:</strong></td><td>${cleanName} &lt;${email}&gt;</td></tr>
-                <tr><td style="padding: 6px 0; color: #666;"><strong>Topic:</strong></td><td><span style="display: inline-block; padding: 2px 8px; border-radius: 4px; background: #FF5A1F15; color: #FF5A1F; font-weight: bold;">${topicLabel}</span></td></tr>
-                <tr><td style="padding: 6px 0; color: #666;"><strong>Account:</strong></td><td>${currentUserId ? `Registered Creator (${currentUserId})` : 'Public Visitor'}</td></tr>
-                <tr><td style="padding: 6px 0; color: #666;"><strong>Received:</strong></td><td>${submissionTimestamp}</td></tr>
+                <tr><td style="padding: 6px 0; color: #666; width: 120px;"><strong>Ticket ID:</strong></td><td>${cleanTicketIdHtml}</td></tr>
+                <tr><td style="padding: 6px 0; color: #666;"><strong>From:</strong></td><td>${cleanNameHtml} &lt;${cleanEmailHtml}&gt;</td></tr>
+                <tr><td style="padding: 6px 0; color: #666;"><strong>Topic:</strong></td><td><span style="display: inline-block; padding: 2px 8px; border-radius: 4px; background: #FF5A1F15; color: #FF5A1F; font-weight: bold;">${cleanTopicHtml}</span></td></tr>
+                <tr><td style="padding: 6px 0; color: #666;"><strong>Account:</strong></td><td>${currentUserId ? `Registered Creator (${cleanUserIdHtml})` : 'Public Visitor'}</td></tr>
+                <tr><td style="padding: 6px 0; color: #666;"><strong>Received:</strong></td><td>${cleanTimestampHtml}</td></tr>
               </table>
 
               <div style="background: #f9f9f9; border-left: 3px solid #FF5A1F; padding: 16px; border-radius: 4px; margin-bottom: 24px;">
                 <h4 style="margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; color: #555;">Message Content:</h4>
-                <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6; color: #222;">${cleanMessage}</div>
+                <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6; color: #222;">${cleanMessageHtml}</div>
               </div>
 
               <p style="font-size: 12px; color: #888; border-top: 1px solid #eee; padding-top: 16px;">
-                You can reply directly to this email to reach <strong>${email}</strong>, or view all inquiries in your <a href="https://paytrail.today/admin/support" style="color: #FF5A1F;">Owner Support Desk</a>.
+                You can reply directly to this email to reach <strong>${cleanEmailHtml}</strong>, or view all inquiries in your <a href="https://paytrail.today/admin/support" style="color: #FF5A1F;">Owner Support Desk</a>.
               </p>
             </div>
           `,
@@ -256,11 +257,11 @@ export async function submitContactInquiryAction(
       await sendWithFallback(
         {
           from: fromEmail,
-          to: [email],
+          to: [rawEmail],
           replyTo: siteConfig.supportEmail || undefined,
-          subject: `We've received your message — ${siteConfig.productName} Support`,
+          subject: sanitizeEmailHeader(`We've received your message — ${siteConfig.productName} Support`),
           text: [
-            `Hi ${cleanName},`,
+            `Hi ${rawName},`,
             ``,
             `Thank you for contacting ${siteConfig.productName}. We have received your inquiry regarding "${topicLabel}".`,
             ``,
@@ -277,16 +278,16 @@ export async function submitContactInquiryAction(
           html: `
           <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #111;">
             <h2 style="color: #FF5A1F; margin-top: 0;">We've received your message</h2>
-            <p style="font-size: 14px; line-height: 1.6;">Hi ${cleanName},</p>
+            <p style="font-size: 14px; line-height: 1.6;">Hi ${cleanNameHtml},</p>
             <p style="font-size: 14px; line-height: 1.6;">
-              Thank you for reaching out to <strong>${siteConfig.productName}</strong>. Your support ticket has been registered.
+              Thank you for reaching out to <strong>${escapeHtml(siteConfig.productName)}</strong>. Your support ticket has been registered.
             </p>
 
             <div style="background: #FAF7F2; border: 1px solid #E5E0D8; border-radius: 8px; padding: 16px; margin: 20px 0; font-size: 13px;">
-              <p style="margin: 0 0 6px;"><strong>Ticket Reference:</strong> <code style="font-family: monospace;">${ticketId}</code></p>
-              <p style="margin: 0 0 6px;"><strong>Topic:</strong> ${topicLabel}</p>
-              <p style="margin: 0 0 6px;"><strong>Expected Response:</strong> ${siteConfig.responseTimeNote}</p>
-              <p style="margin: 0;"><strong>Support Hours:</strong> ${siteConfig.supportHours}</p>
+              <p style="margin: 0 0 6px;"><strong>Ticket Reference:</strong> <code style="font-family: monospace;">${cleanTicketIdHtml}</code></p>
+              <p style="margin: 0 0 6px;"><strong>Topic:</strong> ${cleanTopicHtml}</p>
+              <p style="margin: 0 0 6px;"><strong>Expected Response:</strong> ${escapeHtml(siteConfig.responseTimeNote)}</p>
+              <p style="margin: 0;"><strong>Support Hours:</strong> ${escapeHtml(siteConfig.supportHours)}</p>
             </div>
 
             <p style="font-size: 13px; line-height: 1.6; color: #555;">
@@ -295,7 +296,7 @@ export async function submitContactInquiryAction(
 
             <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;" />
             <p style="font-size: 11px; color: #888; margin: 0;">
-              &copy; ${new Date().getFullYear()} ${siteConfig.businessName}. All rights reserved.
+              &copy; ${new Date().getFullYear()} ${escapeHtml(siteConfig.businessName)}. All rights reserved.
             </p>
           </div>
         `,

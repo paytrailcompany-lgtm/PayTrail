@@ -1,11 +1,13 @@
 import { z } from 'zod';
 
-export const ideaInputSchema = z.object({
-  niche: z.string().trim().min(2, 'Niche is required').max(60, 'Niche must be under 60 characters'),
-  platform: z.enum(['reels', 'shorts', 'youtube', 'x']),
-  audience: z.string().trim().min(2, 'Target audience is required').max(100, 'Audience must be under 100 characters'),
-  format: z.enum(['talking_head', 'storytime', 'tutorial', 'carousel', 'skit_humor']),
-});
+export const ideaInputSchema = z
+  .object({
+    niche: z.string().trim().min(2, 'Niche is required').max(60, 'Niche must be under 60 characters'),
+    platform: z.enum(['reels', 'shorts', 'youtube', 'x']),
+    audience: z.string().trim().min(2, 'Target audience is required').max(100, 'Audience must be under 100 characters'),
+    format: z.enum(['talking_head', 'storytime', 'tutorial', 'carousel', 'skit_humor']),
+  })
+  .strict();
 
 export type IdeaInput = z.infer<typeof ideaInputSchema>;
 
@@ -23,13 +25,15 @@ export const ideaOutputSchema = z.object({
 
 export type IdeaOutput = z.infer<typeof ideaOutputSchema>;
 
-export const captionInputSchema = z.object({
-  topic: z.string().trim().min(3, 'Topic must be at least 3 characters').max(300, 'Topic must be under 300 characters'),
-  platform: z.enum(['instagram', 'youtube', 'linkedin', 'x']),
-  tone: z.enum(['funny', 'bold', 'emotional', 'professional', 'hinglish']),
-  length: z.enum(['short', 'medium', 'long']),
-  callToAction: z.string().trim().max(100).optional().default('Save for later'),
-});
+export const captionInputSchema = z
+  .object({
+    topic: z.string().trim().min(3, 'Topic must be at least 3 characters').max(300, 'Topic must be under 300 characters'),
+    platform: z.enum(['instagram', 'youtube', 'linkedin', 'x']),
+    tone: z.enum(['funny', 'bold', 'emotional', 'professional', 'hinglish']),
+    length: z.enum(['short', 'medium', 'long']),
+    callToAction: z.string().trim().max(100).optional().default('Save for later'),
+  })
+  .strict();
 
 export type CaptionInput = z.infer<typeof captionInputSchema>;
 
@@ -46,11 +50,13 @@ export const captionOutputSchema = z.object({
 
 export type CaptionOutput = z.infer<typeof captionOutputSchema>;
 
-export const hashtagInputSchema = z.object({
-  niche: z.string().trim().min(2, 'Niche is required').max(60, 'Niche must be under 60 characters'),
-  topic: z.string().trim().min(2, 'Topic is required').max(100, 'Topic must be under 100 characters'),
-  platform: z.enum(['instagram', 'youtube', 'linkedin', 'x']),
-});
+export const hashtagInputSchema = z
+  .object({
+    niche: z.string().trim().min(2, 'Niche is required').max(60, 'Niche must be under 60 characters'),
+    topic: z.string().trim().min(2, 'Topic is required').max(100, 'Topic must be under 100 characters'),
+    platform: z.enum(['instagram', 'youtube', 'linkedin', 'x']),
+  })
+  .strict();
 
 export type HashtagInput = z.infer<typeof hashtagInputSchema>;
 

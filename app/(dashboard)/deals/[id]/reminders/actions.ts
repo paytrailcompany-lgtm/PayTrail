@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import {
   selectBestContact,
   selectBestWhatsAppContact,
@@ -9,7 +10,7 @@ import {
   type EngineContact,
 } from '@/lib/reminder-engine';
 import { sendReminderEmail } from '@/lib/resend';
-import { decrypt, decryptBankDetails } from '@/lib/security/encryption';
+import { decrypt, safeDecryptBankDetails } from '@/lib/security/encryption';
 import { rateLimitReminders } from '@/lib/security/ratelimit';
 import { canAccessWhatsAppBusinessReminders, PRICING_PLANS, normalizePlanId } from '@/lib/plans';
 import {
@@ -31,6 +32,7 @@ export async function sendManualReminderAction(
   milestoneId: string,
   dealId: string
 ): Promise<ReminderActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {
@@ -137,7 +139,7 @@ export async function sendManualReminderAction(
       business_name: profile.business_name,
       email: user.email,
       upi_id: profile.upi_id,
-      bank_details: decryptBankDetails(profile.bank_details),
+      bank_details: safeDecryptBankDetails(profile.bank_details).value,
     },
     deal: {
       id: deal.id,
@@ -190,6 +192,7 @@ export async function sendManualWhatsAppReminderAction(
   milestoneId: string,
   dealId: string
 ): Promise<ReminderActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
   const {
     data: { user },
@@ -383,6 +386,7 @@ export async function updateMilestoneReminderChannelAction(
   whatsappEnabled: boolean,
   reminderChannel: 'email' | 'whatsapp' | 'email_whatsapp'
 ): Promise<ReminderActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
   const {
     data: { user },

@@ -39,12 +39,11 @@ export function TurnstileWidget({ onVerify, className }: TurnstileWidgetProps) {
   const siteKey =
     process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || '1x00000000000000000000AA';
   const isTestSiteKey = siteKey === '1x00000000000000000000AA';
+  const isNonProdEnv = process.env.NODE_ENV !== 'production';
 
   useEffect(() => {
-    // If running on a remote domain with the dummy test sitekey,
-    // Cloudflare blocks rendering (error 300030: domain not allowed).
-    // Automatically signal test token so legitimate users aren't locked out.
-    if (typeof window !== 'undefined') {
+    // Only emit test bypass token in non-production environments when using a local dummy sitekey
+    if (typeof window !== 'undefined' && isNonProdEnv) {
       const isLocal =
         window.location.hostname === 'localhost' ||
         window.location.hostname === '127.0.0.1';
@@ -71,7 +70,7 @@ export function TurnstileWidget({ onVerify, className }: TurnstileWidgetProps) {
   }, [isTestSiteKey, onVerify]);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && isNonProdEnv) {
       const isLocal =
         window.location.hostname === 'localhost' ||
         window.location.hostname === '127.0.0.1';
@@ -93,15 +92,15 @@ export function TurnstileWidget({ onVerify, className }: TurnstileWidgetProps) {
           onVerify(token);
         },
         'error-callback': () => {
-          // If in test mode, dummy key, or Cloudflare challenge fails to load
-          if (isTestSiteKey || process.env.NODE_ENV !== 'production') {
+          // Only bypass Turnstile failure in non-production environments
+          if (isNonProdEnv) {
             onVerify('test_turnstile_pass');
           }
         },
         theme: 'auto',
       });
     } catch {
-      if (isTestSiteKey || process.env.NODE_ENV !== 'production') {
+      if (isNonProdEnv) {
         onVerify('test_turnstile_pass');
       }
     }
@@ -113,7 +112,7 @@ export function TurnstileWidget({ onVerify, className }: TurnstileWidgetProps) {
         } catch {}
       }
     };
-  }, [loaded, siteKey, onVerify]);
+  }, [loaded, siteKey, isTestSiteKey, isNonProdEnv, onVerify]);
 
   return (
     <div className={className}>

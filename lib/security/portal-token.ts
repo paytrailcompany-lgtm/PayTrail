@@ -1,4 +1,5 @@
-import crypto from 'crypto';
+import 'server-only';
+import crypto from 'node:crypto';
 
 /**
  * Generates a cryptographically secure 32-byte (256-bit entropy) raw token
@@ -26,10 +27,13 @@ export function hashPortalToken(rawToken: string): string {
  * Hashes client IP address with a salt so raw IPs are never stored as PII in audit tables.
  */
 export function hashClientIp(ip: string): string {
-  const salt = process.env.ENCRYPTION_KEY || 'paytrail_portal_ip_salt';
+  const salt = process.env.ENCRYPTION_KEY?.trim();
+  if (!salt) {
+    throw new Error('CRITICAL: ENCRYPTION_KEY is required for salted IP hashing.');
+  }
   return crypto
-    .createHash('sha256')
-    .update(`${ip}:${salt}`)
+    .createHmac('sha256', salt)
+    .update(ip)
     .digest('hex')
     .slice(0, 16);
 }

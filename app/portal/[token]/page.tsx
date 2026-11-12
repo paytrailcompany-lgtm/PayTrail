@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { createServiceClient } from '@/lib/supabase/service';
 import { hashPortalToken, hashClientIp } from '@/lib/security/portal-token';
 import { BrandPortalClient } from '@/components/portal/brand-portal-client';
-import { decryptGstin, decryptBankDetails } from '@/lib/security/encryption';
+import { safeDecryptGstin, safeDecryptBankDetails } from '@/lib/security/encryption';
 import { maskBankAccount } from '@/lib/logger';
 import { Card, CardContent } from '@/components/ui/card';
 import { ShieldAlert } from 'lucide-react';
@@ -103,8 +103,8 @@ export default async function BrandPortalPage({ params }: PageProps) {
     .single();
 
   // Decrypt bank details and mask account number for brand privacy
-  const rawBank = decryptBankDetails(profile.bank_details);
-  const rawGstin = decryptGstin(profile.gstin);
+  const rawBank = safeDecryptBankDetails(profile.bank_details).value;
+  const rawGstin = safeDecryptGstin(profile.gstin).value;
 
   const maskedBank = rawBank
     ? {

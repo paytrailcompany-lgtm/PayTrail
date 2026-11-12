@@ -2,6 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
+import { sanitizeAvatarUrl } from '@/lib/security/sanitize';
 import {
   getPaidSettingsSchema,
   validateHandleString,
@@ -63,6 +65,7 @@ export async function checkHandleAvailabilityAction(handle: string): Promise<{
 export async function updateGetPaidSettingsAction(
   input: GetPaidSettingsInput
 ): Promise<GetPaidActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {
@@ -124,7 +127,7 @@ export async function updateGetPaidSettingsAction(
         is_enabled: data.isEnabled,
         display_name: data.displayName.trim(),
         bio: data.bio?.trim() || null,
-        avatar_url: data.avatarUrl?.trim() || null,
+        avatar_url: data.avatarUrl ? sanitizeAvatarUrl(data.avatarUrl) : null,
         upi_id: data.upiId?.trim() || null,
         show_upi: data.showUpi,
         rate_card: data.rateCard,

@@ -7,7 +7,7 @@ import { PrivacySettingsCard } from '@/components/settings/privacy-settings-card
 import { AppearanceSettingsCard } from '@/components/settings/appearance-settings-card';
 import { DEFAULT_REMINDER_STEPS } from '@/lib/reminder-engine';
 import { type ReminderStepConfig } from '@/lib/validations/settings';
-import { decryptPan, decryptGstin, decryptBankDetails } from '@/lib/security/encryption';
+import { safeDecryptPan, safeDecryptGstin, safeDecryptBankDetails } from '@/lib/security/encryption';
 import { maskPAN, maskBankAccount } from '@/lib/logger';
 import { Settings, ShieldCheck, Database, KeyRound, Globe, ArrowRight, MessageSquare, CreditCard } from 'lucide-react';
 import Link from 'next/link';
@@ -43,12 +43,18 @@ export default async function SettingsPage() {
   }
 
   // Decrypt and mask sensitive identifiers for initial form display
-  const rawPan = decryptPan(profile.pan);
-  const rawGstin = decryptGstin(profile.gstin);
-  const rawBank = decryptBankDetails(profile.bank_details);
+  const panResult = safeDecryptPan(profile.pan);
+  const gstinResult = safeDecryptGstin(profile.gstin);
+  const bankResult = safeDecryptBankDetails(profile.bank_details);
+
+  const rawPan = panResult.value;
+  const rawGstin = gstinResult.value;
+  const rawBank = bankResult.value;
 
   const maskedPan = rawPan ? maskPAN(rawPan) : '';
   const maskedAccount = rawBank?.account_number ? maskBankAccount(rawBank.account_number) : '';
+  const hasUndecryptableFields =
+    panResult.undecryptable || gstinResult.undecryptable || bankResult.undecryptable;
 
   // 2. Fetch user reminder rules
   const { data: rule } = await supabase
@@ -107,6 +113,13 @@ export default async function SettingsPage() {
                     account_number: maskedAccount,
                   }
                 : null,
+              undecryptableFields: hasUndecryptableFields
+                ? {
+                    pan: panResult.undecryptable,
+                    gstin: gstinResult.undecryptable,
+                    bank: bankResult.undecryptable,
+                  }
+                : undefined,
             }}
           />
 

@@ -4,6 +4,7 @@ import * as React from 'react';
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { serializeJsonLd } from '@/lib/security/sanitize';
 
 export interface FaqItem {
   question: string;
@@ -46,7 +47,7 @@ export function ToolFaqAccordion({
       {/* Injected FAQ Structured Data */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
       <div className="text-center max-w-2xl mx-auto space-y-2">

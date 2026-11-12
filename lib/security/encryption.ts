@@ -6,42 +6,66 @@ const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 12; // 96-bit IV recommended for GCM
 const PREFIX = 'v1:';
 
-const DEV_FALLBACK_KEY = 'd49e9d0d08d204c0f8c4c2d01d0ec2a9a4e3240a34050fea75eab5142d14dbff';
+// SHA-256 fingerprint of the legacy fallback key once exposed in git history.
+// Checked in production to refuse booting or encrypting with a known-leaked key.
+export const COMPROMISED_ENCRYPTION_KEY_SHA256 =
+  '8dd7bbbb5c80ad06ebae249816c78fa6be96776004f4ad9337441df11c2c645b';
+
+const revokedKeyFingerprints = new Set<string>([COMPROMISED_ENCRYPTION_KEY_SHA256]);
+
+export function registerRevokedKeyFingerprintForTest(hash: string): () => void {
+  revokedKeyFingerprints.add(hash);
+  return () => revokedKeyFingerprints.delete(hash);
+}
+
+export function isCompromisedEncryptionKey(keyBuf: Buffer): boolean {
+  const fingerprint = crypto.createHash('sha256').update(keyBuf).digest('hex');
+  return revokedKeyFingerprints.has(fingerprint);
+}
 
 /**
- * Resolves the 256-bit symmetric encryption key from environment
+ * Resolves and validates the 256-bit symmetric encryption key from environment.
+ * Fails closed whenever ENCRYPTION_KEY is missing, malformed, or compromised in production.
  */
-function getEncryptionKey(): Buffer {
-  const envKey = process.env.ENCRYPTION_KEY;
+function parseKeyMaterial(rawKey: string): Buffer {
+  const trimmed = rawKey.trim();
 
-  if (!envKey) {
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error(
-        'CRITICAL: ENCRYPTION_KEY environment variable is missing in production. Halting for data safety.'
-      );
-    }
-    return Buffer.from(DEV_FALLBACK_KEY, 'hex');
+  if (trimmed.length === 64 && /^[0-9a-fA-F]{64}$/.test(trimmed)) {
+    return Buffer.from(trimmed, 'hex');
   }
 
-  // Support 64-char hex string
-  if (envKey.length === 64) {
-    return Buffer.from(envKey, 'hex');
+  const base64Buf = Buffer.from(trimmed, 'base64');
+  if (base64Buf.length === 32 && base64Buf.toString('base64') === trimmed) {
+    return base64Buf;
   }
 
-  // Support 44-char base64 string
-  const buf = Buffer.from(envKey, 'base64');
-  if (buf.length === 32) {
-    return buf;
-  }
-
-  // Support raw 32-byte utf8
-  if (Buffer.byteLength(envKey, 'utf8') === 32) {
-    return Buffer.from(envKey, 'utf8');
+  if (Buffer.byteLength(trimmed, 'utf8') === 32 && trimmed.length !== 64) {
+    return Buffer.from(trimmed, 'utf8');
   }
 
   throw new Error(
-    'Invalid ENCRYPTION_KEY length. Expected 256-bit key (64 hex characters or 32 bytes).'
+    'Invalid ENCRYPTION_KEY length or encoding. Expected 256-bit key (64 hex chars, 44-char base64, or 32 bytes).'
   );
+}
+
+function getEncryptionKey(): Buffer {
+  const envKey = process.env.ENCRYPTION_KEY?.trim();
+
+  if (!envKey) {
+    throw new Error(
+      'CRITICAL: ENCRYPTION_KEY environment variable is required and has no fallback.'
+    );
+  }
+
+  const keyBuf = parseKeyMaterial(envKey);
+
+  if (process.env.NODE_ENV === 'production' && isCompromisedEncryptionKey(keyBuf)) {
+    throw new Error(
+      'CRITICAL: ENCRYPTION_KEY matches a revoked key fingerprint. Rotate ENCRYPTION_KEY before running in production.'
+    );
+  }
+
+  return keyBuf;
 }
 
 /**
@@ -205,5 +229,53 @@ export function decryptBankDetails(data: unknown): BankDetails | null {
   }
 
   return null;
+}
+
+export interface SafeDecryptResult<T> {
+  value: T | null;
+  undecryptable: boolean;
+}
+
+function safeDecryptWith<T>(readFn: () => T | null): SafeDecryptResult<T> {
+  // Validate key configuration upfront so missing/compromised ENCRYPTION_KEY still fails closed.
+  getEncryptionKey();
+  try {
+    return { value: readFn(), undecryptable: false };
+  } catch {
+    return { value: null, undecryptable: true };
+  }
+}
+
+/**
+ * Safely decrypts a string payload without throwing on mismatched/corrupt ciphertext.
+ * Server configuration errors (missing or revoked ENCRYPTION_KEY) still throw.
+ */
+export function safeDecrypt(ciphertext: string | null | undefined): SafeDecryptResult<string> {
+  if (!ciphertext) return { value: null, undecryptable: false };
+  return safeDecryptWith(() => decrypt(ciphertext) || null);
+}
+
+/**
+ * Safely decrypts PAN without crashing pages if a record was encrypted under an older key.
+ */
+export function safeDecryptPan(pan: string | null | undefined): SafeDecryptResult<string> {
+  if (!pan) return { value: null, undecryptable: false };
+  return safeDecryptWith(() => decryptPan(pan));
+}
+
+/**
+ * Safely decrypts GSTIN without crashing pages if a record was encrypted under an older key.
+ */
+export function safeDecryptGstin(gstin: string | null | undefined): SafeDecryptResult<string> {
+  if (!gstin) return { value: null, undecryptable: false };
+  return safeDecryptWith(() => decryptGstin(gstin));
+}
+
+/**
+ * Safely decrypts BankDetails without crashing pages if a record was encrypted under an older key.
+ */
+export function safeDecryptBankDetails(data: unknown): SafeDecryptResult<BankDetails> {
+  if (!data) return { value: null, undecryptable: false };
+  return safeDecryptWith(() => decryptBankDetails(data));
 }
 

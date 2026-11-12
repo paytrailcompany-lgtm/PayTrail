@@ -7,6 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   test: {
     environment: 'node',
+    setupFiles: ['./test/vitest.setup.ts'],
     alias: {
       '@': path.resolve(__dirname, './'),
       'server-only': path.resolve(__dirname, './node_modules/server-only/empty.js'),

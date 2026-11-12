@@ -109,6 +109,12 @@ export default function LoginPage() {
                   >
                     Password
                   </Label>
+                  <Link
+                    href="/forgot-password"
+                    className="text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 underline underline-offset-4"
+                  >
+                    Forgot password?
+                  </Link>
                 </div>
                 <Input
                   id="password"

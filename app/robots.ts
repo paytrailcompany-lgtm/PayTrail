@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://paytrail.in';
   return {
     rules: {
       userAgent: '*',
@@ -13,9 +13,10 @@ export default function robots(): MetadataRoute.Robots {
         '/deals',
         '/invoices',
         '/brands',
-        '/admin',
-        '/admin/',
-        '/api/admin/',
+        '/studio',
+        '/checkout',
+        '/onboarding',
+        '/portal/',
       ],
     },
     sitemap: `${baseUrl}/sitemap.xml`,

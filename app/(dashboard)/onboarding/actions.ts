@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import { onboardingSchema } from '@/lib/validations/profile';
 import {
   encryptPan,
@@ -21,6 +22,7 @@ export async function completeOnboardingAction(
   prevState: OnboardingActionResult | null,
   formData: FormData
 ): Promise<OnboardingActionResult> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
 
   const {

@@ -43,33 +43,41 @@ export const MILESTONE_PRESETS = [
   },
 ];
 
-export const singleMilestoneSchema = z.object({
-  id: z.string().uuid().optional(),
-  label: z.enum(['advance', 'on_posting', 'on_completion', 'custom'] as const, {
-    message: 'Please choose a valid milestone label',
-  }),
-  customLabel: z.string().trim().max(100).optional().or(z.literal('')),
-  amountRupees: z
-    .coerce
-    .number({ message: 'Milestone amount must be a number' })
-    .positive('Milestone amount must be greater than ₹0'),
-  dueDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Due date must be in YYYY-MM-DD format'),
-  status: z
-    .enum(['pending', 'partially_paid', 'overdue', 'paid', 'disputed'] as const)
-    .default('pending'),
-});
+export const singleMilestoneSchema = z
+  .object({
+    id: z.string().uuid().optional(),
+    label: z.enum(['advance', 'on_posting', 'on_completion', 'custom'] as const, {
+      message: 'Please choose a valid milestone label',
+    }),
+    customLabel: z.string().trim().max(100).optional().or(z.literal('')),
+    amountRupees: z
+      .coerce
+      .number({ message: 'Milestone amount must be a number' })
+      .positive('Milestone amount must be greater than ₹0')
+      .max(100_000_000, 'Milestone amount is too large')
+      .refine((v) => Number.isFinite(v), { message: 'Invalid milestone amount' }),
+    dueDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Due date must be in YYYY-MM-DD format'),
+    status: z
+      .enum(['pending', 'partially_paid', 'overdue', 'paid', 'disputed'] as const)
+      .default('pending'),
+  })
+  .strict();
 
 export type SingleMilestoneInput = z.infer<typeof singleMilestoneSchema>;
 
-export const dealMilestonesSchema = z.object({
-  dealId: z.string().uuid('Invalid Deal ID'),
-  dealTotalPaise: z.number().int().positive(),
-  milestones: z
-    .array(singleMilestoneSchema)
-    .min(1, 'A deal must have at least one payment milestone'),
-}).superRefine((data, ctx) => {
+export const dealMilestonesSchema = z
+  .object({
+    dealId: z.string().uuid('Invalid Deal ID'),
+    dealTotalPaise: z.number().int().positive(),
+    milestones: z
+      .array(singleMilestoneSchema)
+      .min(1, 'A deal must have at least one payment milestone')
+      .max(20, 'Maximum 20 milestones per deal'),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
   const sumPaise = data.milestones.reduce(
     (sum, m) => sum + rupeesToPaise(m.amountRupees),
     0

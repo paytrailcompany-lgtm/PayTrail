@@ -2,8 +2,10 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
+import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import type { Json } from '@/lib/types/database';
 import { headers } from 'next/headers';
+import { z } from 'zod';
 import { checkRateLimit } from '@/lib/security/ratelimit';
 import {
   checkAndConsumeStudioQuota,
@@ -65,6 +67,7 @@ async function assertStudioRateLimits(userId: string): Promise<void> {
 export async function generateIdeasAction(
   rawInput: unknown
 ): Promise<StudioActionResult<IdeaOutput>> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
   const {
     data: { user },
@@ -109,6 +112,7 @@ export async function generateIdeasAction(
 export async function generateCaptionsAction(
   rawInput: unknown
 ): Promise<StudioActionResult<CaptionOutput>> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
   const {
     data: { user },
@@ -153,6 +157,7 @@ export async function generateCaptionsAction(
 export async function generateHashtagsAction(
   rawInput: unknown
 ): Promise<StudioActionResult<HashtagOutput>> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
   const {
     data: { user },
@@ -191,6 +196,26 @@ export async function generateHashtagsAction(
   }
 }
 
+const saveStudioItemSchema = z
+  .object({
+    type: z.enum(['hook', 'idea', 'caption', 'hashtag']),
+    title: z.string().trim().min(1).max(150).optional().default('Saved Item'),
+    content: z
+      .record(z.string(), z.unknown())
+      .refine((obj) => JSON.stringify(obj).length <= 16_384, {
+        message: 'Saved content payload exceeds maximum allowed size.',
+      }),
+    folderId: z.string().trim().uuid('Invalid folder ID.').nullable().optional(),
+  })
+  .strict();
+
+const studioEntityIdSchema = z.string().trim().uuid('Invalid identifier.');
+const studioFolderNameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Folder name is required.')
+  .max(40, 'Folder name cannot exceed 40 characters.');
+
 /**
  * 4. Save Content Item (Hook, Idea, Caption, Hashtag)
  */
@@ -200,6 +225,16 @@ export async function saveStudioItemAction(params: {
   content: Record<string, unknown>;
   folderId?: string | null;
 }): Promise<StudioActionResult<{ id: string }>> {
+  await assertNotViewAsReadOnly();
+  const parsed = saveStudioItemSchema.safeParse(params);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message || 'Invalid studio item input.',
+    };
+  }
+  const validParams = parsed.data;
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -212,15 +247,28 @@ export async function saveStudioItemAction(params: {
   try {
     await assertCanSaveStudioItem(user.id);
 
+    if (validParams.folderId) {
+      const { data: ownedFolder } = await supabase
+        .from('studio_folders')
+        .select('id')
+        .eq('id', validParams.folderId)
+        .eq('user_id', user.id)
+        .maybeSingle();
+
+      if (!ownedFolder) {
+        return { success: false, error: 'Selected folder was not found.' };
+      }
+    }
+
     const serviceClient = createServiceClient();
     const { data, error } = await serviceClient
       .from('studio_saved_items')
       .insert({
         user_id: user.id,
-        type: params.type,
-        title: params.title || `${params.type.toUpperCase()} - ${new Date().toLocaleDateString()}`,
-        content: params.content as unknown as Json,
-        folder_id: params.folderId || null,
+        type: validParams.type,
+        title: validParams.title || `${validParams.type.toUpperCase()} - ${new Date().toLocaleDateString()}`,
+        content: validParams.content as unknown as Json,
+        folder_id: validParams.folderId || null,
       })
       .select('id')
       .single();
@@ -240,6 +288,12 @@ export async function saveStudioItemAction(params: {
  * 5. Delete Saved Item
  */
 export async function deleteStudioItemAction(itemId: string): Promise<StudioActionResult> {
+  await assertNotViewAsReadOnly();
+  const parsedId = studioEntityIdSchema.safeParse(itemId);
+  if (!parsedId.success) {
+    return { success: false, error: 'Invalid item ID.' };
+  }
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -252,7 +306,7 @@ export async function deleteStudioItemAction(itemId: string): Promise<StudioActi
   const { error } = await supabase
     .from('studio_saved_items')
     .delete()
-    .eq('id', itemId)
+    .eq('id', parsedId.data)
     .eq('user_id', user.id);
 
   if (error) {
@@ -267,6 +321,16 @@ export async function deleteStudioItemAction(itemId: string): Promise<StudioActi
  * 6. Create Custom Folder (Pro Tier)
  */
 export async function createStudioFolderAction(name: string): Promise<StudioActionResult<{ id: string }>> {
+  await assertNotViewAsReadOnly();
+  const parsedName = studioFolderNameSchema.safeParse(name);
+  if (!parsedName.success) {
+    return {
+      success: false,
+      error: parsedName.error.issues[0]?.message || 'Folder name must be between 1 and 40 characters',
+    };
+  }
+  const cleanName = parsedName.data;
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -278,11 +342,6 @@ export async function createStudioFolderAction(name: string): Promise<StudioActi
 
   try {
     await assertStudioFeatureAccess(user.id, 'folders');
-
-    const cleanName = name.trim();
-    if (!cleanName || cleanName.length > 40) {
-      return { success: false, error: 'Folder name must be between 1 and 40 characters' };
-    }
 
     const { data, error } = await supabase
       .from('studio_folders')
@@ -311,6 +370,12 @@ export async function createStudioFolderAction(name: string): Promise<StudioActi
  * 7. Delete Folder
  */
 export async function deleteStudioFolderAction(folderId: string): Promise<StudioActionResult> {
+  await assertNotViewAsReadOnly();
+  const parsedId = studioEntityIdSchema.safeParse(folderId);
+  if (!parsedId.success) {
+    return { success: false, error: 'Invalid folder ID.' };
+  }
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -323,7 +388,7 @@ export async function deleteStudioFolderAction(folderId: string): Promise<Studio
   const { error } = await supabase
     .from('studio_folders')
     .delete()
-    .eq('id', folderId)
+    .eq('id', parsedId.data)
     .eq('user_id', user.id);
 
   if (error) {

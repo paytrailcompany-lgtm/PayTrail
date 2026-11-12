@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import {
   wabaConnectSchema,
   wabaSettingsSchema,
@@ -21,6 +22,7 @@ import {
 import { encrypt, decrypt } from '@/lib/security/encryption';
 import { canAccessWhatsAppBusinessReminders } from '@/lib/plans';
 import { logger } from '@/lib/logger';
+import { rateLimitWaba } from '@/lib/security/ratelimit';
 import type { WabaConnectionSettings } from '@/lib/types/database';
 
 export interface WabaPublicDetails {
@@ -141,6 +143,7 @@ export async function getWabaConnectionAction(): Promise<{
 export async function connectWabaAccountAction(
   rawInput: WabaConnectInput
 ): Promise<{ success: boolean; error?: string; verifiedName?: string | null }> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
   const {
     data: { user },
@@ -148,6 +151,11 @@ export async function connectWabaAccountAction(
 
   if (!user) {
     return { success: false, error: 'Unauthorized. Please sign in.' };
+  }
+
+  const rl = await rateLimitWaba(user.id);
+  if (!rl.success) {
+    return { success: false, error: 'Too many WhatsApp connection attempts. Please wait a minute.' };
   }
 
   // 1. Verify Plan Entitlements (WhatsApp Reminders are Pro-only)
@@ -254,6 +262,7 @@ export async function connectWabaAccountAction(
 export async function testWabaConnectionAction(
   rawInput: TestMessageInput
 ): Promise<{ success: boolean; error?: string; messageId?: string }> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
   const {
     data: { user },
@@ -261,6 +270,11 @@ export async function testWabaConnectionAction(
 
   if (!user) {
     return { success: false, error: 'Unauthorized' };
+  }
+
+  const rl = await rateLimitWaba(user.id);
+  if (!rl.success) {
+    return { success: false, error: 'Too many test message requests. Please wait a minute.' };
   }
 
   const parsed = testMessageSchema.safeParse(rawInput);
@@ -327,6 +341,7 @@ export async function testWabaConnectionAction(
 export async function updateWabaSettingsAction(
   rawInput: WabaSettingsInput
 ): Promise<{ success: boolean; error?: string }> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
   const {
     data: { user },
@@ -371,6 +386,7 @@ export async function disconnectWabaAccountAction(): Promise<{
   success: boolean;
   error?: string;
 }> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
   const {
     data: { user },
@@ -403,6 +419,7 @@ export async function disconnectWabaAccountAction(): Promise<{
 export async function retryFailedReminderAction(
   logId: string
 ): Promise<{ success: boolean; error?: string }> {
+  await assertNotViewAsReadOnly();
   const supabase = await createClient();
   const {
     data: { user },
@@ -410,6 +427,11 @@ export async function retryFailedReminderAction(
 
   if (!user) {
     return { success: false, error: 'Unauthorized' };
+  }
+
+  const rl = await rateLimitWaba(user.id);
+  if (!rl.success) {
+    return { success: false, error: 'Too many retry requests. Please wait a minute.' };
   }
 
   const { data: log } = await supabase

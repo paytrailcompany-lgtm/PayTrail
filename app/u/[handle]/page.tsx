@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/service';
 import { GetPaidClient } from '@/components/get-paid/get-paid-client';
 import { type RateCardItem } from '@/lib/types/database';
 
@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { handle } = await params;
   const cleanHandle = handle.toLowerCase().trim();
 
-  const supabase = await createClient();
+  const supabase = createServiceClient();
   const { data: page } = await supabase
     .from('creator_link_pages')
     .select('display_name, bio, handle, noindex, is_enabled')
@@ -56,7 +56,7 @@ export default async function PublicGetPaidPage({ params }: PageProps) {
   const { handle } = await params;
   const cleanHandle = handle.toLowerCase().trim();
 
-  const supabase = await createClient();
+  const supabase = createServiceClient();
   const { data: page, error } = await supabase
     .from('creator_link_pages')
     .select(
@@ -78,7 +78,7 @@ export default async function PublicGetPaidPage({ params }: PageProps) {
         display_name: page.display_name,
         bio: page.bio,
         avatar_url: page.avatar_url,
-        upi_id: page.upi_id,
+        upi_id: page.show_upi ? page.upi_id : null,
         show_upi: page.show_upi,
         rate_card: rateCard,
         hide_branding: page.hide_branding,

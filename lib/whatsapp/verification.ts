@@ -37,7 +37,10 @@ export function normalizeE164Phone(raw: string): string {
  */
 export function computePhoneNumberHash(phone: string): string {
   const normalized = normalizeE164Phone(phone);
-  const key = process.env.ENCRYPTION_KEY || 'paytrail_phone_hmac_fallback_key';
+  const key = process.env.ENCRYPTION_KEY?.trim();
+  if (!key) {
+    throw new Error('CRITICAL: ENCRYPTION_KEY is required for phone number HMAC hashing.');
+  }
   return crypto.createHmac('sha256', key).update(normalized).digest('hex');
 }
 

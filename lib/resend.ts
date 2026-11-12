@@ -1,7 +1,9 @@
+import 'server-only';
 import { Resend } from 'resend';
 import { formatINR, formatDate } from './utils';
 import { getReminderContentMeta } from './reminder-engine';
-import { escapeHtml } from './security/sanitize';
+import { escapeHtml, sanitizeEmailHeader, sanitizeHttpUrl } from './security/sanitize';
+import { logger } from './logger';
 
 export interface EmailReminderParams {
   recipient: {
@@ -75,8 +77,10 @@ export function buildReminderEmailHtml(params: EmailReminderParams): {
     daysDiff: milestone.daysDiff,
   });
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://paytrail.in';
-  const invoiceUrl = invoice ? `${appUrl}/invoices/${invoice.id}` : null;
+  const rawAppUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://paytrail.today';
+  const appUrl = sanitizeHttpUrl(rawAppUrl) || 'https://paytrail.today';
+  const invoiceUrl = invoice ? `${appUrl}/invoices/${encodeURIComponent(invoice.id)}` : null;
+  const safeInvoiceUrlHtml = invoiceUrl ? escapeHtml(invoiceUrl) : null;
 
   // Semantic badge color
   let badgeBg = '#f4f4f5';
@@ -220,10 +224,10 @@ export function buildReminderEmailHtml(params: EmailReminderParams): {
 
       <!-- Invoice CTA Button if invoice exists -->
       ${
-        invoiceUrl
+        safeInvoiceUrlHtml
           ? `
       <div style="text-align: center; margin-bottom: 28px;">
-        <a href="${invoiceUrl}" style="display: inline-block; background-color: #0f172a; color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 600; padding: 12px 24px; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
+        <a href="${safeInvoiceUrlHtml}" style="display: inline-block; background-color: #0f172a; color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 600; padding: 12px 24px; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
           View & Download Tax Invoice (${safeInvoiceNumber}) &rarr;
         </a>
       </div>`
@@ -275,7 +279,7 @@ ${creator.full_name} (${creator.business_name})
   `.trim();
 
   return {
-    subject: meta.subject,
+    subject: sanitizeEmailHeader(meta.subject),
     html,
     text,
   };
@@ -294,12 +298,12 @@ export async function sendReminderEmail(
 
   // If Resend API key is not configured or in mock/dev mode
   if (!apiKey || apiKey === 're_123' || apiKey.startsWith('mock_')) {
-    console.log('\n[PayTrail Reminder Engine: Mock Email Dispatch]');
-    console.log(`To: ${params.recipient.name} <${params.recipient.email}>`);
-    console.log(`From: ${fromEmail}`);
-    console.log(`Subject: ${emailContent.subject}`);
-    console.log(`Amount: ${formatINR(params.milestone.amount_paise)} | Stage: ${params.milestone.label}`);
-    console.log('--------------------------------------------------\n');
+    logger.info('[PayTrail Reminder Engine: Mock Email Dispatch]', {
+      dealId: params.deal.id,
+      milestoneId: params.milestone.id,
+      stage: params.milestone.label,
+      offsetDays: params.offsetDays,
+    });
 
     return {
       success: true,
@@ -321,7 +325,7 @@ export async function sendReminderEmail(
     });
 
     if (error) {
-      console.error('[Resend Error]', error);
+      logger.error('[Resend Error]', error);
       return { success: false, error: error.message };
     }
 
@@ -332,7 +336,7 @@ export async function sendReminderEmail(
     };
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : 'Unknown email dispatch error';
-    console.error('[Email Send Exception]', errorMsg);
+    logger.error('[Email Send Exception]', err);
     return { success: false, error: errorMsg };
   }
 }
@@ -427,14 +431,14 @@ Reply directly to this email or write to ${params.contactEmail}.
     const { data, error } = await resend.emails.send({
       from: fromEmail,
       to: [params.creatorEmail],
-      replyTo: `${params.contactName} <${params.contactEmail}>`,
-      subject: `New Brand Inquiry from ${params.brandName} (via PayTrail)`,
+      replyTo: `${sanitizeEmailHeader(params.contactName, 100)} <${sanitizeEmailHeader(params.contactEmail, 255)}>`,
+      subject: sanitizeEmailHeader(`New Brand Inquiry from ${params.brandName} (via PayTrail)`),
       html,
       text,
     });
 
     if (error) {
-      console.error('[Resend Inquiry Error]', error);
+      logger.error('[Resend Inquiry Error]', error);
       return { success: false, error: error.message };
     }
 
@@ -477,7 +481,10 @@ export async function sendBrandPortalNotificationEmail(
   let badgeText = '';
   let bodyContent = '';
 
-  const invoiceUrl = `https://paytrail.today/invoices/${params.invoiceId}`;
+  const rawAppUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://paytrail.today';
+  const appUrl = sanitizeHttpUrl(rawAppUrl) || 'https://paytrail.today';
+  const invoiceUrl = `${appUrl}/invoices/${encodeURIComponent(params.invoiceId)}`;
+  const safeInvoiceUrlHtml = escapeHtml(invoiceUrl);
 
   if (params.type === 'change_request') {
     subject = `Changes Requested: Invoice #${params.invoiceNumber} (${params.brandName})`;
@@ -545,7 +552,7 @@ export async function sendBrandPortalNotificationEmail(
           </div>
 
           <div style="text-align: center; margin-top: 24px;">
-            <a href="${invoiceUrl}" class="btn">View Invoice in Dashboard &rarr;</a>
+            <a href="${safeInvoiceUrlHtml}" class="btn">View Invoice in Dashboard &rarr;</a>
           </div>
 
           <div style="border-top: 1px solid #262626; margin-top: 28px; padding-top: 16px; font-size: 11px; color: #71717A; text-align: center;">
@@ -584,14 +591,14 @@ View Invoice in Dashboard: ${invoiceUrl}
     const { data, error } = await resend.emails.send({
       from: fromEmail,
       to: [params.creatorEmail],
-      replyTo: `${params.contactName} <${params.contactEmail}>`,
-      subject,
+      replyTo: `${sanitizeEmailHeader(params.contactName, 100)} <${sanitizeEmailHeader(params.contactEmail, 255)}>`,
+      subject: sanitizeEmailHeader(subject),
       html,
       text,
     });
 
     if (error) {
-      console.error('[Resend Portal Notif Error]', error);
+      logger.error('[Resend Portal Notif Error]', error);
       return { success: false, error: error.message };
     }
 

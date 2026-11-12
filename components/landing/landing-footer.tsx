@@ -58,15 +58,15 @@ export function LandingFooter() {
               Get started free
               <ArrowRight className="size-5" />
             </Link>
-            <a
-              href="#pricing"
+            <Link
+              href="/#pricing"
               className={cn(
                 buttonVariants({ variant: 'neo', size: 'lg' }),
                 'w-full sm:w-auto font-semibold text-base min-h-[48px] touch-manipulation'
               )}
             >
               View pricing plans
-            </a>
+            </Link>
           </div>
 
           <p className="text-xs font-mono text-muted-foreground flex items-center justify-center gap-2 pt-2">
@@ -218,14 +218,16 @@ export function LandingFooter() {
                   Late Fee &amp; Follow-up Templates
                 </Link>
               </li>
-              <li>
-                <Link
-                  href="/design-system"
-                  className="text-muted-foreground hover:text-brand transition-colors font-medium"
-                >
-                  Design System v2.0
-                </Link>
-              </li>
+              {process.env.NODE_ENV !== 'production' && (
+                <li>
+                  <Link
+                    href="/design-system"
+                    className="text-muted-foreground hover:text-brand transition-colors font-medium"
+                  >
+                    Design System v2.0
+                  </Link>
+                </li>
+              )}
             </ul>
           </div>
 
@@ -380,9 +382,9 @@ export function LandingFooter() {
             &copy; {currentYear} {siteConfig.businessName}. Non-custodial creator workflow &bull; Direct settlement.
           </div>
           <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-            <Link href="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>
+            <Link href="/privacy" className="hover:text-foreground transition-colors">Privacy Policy</Link>
             <span>&bull;</span>
-            <Link href="/terms" className="hover:text-foreground transition-colors">Terms</Link>
+            <Link href="/terms" className="hover:text-foreground transition-colors">Terms &amp; Conditions</Link>
             <span>&bull;</span>
             <Link href="/refund-cancellation" className="hover:text-foreground transition-colors">Refund &amp; Cancellation</Link>
             <span>&bull;</span>

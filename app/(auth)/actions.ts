@@ -1,13 +1,26 @@
 'use server';
 
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { loginSchema, signupSchema } from '@/lib/validations/auth';
+import {
+  loginSchema,
+  signupSchema,
+  forgotPasswordSchema,
+  updatePasswordSchema,
+} from '@/lib/validations/auth';
 import { sanitizeRedirectUrl } from '@/lib/security/redirect';
 import { rateLimitAuth } from '@/lib/security/ratelimit';
 import { logAuditEvent } from '@/lib/audit';
 import { sendSecurityAlert } from '@/lib/security/alerts';
+import { getAdminSessionCookieName } from '@/lib/security/admin-session';
+
+function extractClientIp(headerList: Headers): string {
+  const realIp = headerList.get('x-real-ip')?.trim();
+  if (realIp) return realIp;
+  const forwardedFor = headerList.get('x-forwarded-for');
+  return forwardedFor ? forwardedFor.split(',')[0].trim() : 'unknown';
+}
 
 export type AuthActionResult = {
   error?: string;
@@ -36,8 +49,7 @@ export async function loginAction(
 
   // Rate Limiting & Brute-Force Guard
   const headerList = await headers();
-  const forwardedFor = headerList.get('x-forwarded-for');
-  const clientIp = forwardedFor ? forwardedFor.split(',')[0].trim() : headerList.get('x-real-ip') || 'unknown';
+  const clientIp = extractClientIp(headerList);
 
   const rateLimit = await rateLimitAuth(`${clientIp}:${email.toLowerCase()}`);
   if (!rateLimit.success) {
@@ -145,13 +157,17 @@ export async function signupAction(
   }
 
   const { fullName, businessName, email, password } = validation.data;
-  const plan = (formData.get('plan') as string) || 'free';
-  const billing = (formData.get('billing') as string) || 'monthly';
+  const rawPlan = formData.get('plan') as string;
+  const plan =
+    rawPlan === 'basic' || rawPlan === 'pro' || rawPlan === 'intermediate' || rawPlan === 'free'
+      ? rawPlan
+      : 'free';
+  const rawBilling = formData.get('billing') as string;
+  const billing = rawBilling === 'yearly' ? 'yearly' : 'monthly';
 
   // Rate Limiting on Signups
   const headerList = await headers();
-  const forwardedFor = headerList.get('x-forwarded-for');
-  const clientIp = forwardedFor ? forwardedFor.split(',')[0].trim() : headerList.get('x-real-ip') || 'unknown';
+  const clientIp = extractClientIp(headerList);
 
   const rateLimit = await rateLimitAuth(`signup:${clientIp}`);
   if (!rateLimit.success) {
@@ -198,18 +214,30 @@ export async function signupAction(
         details: { target: 'owner_account_signup_attempt' },
         ip: clientIp,
       });
-      // Anti-enumeration: Return success response so attacker cannot deduce whether the owner account exists
+    } else {
+      await sendSecurityAlert({
+        type: 'FAILED_LOGIN_SPIKE',
+        severity: 'MEDIUM',
+        source: 'auth_signup',
+        details: { emailAttempt: email.replace(/(?<=^.).*(?=@)/, '***') },
+        ip: clientIp,
+      });
+    }
+
+    // Anti-enumeration: Always return generic success when an email already exists or conflicts
+    const lowerErr = (error.message || '').toLowerCase();
+    if (
+      isOwnerTarget ||
+      lowerErr.includes('already registered') ||
+      lowerErr.includes('already exists') ||
+      error.code === 'user_already_exists'
+    ) {
       return { success: true };
     }
 
-    await sendSecurityAlert({
-      type: 'FAILED_LOGIN_SPIKE',
-      severity: 'MEDIUM',
-      source: 'auth_signup',
-      details: { emailAttempt: email.replace(/(?<=^.).*(?=@)/, '***') },
-      ip: clientIp,
-    });
-    return { error: error.message };
+    return {
+      error: 'Unable to process registration right now. Please verify your details and try again.',
+    };
   }
 
   // If session is already created (e.g. email confirmations disabled or instant session)
@@ -226,9 +254,109 @@ export async function signupAction(
   };
 }
 
+export async function requestPasswordResetAction(
+  prevState: AuthActionResult | null,
+  formData: FormData
+): Promise<AuthActionResult> {
+  const validation = forgotPasswordSchema.safeParse({
+    email: formData.get('email'),
+  });
+
+  if (!validation.success) {
+    return {
+      fieldErrors: validation.error.flatten().fieldErrors,
+      error: 'Please enter a valid email address.',
+    };
+  }
+
+  const headerList = await headers();
+  const clientIp = extractClientIp(headerList);
+  const { email } = validation.data;
+
+  const rl = await rateLimitAuth(`reset:${clientIp}:${email.toLowerCase()}`);
+  if (!rl.success) {
+    return {
+      error: 'Too many password reset requests. Please wait a minute before trying again.',
+    };
+  }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!supabaseUrl || supabaseUrl.includes('placeholder')) {
+    return {
+      error: 'Authentication service is not configured.',
+    };
+  }
+
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/+$/, '');
+  const supabase = await createClient();
+
+  await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${appUrl}/auth/callback?next=/update-password`,
+  });
+
+  // Anti-enumeration: ALWAYS return uniform success whether or not the account exists
+  return { success: true };
+}
+
+export async function updatePasswordAction(
+  prevState: AuthActionResult | null,
+  formData: FormData
+): Promise<AuthActionResult> {
+  const validation = updatePasswordSchema.safeParse({
+    password: formData.get('password'),
+    confirmPassword: formData.get('confirmPassword'),
+  });
+
+  if (!validation.success) {
+    return {
+      fieldErrors: validation.error.flatten().fieldErrors,
+      error: 'Please meet all password strength requirements.',
+    };
+  }
+
+  const headerList = await headers();
+  const clientIp = extractClientIp(headerList);
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: 'Your recovery link has expired or is invalid. Please request a new reset email.' };
+  }
+
+  const rl = await rateLimitAuth(`update_pw:${clientIp}:${user.id}`);
+  if (!rl.success) {
+    return { error: 'Too many attempts. Please try again shortly.' };
+  }
+
+  const { error } = await supabase.auth.updateUser({
+    password: validation.data.password,
+  });
+
+  if (error) {
+    return { error: 'Unable to update password. Please choose a stronger password or request a new link.' };
+  }
+
+  await logAuditEvent({
+    userId: user.id,
+    action: 'password_updated',
+    entityType: 'auth',
+    entityId: user.id,
+  });
+
+  redirect('/dashboard');
+}
+
 export async function signOutAction() {
   const supabase = await createClient();
   await supabase.auth.signOut();
+
+  const cookieStore = await cookies();
+  cookieStore.delete('pt-view-as');
+  cookieStore.delete(getAdminSessionCookieName());
+
   redirect('/login');
 }
 

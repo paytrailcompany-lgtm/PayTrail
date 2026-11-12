@@ -12,7 +12,7 @@ import {
   type SentReminderRecord,
 } from '@/lib/reminder-engine';
 import { sendReminderEmail } from '@/lib/resend';
-import { decrypt, decryptBankDetails } from '@/lib/security/encryption';
+import { decrypt, safeDecryptBankDetails } from '@/lib/security/encryption';
 import { sendSecurityAlert } from '@/lib/security/alerts';
 import {
   sendWabaTemplateMessage,
@@ -55,8 +55,16 @@ async function handleCronRun(request: NextRequest) {
   try {
     supabase = createServiceClient();
   } catch (err) {
+    logger.error('Service role client initialization failed in reminder cron', err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Service role client initialization failed' },
+      {
+        error:
+          process.env.NODE_ENV === 'production'
+            ? 'Service initialization failed'
+            : err instanceof Error
+              ? err.message
+              : 'Service role client initialization failed',
+      },
       { status: 500 }
     );
   }
@@ -318,7 +326,7 @@ async function handleCronRun(request: NextRequest) {
               full_name: creator?.full_name || 'Creator',
               business_name: creator?.business_name || 'Creator Studio',
               upi_id: creator?.upi_id || '',
-              bank_details: decryptBankDetails(creator?.bank_details),
+              bank_details: safeDecryptBankDetails(creator?.bank_details).value,
             },
             deal: {
               id: deal.id,
@@ -408,7 +416,7 @@ async function handleCronRun(request: NextRequest) {
                 full_name: creator?.full_name || 'Creator',
                 business_name: creator?.business_name || 'Creator Studio',
                 upi_id: creator?.upi_id || '',
-                bank_details: decryptBankDetails(creator?.bank_details),
+                bank_details: safeDecryptBankDetails(creator?.bank_details).value,
               },
               deal: {
                 id: deal.id,
@@ -533,7 +541,7 @@ async function handleCronRun(request: NextRequest) {
                       full_name: creator?.full_name || 'Creator',
                       business_name: creator?.business_name || 'Creator Studio',
                       upi_id: creator?.upi_id || '',
-                      bank_details: decryptBankDetails(creator?.bank_details),
+                      bank_details: safeDecryptBankDetails(creator?.bank_details).value,
                     },
                     deal: {
                       id: deal.id,
@@ -595,12 +603,21 @@ async function handleCronRun(request: NextRequest) {
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown cron error';
+    logger.error('Reminder cron worker failed', err);
     await sendSecurityAlert({
       type: 'JOB_FAILURE',
       severity: 'HIGH',
       source: 'reminder_cron_worker',
       details: { error: message },
     });
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      {
+        error:
+          process.env.NODE_ENV === 'production'
+            ? 'Internal cron worker error'
+            : message,
+      },
+      { status: 500 }
+    );
   }
 }

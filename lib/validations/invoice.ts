@@ -1,11 +1,17 @@
 import { z } from 'zod';
 
-export const invoiceLineItemSchema = z.object({
-  id: z.string().min(1, { message: 'Line item ID is required' }),
-  description: z.string().trim().min(1, { message: 'Item description is required' }),
-  quantity: z.number().int().min(1, { message: 'Quantity must be at least 1' }),
-  unit_price_rupees: z.number().min(0, { message: 'Unit price cannot be negative' }),
-});
+export const invoiceLineItemSchema = z
+  .object({
+    id: z.string().min(1, { message: 'Line item ID is required' }).max(64),
+    description: z.string().trim().min(1, { message: 'Item description is required' }).max(250),
+    quantity: z.number().int().min(1, { message: 'Quantity must be at least 1' }).max(10000),
+    unit_price_rupees: z
+      .number()
+      .min(0, { message: 'Unit price cannot be negative' })
+      .max(100_000_000, { message: 'Unit price is too large' })
+      .refine((v) => Number.isFinite(v), { message: 'Invalid unit price' }),
+  })
+  .strict();
 
 export const invoiceFormSchema = z
   .object({
@@ -25,16 +31,20 @@ export const invoiceFormSchema = z
     gst_rate: z
       .number()
       .min(0, { message: 'GST rate cannot be negative' })
-      .max(28, { message: 'GST rate cannot exceed 28%' }),
+      .max(28, { message: 'GST rate cannot exceed 28%' })
+      .refine((v) => Number.isFinite(v), { message: 'Invalid GST rate' }),
     tds_rate: z
       .number()
       .min(0, { message: 'TDS rate cannot be negative' })
-      .max(30, { message: 'TDS rate cannot exceed 30%' }),
+      .max(30, { message: 'TDS rate cannot exceed 30%' })
+      .refine((v) => Number.isFinite(v), { message: 'Invalid TDS rate' }),
     is_intra_state: z.boolean().default(false),
     line_items: z
       .array(invoiceLineItemSchema)
-      .min(1, { message: 'At least one line item is required' }),
+      .min(1, { message: 'At least one line item is required' })
+      .max(50, { message: 'Maximum 50 line items allowed' }),
   })
+  .strict()
   .superRefine((data, ctx) => {
     if (data.issue_date && data.due_date && data.due_date < data.issue_date) {
       ctx.addIssue({
@@ -48,9 +58,11 @@ export const invoiceFormSchema = z
 export type InvoiceFormValues = z.infer<typeof invoiceFormSchema>;
 export type InvoiceLineItemForm = z.infer<typeof invoiceLineItemSchema>;
 
-export const invoiceStatusSchema = z.object({
-  status: z.enum(['draft', 'sent', 'paid', 'cancelled'], {
-    message: 'Invalid invoice status',
-  }),
-});
+export const invoiceStatusSchema = z
+  .object({
+    status: z.enum(['draft', 'sent', 'paid', 'cancelled'], {
+      message: 'Invalid invoice status',
+    }),
+  })
+  .strict();
 

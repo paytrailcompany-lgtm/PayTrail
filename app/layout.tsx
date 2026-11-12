@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { Space_Grotesk, Geist, Geist_Mono } from "next/font/google";
 import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/components/providers/theme-provider";
@@ -8,6 +8,7 @@ import { PwaRegister } from "@/components/providers/pwa-register";
 import { NetworkStatusBanner } from "@/components/errors/network-status-banner";
 import { isValidLocale, DEFAULT_LOCALE, type Locale } from "@/lib/i18n";
 import { siteConfig } from "@/lib/site-config";
+import { serializeJsonLd } from "@/lib/security/sanitize";
 import "./globals.css";
 
 const spaceGrotesk = Space_Grotesk({
@@ -67,6 +68,8 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const cookieStore = await cookies();
+  const headerStore = await headers();
+  const nonce = headerStore.get("x-nonce") || undefined;
   const rawLocale = cookieStore.get("paytrail_locale")?.value;
   const initialLocale: Locale = isValidLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
 
@@ -118,7 +121,8 @@ export default async function RootLayout({
       <head>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
+          nonce={nonce}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(organizationJsonLd) }}
         />
       </head>
       <body className="min-h-full w-full max-w-full overflow-x-hidden flex flex-col font-sans bg-background text-foreground selection:bg-brand selection:text-brand-foreground">
@@ -127,6 +131,7 @@ export default async function RootLayout({
           defaultTheme="system"
           enableSystem
           disableTransitionOnChange={false}
+          nonce={nonce}
         >
           <LocaleProvider initialLocale={initialLocale}>
             <ToastProvider>

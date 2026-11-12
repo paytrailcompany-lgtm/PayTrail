@@ -5,10 +5,52 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
 import { getVerifiedAdminContext, assertFreshMfaForSensitiveAction } from '@/lib/security/admin-guard';
-import { decryptPan, decryptBankDetails } from '@/lib/security/encryption';
+import { safeDecryptPan, safeDecryptBankDetails } from '@/lib/security/encryption';
 import { logAuditEvent } from '@/lib/audit';
 import { sendAdminSecurityAlert } from '@/lib/security/admin-alerts';
+import { sealViewAsSession } from '@/lib/security/view-as';
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+
+const adminCustomerReasonSchema = z
+  .object({
+    customerId: z.string().trim().uuid('Invalid customer ID.'),
+    reason: z
+      .string()
+      .trim()
+      .min(5, 'Please provide a valid reason (min 5 characters).')
+      .max(500, 'Reason cannot exceed 500 characters.'),
+  })
+  .strict();
+
+const overridePlanInputSchema = z
+  .object({
+    customerId: z.string().trim().uuid('Invalid customer ID.'),
+    newPlan: z.enum(['free', 'basic', 'pro', 'intermediate']),
+    reason: z
+      .string()
+      .trim()
+      .min(5, 'Please provide an explicit reason for this plan override (min 5 characters).')
+      .max(500, 'Reason cannot exceed 500 characters.'),
+  })
+  .strict();
+
+const toggleFreezeInputSchema = z
+  .object({
+    customerId: z.string().trim().uuid('Invalid customer ID.'),
+    shouldFreeze: z.boolean(),
+    reason: z.string().trim().max(500, 'Reason cannot exceed 500 characters.'),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.shouldFreeze && data.reason.length < 3) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Please provide a valid reason (min 3 characters) when freezing an account.',
+        path: ['reason'],
+      });
+    }
+  });
 
 /**
  * 1. Reveal Masked Sensitive Customer Data
@@ -24,9 +66,11 @@ export async function revealCustomerSensitiveDataAction(
   bankDetails?: Record<string, unknown> | null;
   upiId?: string;
 }> {
-  if (!reason || reason.trim().length < 5) {
-    return { error: 'Please provide a valid reason (min 5 characters) for unmasking sensitive data.' };
+  const parsed = adminCustomerReasonSchema.safeParse({ customerId, reason });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || 'Invalid input parameters.' };
   }
+  const { customerId: validCustomerId, reason: validReason } = parsed.data;
 
   // 1. Enforces single-owner identity AND fresh MFA within last 5 minutes
   const adminCtx = await assertFreshMfaForSensitiveAction();
@@ -35,28 +79,31 @@ export async function revealCustomerSensitiveDataAction(
   const { data: profile, error } = await supabase
     .from('profiles')
     .select('id, pan, bank_details, upi_id, full_name, handle')
-    .eq('id', customerId)
+    .eq('id', validCustomerId)
     .single();
 
   if (error || !profile) {
     return { error: 'Customer profile not found.' };
   }
 
-  // Decrypt sensitive credentials
-  const decryptedPan = decryptPan(profile.pan);
-  const decryptedBank = profile.bank_details ? decryptBankDetails(profile.bank_details) : null;
+  // Decrypt sensitive credentials (avoid crashing admin reveal on stale pre-rotation ciphertext)
+  const decryptedPan = safeDecryptPan(profile.pan).value;
+  const decryptedBank = profile.bank_details ? safeDecryptBankDetails(profile.bank_details).value : null;
 
   const headerList = await headers();
-  const clientIp = headerList.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
+  const clientIp =
+    headerList.get('x-real-ip')?.trim() ||
+    headerList.get('x-forwarded-for')?.split(',')[0].trim() ||
+    'unknown';
 
   // 2. Log to audit trail
   await logAuditEvent({
     userId: adminCtx.user.id,
     action: 'admin_reveal_sensitive',
     entityType: 'profile_pii',
-    entityId: customerId,
+    entityId: validCustomerId,
     metadata: {
-      reason,
+      reason: validReason,
       target_handle: profile.handle,
     },
   });
@@ -67,9 +114,9 @@ export async function revealCustomerSensitiveDataAction(
     severity: 'CRITICAL',
     title: 'Customer Sensitive Financial Data Revealed',
     ip: clientIp,
-    reason,
+    reason: validReason,
     targetUser: `${profile.full_name} (@${profile.handle})`,
-    details: { customer_id: customerId, reason },
+    details: { customer_id: validCustomerId, reason: validReason },
   });
 
   return {
@@ -88,9 +135,11 @@ export async function overrideCustomerPlanAction(
   newPlan: 'free' | 'basic' | 'pro' | 'intermediate',
   reason: string
 ): Promise<{ error?: string; success?: boolean }> {
-  if (!reason || reason.trim().length < 5) {
-    return { error: 'Please provide an explicit reason for this plan override.' };
+  const parsed = overridePlanInputSchema.safeParse({ customerId, newPlan, reason });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || 'Invalid plan override input.' };
   }
+  const { customerId: validCustomerId, newPlan: validPlan, reason: validReason } = parsed.data;
 
   const adminCtx = await assertFreshMfaForSensitiveAction();
 
@@ -98,43 +147,46 @@ export async function overrideCustomerPlanAction(
   const { data: profile } = await supabase
     .from('profiles')
     .select('plan, full_name, handle')
-    .eq('id', customerId)
+    .eq('id', validCustomerId)
     .single();
 
   const oldPlan = profile?.plan || 'free';
 
   const { error: updateError } = await supabase
     .from('profiles')
-    .update({ plan: newPlan })
-    .eq('id', customerId);
+    .update({ plan: validPlan })
+    .eq('id', validCustomerId);
 
   if (updateError) {
     return { error: updateError.message };
   }
 
   const headerList = await headers();
-  const clientIp = headerList.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
+  const clientIp =
+    headerList.get('x-real-ip')?.trim() ||
+    headerList.get('x-forwarded-for')?.split(',')[0].trim() ||
+    'unknown';
 
   await logAuditEvent({
     userId: adminCtx.user.id,
     action: 'admin_plan_override',
     entityType: 'profile_plan',
-    entityId: customerId,
-    metadata: { old_plan: oldPlan, new_plan: newPlan, reason },
+    entityId: validCustomerId,
+    metadata: { old_plan: oldPlan, new_plan: validPlan, reason: validReason },
   });
 
   await sendAdminSecurityAlert({
     type: 'ADMIN_PLAN_OVERRIDE',
     severity: 'HIGH',
-    title: `Plan Override: @${profile?.handle} (${oldPlan} -> ${newPlan})`,
+    title: `Plan Override: @${profile?.handle} (${oldPlan} -> ${validPlan})`,
     ip: clientIp,
-    reason,
+    reason: validReason,
     targetUser: profile?.handle,
-    details: { old_plan: oldPlan, new_plan: newPlan, reason },
+    details: { old_plan: oldPlan, new_plan: validPlan, reason: validReason },
   });
 
   revalidatePath(`/admin/users`);
-  revalidatePath(`/admin/users/${customerId}`);
+  revalidatePath(`/admin/users/${validCustomerId}`);
   return { success: true };
 }
 
@@ -146,17 +198,23 @@ export async function toggleFreezeAccountAction(
   shouldFreeze: boolean,
   reason: string
 ): Promise<{ error?: string; success?: boolean }> {
+  const parsed = toggleFreezeInputSchema.safeParse({ customerId, shouldFreeze, reason });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || 'Invalid freeze account input.' };
+  }
+  const { customerId: validCustomerId, shouldFreeze: validFreeze, reason: validReason } = parsed.data;
+
   const adminCtx = await assertFreshMfaForSensitiveAction();
 
   const supabase = createServiceClient();
   const { error } = await supabase
     .from('profiles')
     .update({
-      is_frozen: shouldFreeze,
-      frozen_reason: shouldFreeze ? reason : null,
-      frozen_at: shouldFreeze ? new Date().toISOString() : null,
+      is_frozen: validFreeze,
+      frozen_reason: validFreeze ? validReason : null,
+      frozen_at: validFreeze ? new Date().toISOString() : null,
     })
-    .eq('id', customerId);
+    .eq('id', validCustomerId);
 
   if (error) {
     return { error: error.message };
@@ -166,12 +224,12 @@ export async function toggleFreezeAccountAction(
     userId: adminCtx.user.id,
     action: 'admin_freeze_user',
     entityType: 'profile_status',
-    entityId: customerId,
-    metadata: { frozen: shouldFreeze, reason },
+    entityId: validCustomerId,
+    metadata: { frozen: validFreeze, reason: validReason },
   });
 
   revalidatePath(`/admin/users`);
-  revalidatePath(`/admin/users/${customerId}`);
+  revalidatePath(`/admin/users/${validCustomerId}`);
   return { success: true };
 }
 
@@ -183,20 +241,22 @@ export async function startViewAsSessionAction(
   targetHandle: string
 ): Promise<void> {
   const adminCtx = await assertFreshMfaForSensitiveAction();
+  const validUserId = z.string().uuid().parse(targetUserId);
+  const cleanHandle = z.string().trim().min(1).max(60).parse(targetHandle);
 
   const now = Date.now();
   const expiresAt = now + 15 * 60 * 1000; // Strictly 15 minutes
 
   const payload = {
     owner_id: adminCtx.user.id,
-    target_user_id: targetUserId,
-    target_handle: targetHandle,
+    target_user_id: validUserId,
+    target_handle: cleanHandle,
     started_at: now,
     expires_at: expiresAt,
   };
 
   const cookieStore = await cookies();
-  cookieStore.set('pt-view-as', JSON.stringify(payload), {
+  cookieStore.set('pt-view-as', sealViewAsSession(payload), {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
@@ -205,23 +265,23 @@ export async function startViewAsSessionAction(
   });
 
   const headerList = await headers();
-  const clientIp = headerList.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
+  const clientIp = headerList.get('x-real-ip')?.trim() || headerList.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
 
   await logAuditEvent({
     userId: adminCtx.user.id,
     action: 'admin_view_as',
     entityType: 'view_as_session',
-    entityId: targetUserId,
-    metadata: { target_handle: targetHandle },
+    entityId: validUserId,
+    metadata: { target_handle: cleanHandle },
   });
 
   await sendAdminSecurityAlert({
     type: 'ADMIN_VIEW_AS_ACTIVATED',
     severity: 'HIGH',
-    title: `Read-Only View-As Activated for @${targetHandle}`,
+    title: `Read-Only View-As Activated for @${cleanHandle}`,
     ip: clientIp,
-    targetUser: targetHandle,
-    details: { target_user_id: targetUserId, target_handle: targetHandle },
+    targetUser: cleanHandle,
+    details: { target_user_id: validUserId, target_handle: cleanHandle },
   });
 
   redirect('/dashboard');
@@ -231,6 +291,7 @@ export async function startViewAsSessionAction(
  * Exit View-As Session
  */
 export async function exitViewAsSessionAction(): Promise<void> {
+  await getVerifiedAdminContext();
   const cookieStore = await cookies();
   cookieStore.delete('pt-view-as');
   redirect('/admin/users');

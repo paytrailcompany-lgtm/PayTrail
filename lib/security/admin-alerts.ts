@@ -4,6 +4,7 @@ import { Resend } from 'resend';
 import { sendWhatsAppTextMessage } from '@/lib/whatsapp/client';
 import { logger, redactSensitiveData } from '@/lib/logger';
 import { createServiceClient } from '@/lib/supabase/service';
+import { escapeHtml, sanitizeEmailHeader } from '@/lib/security/sanitize';
 
 export type AdminAlertType =
   | 'ADMIN_LOGIN_SUCCESS'
@@ -86,10 +87,21 @@ export function buildAdminAlertEmailHtml(payload: AdminAlertPayload, summaryCoun
   text: string;
 } {
   const subjectPrefix = payload.severity === 'CRITICAL' ? '🚨 [CRITICAL]' : payload.severity === 'HIGH' ? '⚠️ [HIGH]' : 'ℹ️ [NOTICE]';
-  const subject = `${subjectPrefix} PayTrail Admin: ${payload.title}${summaryCount && summaryCount > 1 ? ` (${summaryCount} events)` : ''}`;
+  const subject = sanitizeEmailHeader(
+    `${subjectPrefix} PayTrail Admin: ${payload.title}${summaryCount && summaryCount > 1 ? ` (${summaryCount} events)` : ''}`
+  );
 
   const timeStr = payload.timestamp || new Date().toISOString();
   const safeDetails = redactSensitiveData(payload.details || {});
+  const safeTitleHtml = escapeHtml(payload.title);
+  const safeTypeHtml = escapeHtml(payload.type);
+  const safeSeverityHtml = escapeHtml(payload.severity);
+  const safeTimeHtml = escapeHtml(timeStr);
+  const safeIpHtml = payload.ip ? escapeHtml(payload.ip) : '';
+  const safeUserAgentHtml = payload.userAgent ? escapeHtml(payload.userAgent) : '';
+  const safeTargetUserHtml = payload.targetUser ? escapeHtml(payload.targetUser) : '';
+  const safeReasonHtml = payload.reason ? escapeHtml(payload.reason) : '';
+  const safeDetailsHtml = escapeHtml(JSON.stringify(safeDetails, null, 2));
 
   const html = `
     <!DOCTYPE html>
@@ -103,8 +115,8 @@ export function buildAdminAlertEmailHtml(payload: AdminAlertPayload, summaryCoun
           <div style="display: flex; align-items: center; margin-bottom: 24px;">
             <div style="background-color: ${payload.severity === 'CRITICAL' ? '#EF4444' : '#FF5A1F'}; width: 8px; height: 32px; border-radius: 4px; margin-right: 12px;"></div>
             <div>
-              <h2 style="margin: 0; font-size: 18px; font-weight: 600; color: #FFFFFF;">${payload.title}</h2>
-              <p style="margin: 4px 0 0 0; font-size: 12px; color: #A1A1AA; font-family: monospace;">Event: ${payload.type} | Severity: ${payload.severity}</p>
+              <h2 style="margin: 0; font-size: 18px; font-weight: 600; color: #FFFFFF;">${safeTitleHtml}</h2>
+              <p style="margin: 4px 0 0 0; font-size: 12px; color: #A1A1AA; font-family: monospace;">Event: ${safeTypeHtml} | Severity: ${safeSeverityHtml}</p>
             </div>
           </div>
 
@@ -119,30 +131,30 @@ export function buildAdminAlertEmailHtml(payload: AdminAlertPayload, summaryCoun
           <table style="width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 24px;">
             <tr style="border-bottom: 1px solid #27272A;">
               <td style="padding: 10px 0; color: #71717A; width: 120px;">Timestamp</td>
-              <td style="padding: 10px 0; color: #E4E4E7; font-family: monospace;">${timeStr}</td>
+              <td style="padding: 10px 0; color: #E4E4E7; font-family: monospace;">${safeTimeHtml}</td>
             </tr>
-            ${payload.ip ? `
+            ${safeIpHtml ? `
               <tr style="border-bottom: 1px solid #27272A;">
                 <td style="padding: 10px 0; color: #71717A;">IP Address</td>
-                <td style="padding: 10px 0; color: #E4E4E7; font-family: monospace;">${payload.ip}</td>
+                <td style="padding: 10px 0; color: #E4E4E7; font-family: monospace;">${safeIpHtml}</td>
               </tr>
             ` : ''}
-            ${payload.userAgent ? `
+            ${safeUserAgentHtml ? `
               <tr style="border-bottom: 1px solid #27272A;">
                 <td style="padding: 10px 0; color: #71717A;">User Agent</td>
-                <td style="padding: 10px 0; color: #A1A1AA; font-size: 11px; word-break: break-all;">${payload.userAgent}</td>
+                <td style="padding: 10px 0; color: #A1A1AA; font-size: 11px; word-break: break-all;">${safeUserAgentHtml}</td>
               </tr>
             ` : ''}
-            ${payload.targetUser ? `
+            ${safeTargetUserHtml ? `
               <tr style="border-bottom: 1px solid #27272A;">
                 <td style="padding: 10px 0; color: #71717A;">Target User</td>
-                <td style="padding: 10px 0; color: #E4E4E7; font-family: monospace;">${payload.targetUser}</td>
+                <td style="padding: 10px 0; color: #E4E4E7; font-family: monospace;">${safeTargetUserHtml}</td>
               </tr>
             ` : ''}
-            ${payload.reason ? `
+            ${safeReasonHtml ? `
               <tr style="border-bottom: 1px solid #27272A;">
                 <td style="padding: 10px 0; color: #71717A;">Reason / Context</td>
-                <td style="padding: 10px 0; color: #E4E4E7;">${payload.reason}</td>
+                <td style="padding: 10px 0; color: #E4E4E7;">${safeReasonHtml}</td>
               </tr>
             ` : ''}
           </table>
@@ -150,7 +162,7 @@ export function buildAdminAlertEmailHtml(payload: AdminAlertPayload, summaryCoun
           ${Object.keys(safeDetails as Record<string, unknown>).length > 0 ? `
             <div style="background-color: #0A0A0A; border: 1px solid #27272A; border-radius: 8px; padding: 12px; margin-bottom: 24px;">
               <div style="font-size: 11px; color: #71717A; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.05em;">Metadata</div>
-              <pre style="margin: 0; font-family: monospace; font-size: 11px; color: #A1A1AA; white-space: pre-wrap; word-break: break-all;">${JSON.stringify(safeDetails, null, 2)}</pre>
+              <pre style="margin: 0; font-family: monospace; font-size: 11px; color: #A1A1AA; white-space: pre-wrap; word-break: break-all;">${safeDetailsHtml}</pre>
             </div>
           ` : ''}
 

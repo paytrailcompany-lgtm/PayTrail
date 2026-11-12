@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { HelpCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { serializeJsonLd } from '@/lib/security/sanitize';
 import { PRICING_PLANS } from '@/lib/plans';
 import { siteConfig } from '@/lib/site-config';
 import { SupportEmailLink } from '@/components/shared/support-email-link';
@@ -100,7 +101,7 @@ export function FAQSection() {
       {/* Schema.org JSON-LD Structured Data for SEO */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdData) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLdData) }}
       />
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">

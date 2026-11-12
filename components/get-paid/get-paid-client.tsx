@@ -25,6 +25,7 @@ import { AbuseReportDialog } from './abuse-report-dialog';
 import { incrementLinkPageViewAction } from '@/app/u/[handle]/actions';
 import { type RateCardItem } from '@/lib/types/database';
 import { formatINR, cn } from '@/lib/utils';
+import { sanitizeAvatarUrl } from '@/lib/security/sanitize';
 
 export interface CreatorLinkPageData {
   handle: string;
@@ -154,20 +155,24 @@ export function GetPaidClient({ page }: GetPaidClientProps) {
         <div className="p-8 rounded-3xl border-2 border-foreground/15 bg-card shadow-soft text-center space-y-5">
           {/* Avatar */}
           <div className="relative size-24 sm:size-28 mx-auto rounded-full p-1 bg-gradient-to-tr from-brand to-foreground/30 shadow-hard-orange">
-            {page.avatar_url ? (
-              <div className="relative size-full rounded-full overflow-hidden bg-background">
-                <Image
-                  src={page.avatar_url}
-                  alt={page.display_name}
-                  fill
-                  className="object-cover"
-                />
-              </div>
-            ) : (
-              <div className="size-full rounded-full bg-card flex items-center justify-center font-display font-black text-2xl sm:text-3xl text-foreground">
-                {avatarInitials}
-              </div>
-            )}
+            {(() => {
+              const safeAvatarUrl = sanitizeAvatarUrl(page.avatar_url);
+              return safeAvatarUrl ? (
+                <div className="relative size-full rounded-full overflow-hidden bg-background">
+                  <Image
+                    src={safeAvatarUrl}
+                    alt={page.display_name}
+                    fill
+                    unoptimized
+                    className="object-cover"
+                  />
+                </div>
+              ) : (
+                <div className="size-full rounded-full bg-card flex items-center justify-center font-display font-black text-2xl sm:text-3xl text-foreground">
+                  {avatarInitials}
+                </div>
+              );
+            })()}
             <span
               className="absolute bottom-1 right-1 size-6 rounded-full bg-emerald-500 border-2 border-card flex items-center justify-center text-white"
               title="Verified PayTrail Creator"

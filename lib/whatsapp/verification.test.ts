@@ -46,6 +46,16 @@ describe('WhatsApp Verification Helpers (Step 2)', () => {
       const hashB = computePhoneNumberHash('+919876543211');
       expect(hashA).not.toBe(hashB);
     });
+
+    it('throws when ENCRYPTION_KEY is missing instead of using a static fallback salt', () => {
+      const prevKey = process.env.ENCRYPTION_KEY;
+      try {
+        delete process.env.ENCRYPTION_KEY;
+        expect(() => computePhoneNumberHash('+919876543210')).toThrow(/ENCRYPTION_KEY/);
+      } finally {
+        if (prevKey !== undefined) process.env.ENCRYPTION_KEY = prevKey;
+      }
+    });
   });
 
   describe('generateVerificationCode', () => {

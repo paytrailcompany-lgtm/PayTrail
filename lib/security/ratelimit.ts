@@ -1,3 +1,4 @@
+import 'server-only';
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
 import { logger } from '@/lib/logger';
@@ -125,6 +126,7 @@ export function isSensitiveEndpoint(identifier: string): boolean {
     'reports:',
     'portal:',
     'portal-',
+    'portal_tok:',
     'admin:',
     'mfa:',
     'studio:',
@@ -134,6 +136,8 @@ export function isSensitiveEndpoint(identifier: string): boolean {
     'ai:',
     'email:',
     'whatsapp:',
+    'wa_verify:',
+    'waba:',
   ];
   return sensitivePrefixes.some((prefix) => identifier.startsWith(prefix));
 }
@@ -393,12 +397,38 @@ export async function rateLimitWhatsAppVerification(
     number: { max: 3, windowSec: 3600 },
   };
   const cfg = limits[type];
-  const hasUpstash = Boolean(
-    process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
-  );
   return checkRateLimit(`wa_verify:${type}:${key}`, cfg.max, cfg.windowSec, {
-    isSensitive: hasUpstash,
+    isSensitive: true,
   });
+}
+
+/**
+ * Brand Portal Token Creation Limiter
+ * 10 portal token creations per 60 seconds per creator
+ */
+export async function rateLimitPortalTokenCreation(userId: string): Promise<RateLimitResult> {
+  return checkRateLimit(`portal_tok:${userId}`, 10, 60, { isSensitive: true });
+}
+
+/**
+ * WABA Connection & Test Message Limiter
+ * 10 attempts per 60 seconds per creator
+ */
+export async function rateLimitWaba(userId: string): Promise<RateLimitResult> {
+  return checkRateLimit(`waba:${userId}`, 10, 60, { isSensitive: true });
+}
+
+/**
+ * Inbound Webhook Flood Limiter (Razorpay / Meta WhatsApp)
+ * Uses shared Upstash Redis when configured with a generous 120 req/min ceiling
+ * per source IP and fails open cleanly on Redis blips so verified revenue webhooks
+ * are never lost.
+ */
+export async function rateLimitWebhook(
+  source: 'razorpay' | 'whatsapp',
+  ip: string
+): Promise<RateLimitResult> {
+  return checkRateLimit(`webhook:${source}:${ip}`, 120, 60, { isSensitive: false });
 }
 
 /**
