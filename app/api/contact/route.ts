@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { submitContactInquiryAction, type ContactInquiryInput } from '@/app/contact/actions';
+import { createSafeActionError } from '@/lib/security/safe-errors';
 import {
   buildStrictCorsHeaders,
   getEffectiveRequestOrigin,
@@ -55,12 +56,16 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result, { status, headers: responseHeaders });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const safeError = createSafeActionError(
+      'contactApiRoute',
+      err,
+      'Unable to process your request. Please try again or reach out on WhatsApp.'
+    );
     return NextResponse.json(
       {
         success: false,
-        error: 'Unable to process your request. Please try again or reach out on WhatsApp.',
-        details: process.env.NODE_ENV !== 'production' ? message : undefined,
+        error: safeError.error,
+        refId: safeError.refId,
       },
       { status: 500, headers: corsHeaders }
     );

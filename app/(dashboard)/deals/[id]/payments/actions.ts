@@ -15,11 +15,13 @@ import {
   getTodayDateString,
 } from '@/lib/status-derivation';
 import type { PaymentMethod } from '@/lib/types/database';
+import { createSafeActionError } from '@/lib/security/safe-errors';
 
 export type PaymentActionResult = {
   success?: boolean;
   paymentId?: string;
   error?: string;
+  refId?: string;
   fieldErrors?: Record<string, string[]>;
 };
 
@@ -95,7 +97,7 @@ export async function recordPaymentAction(formData: FormData): Promise<PaymentAc
     .single();
 
   if (paymentInsertError) {
-    return { error: `Failed to record payment: ${paymentInsertError.message}` };
+    return createSafeActionError('recordPaymentAction:insert', paymentInsertError, 'Unable to record payment. Please try again.');
   }
 
   // 3. Compute new milestone paid amount and auto-derive milestone status
@@ -124,7 +126,7 @@ export async function recordPaymentAction(formData: FormData): Promise<PaymentAc
     .eq('id', milestoneId);
 
   if (milestoneUpdateError) {
-    return { error: `Failed to update milestone balance: ${milestoneUpdateError.message}` };
+    return createSafeActionError('recordPaymentAction:updateMilestone', milestoneUpdateError, 'Unable to update milestone balance. Please try again.');
   }
 
   // 4. Fetch all milestones for this deal and auto-derive parent deal status
@@ -213,7 +215,7 @@ export async function markMilestoneDisputedAction(formData: FormData): Promise<P
     .eq('deal_id', dealId);
 
   if (milestoneError) {
-    return { error: `Failed to flag dispute: ${milestoneError.message}` };
+    return createSafeActionError('flagDisputeAction', milestoneError, 'Unable to flag dispute. Please try again.');
   }
 
   // 3. Mark deal status as 'disputed' (which pauses automated follow-ups!)
@@ -352,7 +354,7 @@ export async function deletePaymentAction(
     .eq('user_id', user.id);
 
   if (deleteError) {
-    return { error: `Failed to remove payment: ${deleteError.message}` };
+    return createSafeActionError('deletePaymentAction', deleteError, 'Unable to remove payment. Please try again.');
   }
 
   // 2. Recalculate remaining payments for this milestone

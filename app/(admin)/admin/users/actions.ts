@@ -11,6 +11,7 @@ import { sendAdminSecurityAlert } from '@/lib/security/admin-alerts';
 import { sealViewAsSession } from '@/lib/security/view-as';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import { createSafeActionError } from '@/lib/security/safe-errors';
 
 const adminCustomerReasonSchema = z
   .object({
@@ -158,7 +159,7 @@ export async function overrideCustomerPlanAction(
     .eq('id', validCustomerId);
 
   if (updateError) {
-    return { error: updateError.message };
+    return createSafeActionError('overrideCustomerPlanAction', updateError, 'Unable to override customer plan.');
   }
 
   const headerList = await headers();
@@ -217,7 +218,7 @@ export async function toggleFreezeAccountAction(
     .eq('id', validCustomerId);
 
   if (error) {
-    return { error: error.message };
+    return createSafeActionError('toggleFreezeAccountAction', error, 'Unable to update account freeze status.');
   }
 
   await logAuditEvent({

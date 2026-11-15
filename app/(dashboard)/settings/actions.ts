@@ -22,11 +22,13 @@ import {
   safeDecryptBankDetails,
 } from '@/lib/security/encryption';
 import { logAuditEvent } from '@/lib/audit';
+import { createSafeActionError } from '@/lib/security/safe-errors';
 
 export type SettingsActionResult = {
   success?: boolean;
   message?: string;
   error?: string;
+  refId?: string;
   fieldErrors?: Record<string, string[]>;
 };
 
@@ -96,7 +98,7 @@ export async function updateProfileSettingsAction(
     .eq('id', user.id);
 
   if (updateError) {
-    return { error: `Failed to update profile: ${updateError.message}` };
+    return createSafeActionError('updateProfileSettingsAction', updateError, 'Unable to update profile. Please try again.');
   }
 
   revalidatePath('/settings');
@@ -200,7 +202,7 @@ export async function updateTaxAndBankSettingsAction(
     .eq('id', user.id);
 
   if (updateError) {
-    return { error: `Failed to update tax & bank details: ${updateError.message}` };
+    return createSafeActionError('updateTaxAndBankSettingsAction', updateError, 'Unable to update tax & bank details. Please try again.');
   }
 
   // Record audit log for security & compliance
@@ -339,7 +341,7 @@ export async function updateReminderRulesAction(
       .eq('id', existingRule.id);
 
     if (updateError) {
-      return { error: `Failed to update schedule: ${updateError.message}` };
+      return createSafeActionError('updateReminderScheduleAction:update', updateError, 'Unable to update schedule. Please try again.');
     }
   } else {
     const { error: insertError } = await supabase.from('reminder_rules').insert({
@@ -350,7 +352,7 @@ export async function updateReminderRulesAction(
     });
 
     if (insertError) {
-      return { error: `Failed to save schedule: ${insertError.message}` };
+      return createSafeActionError('updateReminderScheduleAction:insert', insertError, 'Unable to save schedule. Please try again.');
     }
   }
 
@@ -389,7 +391,7 @@ export async function updateThemePreferenceAction(
     .eq('id', user.id);
 
   if (error) {
-    return { error: `Failed to save theme preference: ${error.message}` };
+    return createSafeActionError('updateThemePreferenceAction', error, 'Unable to save theme preference. Please try again.');
   }
 
   revalidatePath('/settings');

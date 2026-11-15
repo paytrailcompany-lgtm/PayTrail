@@ -23,6 +23,7 @@ import {
 } from '@/lib/security/ratelimit';
 import { logger } from '@/lib/logger';
 import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
+import { createSafeActionError } from '@/lib/security/safe-errors';
 
 export interface CheckoutInitResult {
   success?: boolean;
@@ -40,6 +41,7 @@ export interface CheckoutInitResult {
     contact: string;
   };
   error?: string;
+  refId?: string;
   fieldErrors?: Record<string, string[]>;
 }
 
@@ -193,8 +195,11 @@ export async function initiateCheckoutAction(
       },
     };
   } catch (err: unknown) {
-    logger.error('Exception during checkout initiation', err);
-    return { error: err instanceof Error ? err.message : 'Payment provider unavailable. Please retry in a few moments.' };
+    return createSafeActionError(
+      'initiateCheckoutAction',
+      err,
+      'Payment provider is temporarily unavailable. Please retry in a few moments.'
+    );
   }
 }
 

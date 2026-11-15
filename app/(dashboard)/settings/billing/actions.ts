@@ -8,10 +8,12 @@ import { cancelRazorpaySubscription } from '@/lib/razorpay';
 import { sendSubscriptionCancelledEmail } from '@/lib/billing-emails';
 import { logger } from '@/lib/logger';
 import { NormalizedPlanId } from '@/lib/plans';
+import { createSafeActionError } from '@/lib/security/safe-errors';
 
 export interface CancelSubscriptionResult {
   success?: boolean;
   error?: string;
+  refId?: string;
   effectiveEndDate?: string;
 }
 
@@ -90,7 +92,10 @@ export async function cancelUserSubscriptionAction(): Promise<CancelSubscription
 
     return { success: true, effectiveEndDate: formattedEnd };
   } catch (err: unknown) {
-    logger.error('Failed to cancel user subscription', err);
-    return { error: err instanceof Error ? err.message : 'Failed to cancel subscription with payment provider.' };
+    return createSafeActionError(
+      'cancelUserSubscriptionAction',
+      err,
+      'Unable to cancel subscription with payment provider. Please try again or reach out to support.'
+    );
   }
 }

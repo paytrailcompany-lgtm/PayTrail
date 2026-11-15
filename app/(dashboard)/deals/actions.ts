@@ -6,11 +6,13 @@ import { dealSchema, transformDealInputToDb } from '@/lib/validations/deal';
 import { uuidSchema } from '@/lib/validations/common';
 import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import { PRICING_PLANS, normalizePlanId } from '@/lib/plans';
+import { createSafeActionError } from '@/lib/security/safe-errors';
 
 export type DealActionResult = {
   success?: boolean;
   dealId?: string;
   error?: string;
+  refId?: string;
   fieldErrors?: Record<string, string[]>;
 };
 
@@ -92,7 +94,7 @@ export async function createDealAction(formData: FormData): Promise<DealActionRe
     .single();
 
   if (error) {
-    return { error: `Failed to save brand deal: ${error.message}` };
+    return createSafeActionError('createDealAction', error, 'Unable to save brand deal. Please try again.');
   }
 
   revalidatePath('/deals');
@@ -159,7 +161,7 @@ export async function updateDealAction(
     .eq('user_id', user.id);
 
   if (error) {
-    return { error: `Failed to update deal: ${error.message}` };
+    return createSafeActionError('updateDealAction', error, 'Unable to update brand deal. Please try again.');
   }
 
   revalidatePath('/deals');
@@ -193,7 +195,7 @@ export async function deleteDealAction(dealId: string): Promise<DealActionResult
     .eq('user_id', user.id);
 
   if (error) {
-    return { error: `Failed to delete deal: ${error.message}` };
+    return createSafeActionError('deleteDealAction', error, 'Unable to delete brand deal. Please try again.');
   }
 
   revalidatePath('/deals');

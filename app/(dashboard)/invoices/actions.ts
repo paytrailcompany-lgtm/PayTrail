@@ -17,11 +17,13 @@ import { logAuditEvent } from '@/lib/audit';
 import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import { PRICING_PLANS, normalizePlanId } from '@/lib/plans';
 import type { InvoiceStatus, Json } from '@/lib/types/database';
+import { createSafeActionError } from '@/lib/security/safe-errors';
 
 export type InvoiceActionResult = {
   success?: boolean;
   invoiceId?: string;
   error?: string;
+  refId?: string;
   fieldErrors?: Record<string, string[]>;
 };
 
@@ -178,7 +180,7 @@ export async function createInvoiceAction(
     .single();
 
   if (insertError || !newInvoice) {
-    return { error: `Failed to generate invoice: ${insertError?.message || 'Database error'}` };
+    return createSafeActionError('createInvoiceAction:insert', insertError, 'Unable to generate invoice. Please try again.');
   }
 
   // Record audit log for invoice issuance
@@ -251,7 +253,7 @@ export async function updateInvoiceStatusAction(
     .eq('user_id', user.id);
 
   if (updateError) {
-    return { error: `Failed to update status: ${updateError.message}` };
+    return createSafeActionError('updateInvoiceStatusAction', updateError, 'Unable to update invoice status. Please try again.');
   }
 
   revalidatePath('/invoices');
@@ -305,7 +307,7 @@ export async function deleteInvoiceAction(invoiceId: string): Promise<InvoiceAct
     .eq('user_id', user.id);
 
   if (deleteError) {
-    return { error: `Failed to delete invoice: ${deleteError.message}` };
+    return createSafeActionError('deleteInvoiceAction', deleteError, 'Unable to delete invoice. Please try again.');
   }
 
   revalidatePath('/invoices');
@@ -374,7 +376,7 @@ export async function generateInvoicePortalLinkAction(invoiceId: string): Promis
   });
 
   if (error) {
-    return { error: `Failed to create portal link: ${error.message}` };
+    return createSafeActionError('generateInvoicePortalLinkAction', error, 'Unable to create portal link. Please try again.');
   }
 
   revalidatePath(`/invoices/${cleanInvoiceId}`);
@@ -415,7 +417,9 @@ export async function revokeInvoicePortalLinkAction(invoiceId: string): Promise<
     .eq('invoice_id', cleanInvoiceId)
     .eq('user_id', user.id);
 
-  if (error) return { error: error.message };
+  if (error) {
+    return createSafeActionError('revokeInvoicePortalLinkAction', error, 'Unable to revoke portal link. Please try again.');
+  }
 
   revalidatePath(`/invoices/${cleanInvoiceId}`);
   return { success: true };

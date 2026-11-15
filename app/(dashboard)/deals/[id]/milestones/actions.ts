@@ -9,10 +9,12 @@ import {
 } from '@/lib/validations/milestone';
 import { rupeesToPaise } from '@/lib/utils';
 import type { MilestoneStatus } from '@/lib/types/database';
+import { createSafeActionError } from '@/lib/security/safe-errors';
 
 export type MilestonesActionResult = {
   success?: boolean;
   error?: string;
+  refId?: string;
   fieldErrors?: Record<string, string[]>;
 };
 
@@ -92,7 +94,7 @@ export async function saveDealMilestonesAction(
         .eq('deal_id', dealId);
 
       if (deleteError) {
-        return { error: `Failed to remove old milestones: ${deleteError.message}` };
+        return createSafeActionError('saveDealMilestonesAction:delete', deleteError, 'Unable to remove outdated milestones. Please try again.');
       }
     }
   }
@@ -118,7 +120,7 @@ export async function saveDealMilestonesAction(
         .eq('deal_id', dealId);
 
       if (updateError) {
-        return { error: `Failed to update milestone: ${updateError.message}` };
+        return createSafeActionError('saveDealMilestonesAction:update', updateError, 'Unable to update milestone. Please try again.');
       }
     } else {
       // Insert new
@@ -130,7 +132,7 @@ export async function saveDealMilestonesAction(
         });
 
       if (insertError) {
-        return { error: `Failed to save milestone: ${insertError.message}` };
+        return createSafeActionError('saveDealMilestonesAction:insert', insertError, 'Unable to save milestone. Please try again.');
       }
     }
   }

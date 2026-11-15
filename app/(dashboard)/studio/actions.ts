@@ -30,11 +30,13 @@ import {
 } from '@/lib/ai/validations';
 import { ContentSafetyError } from '@/lib/ai/safety';
 import { revalidatePath } from 'next/cache';
+import { createSafeActionError } from '@/lib/security/safe-errors';
 
 export interface StudioActionResult<T = unknown> {
   success: boolean;
   data?: T;
   error?: string;
+  refId?: string;
   quotaRemaining?: number;
 }
 
@@ -101,8 +103,7 @@ export async function generateIdeasAction(
     if (err instanceof ContentSafetyError || err instanceof AiServiceError) {
       return { success: false, error: err.message };
     }
-    const message = err instanceof Error ? err.message : 'Failed to generate ideas';
-    return { success: false, error: message };
+    return createSafeActionError('generateIdeasAction', err, 'Unable to generate content ideas. Please try again.');
   }
 }
 
@@ -146,8 +147,7 @@ export async function generateCaptionsAction(
     if (err instanceof ContentSafetyError || err instanceof AiServiceError) {
       return { success: false, error: err.message };
     }
-    const message = err instanceof Error ? err.message : 'Failed to generate captions';
-    return { success: false, error: message };
+    return createSafeActionError('generateCaptionsAction', err, 'Unable to generate captions. Please try again.');
   }
 }
 
@@ -191,8 +191,7 @@ export async function generateHashtagsAction(
     if (err instanceof ContentSafetyError || err instanceof AiServiceError) {
       return { success: false, error: err.message };
     }
-    const message = err instanceof Error ? err.message : 'Failed to generate hashtags';
-    return { success: false, error: message };
+    return createSafeActionError('generateHashtagsAction', err, 'Unable to generate hashtags. Please try again.');
   }
 }
 
@@ -274,13 +273,13 @@ export async function saveStudioItemAction(params: {
       .single();
 
     if (error) {
-      return { success: false, error: error.message };
+      return createSafeActionError('saveStudioItemAction', error, 'Unable to save studio item. Please try again.');
     }
 
     revalidatePath('/studio/saved');
     return { success: true, data: { id: data.id } };
   } catch (err) {
-    return { success: false, error: err instanceof Error ? err.message : 'Failed to save item' };
+    return createSafeActionError('saveStudioItemAction', err, 'Unable to save studio item. Please try again.');
   }
 }
 
@@ -310,7 +309,7 @@ export async function deleteStudioItemAction(itemId: string): Promise<StudioActi
     .eq('user_id', user.id);
 
   if (error) {
-    return { success: false, error: error.message };
+    return createSafeActionError('deleteStudioItemAction', error, 'Unable to delete saved item. Please try again.');
   }
 
   revalidatePath('/studio/saved');
@@ -356,13 +355,13 @@ export async function createStudioFolderAction(name: string): Promise<StudioActi
       if (error.code === '23505') {
         return { success: false, error: 'A folder with this name already exists' };
       }
-      return { success: false, error: error.message };
+      return createSafeActionError('createStudioFolderAction', error, 'Unable to create folder. Please try again.');
     }
 
     revalidatePath('/studio/saved');
     return { success: true, data: { id: data.id } };
   } catch (err) {
-    return { success: false, error: err instanceof Error ? err.message : 'Failed to create folder' };
+    return createSafeActionError('createStudioFolderAction', err, 'Unable to create folder. Please try again.');
   }
 }
 
@@ -392,7 +391,7 @@ export async function deleteStudioFolderAction(folderId: string): Promise<Studio
     .eq('user_id', user.id);
 
   if (error) {
-    return { success: false, error: error.message };
+    return createSafeActionError('deleteStudioFolderAction', error, 'Unable to delete folder. Please try again.');
   }
 
   revalidatePath('/studio/saved');

@@ -6,12 +6,14 @@ import { brandSchema, contactSchema } from '@/lib/validations/brand';
 import { uuidSchema } from '@/lib/validations/common';
 import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import { sanitizeHttpUrl } from '@/lib/security/sanitize';
+import { createSafeActionError } from '@/lib/security/safe-errors';
 
 export type BrandActionResult = {
   success?: boolean;
   brandId?: string;
   contactId?: string;
   error?: string;
+  refId?: string;
   fieldErrors?: Record<string, string[]>;
 };
 
@@ -58,7 +60,7 @@ export async function createBrandAction(formData: FormData): Promise<BrandAction
     .single();
 
   if (error) {
-    return { error: `Failed to create brand: ${error.message}` };
+    return createSafeActionError('createBrandAction', error, 'Unable to create brand. Please try again.');
   }
 
   revalidatePath('/brands');
@@ -115,7 +117,7 @@ export async function updateBrandAction(
     .eq('created_by', user.id);
 
   if (error) {
-    return { error: `Failed to update brand: ${error.message}` };
+    return createSafeActionError('updateBrandAction', error, 'Unable to update brand. Please try again.');
   }
 
   revalidatePath('/brands');
@@ -162,7 +164,7 @@ export async function deleteBrandAction(brandId: string): Promise<BrandActionRes
     .eq('created_by', user.id);
 
   if (error) {
-    return { error: `Failed to delete brand: ${error.message}` };
+    return createSafeActionError('deleteBrandAction', error, 'Unable to delete brand. Please try again.');
   }
 
   revalidatePath('/brands');
@@ -213,7 +215,7 @@ export async function createContactAction(formData: FormData): Promise<BrandActi
     .single();
 
   if (error) {
-    return { error: `Failed to save contact: ${error.message}` };
+    return createSafeActionError('createContactAction', error, 'Unable to save contact. Please try again.');
   }
 
   revalidatePath('/brands');
@@ -274,7 +276,7 @@ export async function updateContactAction(
     .eq('user_id', user.id);
 
   if (error) {
-    return { error: `Failed to update contact: ${error.message}` };
+    return createSafeActionError('updateContactAction', error, 'Unable to update contact. Please try again.');
   }
 
   revalidatePath('/brands');
@@ -319,7 +321,7 @@ export async function deleteContactAction(
     .eq('user_id', user.id);
 
   if (error) {
-    return { error: `Failed to delete contact: ${error.message}` };
+    return createSafeActionError('deleteContactAction', error, 'Unable to delete contact. Please try again.');
   }
 
   revalidatePath('/brands');

@@ -599,7 +599,7 @@ async function handleCronRun(request: NextRequest) {
       whatsappSent,
       skipped,
       errorsCount: errors.length,
-      errors: errors.slice(0, 5), // Cap logged errors in response
+      ...(process.env.NODE_ENV !== 'production' && errors.length > 0 ? { errors: errors.slice(0, 5) } : {}),
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown cron error';

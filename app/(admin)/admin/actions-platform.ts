@@ -10,6 +10,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { siteConfig } from '@/lib/site-config';
 import { sanitizeEmailHeader } from '@/lib/security/sanitize';
+import { createSafeActionError } from '@/lib/security/safe-errors';
 
 const toggleKillSwitchSchema = z
   .object({
@@ -134,7 +135,7 @@ export async function toggleKillSwitchAction(
     .eq('is_singleton', true);
 
   if (error) {
-    return { error: error.message };
+    return createSafeActionError('toggleKillSwitchAction', error, 'Unable to update platform kill switch.');
   }
 
   const headerList = await headers();
@@ -187,7 +188,7 @@ export async function saveAnnouncementBannerAction(
     .eq('is_singleton', true);
 
   if (error) {
-    return { error: error.message };
+    return createSafeActionError('saveAnnouncementBannerAction', error, 'Unable to update announcement banner.');
   }
 
   await logAuditEvent({
@@ -235,7 +236,7 @@ export async function toggleFeatureFlagAction(
     .eq('is_singleton', true);
 
   if (error) {
-    return { error: error.message };
+    return createSafeActionError('toggleFeatureFlagAction', error, 'Unable to update platform feature flag.');
   }
 
   await logAuditEvent({
@@ -346,7 +347,7 @@ export async function moderateLinkPageAction(
     .eq('handle', validHandle);
 
   if (error) {
-    return { error: error.message };
+    return createSafeActionError('toggleProfileUnpublishAction', error, 'Unable to update profile moderation status.');
   }
 
   await logAuditEvent({
@@ -400,7 +401,7 @@ export async function saveStudioGuideAction(guide: {
       })
       .eq('id', validGuide.id);
 
-    if (error) return { error: error.message };
+    if (error) return createSafeActionError('saveStudioGuideAction:update', error, 'Unable to update guide.');
   } else {
     const { error } = await supabase.from('studio_guides').insert({
       slug: validGuide.slug,
@@ -414,7 +415,7 @@ export async function saveStudioGuideAction(guide: {
       sort_order: validGuide.sort_order,
     });
 
-    if (error) return { error: error.message };
+    if (error) return createSafeActionError('saveStudioGuideAction:insert', error, 'Unable to save guide.');
   }
 
   await logAuditEvent({
@@ -471,7 +472,7 @@ export async function saveStudioHookAction(hook: {
       })
       .eq('id', uuidParsed.data);
 
-    if (error) return { error: error.message };
+    if (error) return createSafeActionError('saveStudioHookAction:update', error, 'Unable to update hook.');
   } else {
     const { error } = await supabase.from('studio_hooks').insert({
       text: validHook.text,
@@ -484,7 +485,7 @@ export async function saveStudioHookAction(hook: {
       status: validHook.status,
     });
 
-    if (error) return { error: error.message };
+    if (error) return createSafeActionError('saveStudioHookAction:insert', error, 'Unable to save hook.');
   }
 
   await logAuditEvent({

@@ -11,9 +11,11 @@ import {
 } from '@/lib/security/encryption';
 import { logAuditEvent } from '@/lib/audit';
 import type { Json } from '@/lib/types/database';
+import { createSafeActionError } from '@/lib/security/safe-errors';
 
 export type OnboardingActionResult = {
   error?: string;
+  refId?: string;
   fieldErrors?: Record<string, string[]>;
   success?: boolean;
 };
@@ -101,7 +103,7 @@ export async function completeOnboardingAction(
         error: 'The creator handle you selected is already in use.',
       };
     }
-    return { error: `Failed to save profile: ${profileError.message}` };
+    return createSafeActionError('completeOnboardingAction', profileError, 'Unable to save profile. Please try again.');
   }
 
   // 2. Provision default reminder rule if none exists

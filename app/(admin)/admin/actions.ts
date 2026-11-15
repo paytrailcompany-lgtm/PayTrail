@@ -20,9 +20,11 @@ import { logAuditEvent } from '@/lib/audit';
 import { sendSecurityAlert } from '@/lib/security/alerts';
 import { sendAdminSecurityAlert } from '@/lib/security/admin-alerts';
 import { assertFreshMfaForSensitiveAction } from '@/lib/security/admin-guard';
+import { createSafeActionError } from '@/lib/security/safe-errors';
 
 export interface AdminMfaActionResult {
   error?: string;
+  refId?: string;
   success?: boolean;
 }
 
@@ -72,7 +74,7 @@ export async function enrollTotpFactorAction(): Promise<{
     });
 
     if (error || !data) {
-      return { error: error?.message || 'Failed to generate MFA factor' };
+      return createSafeActionError('generateMfaEnrollmentAction', error, 'Failed to generate MFA factor. Please try again.');
     }
 
     return {
@@ -281,7 +283,7 @@ export async function unenrollMfaFactorAction(factorId: string): Promise<AdminMf
   const { error } = await supabase.auth.mfa.unenroll({ factorId: cleanFactorId });
 
   if (error) {
-    return { error: error.message };
+    return createSafeActionError('unenrollMfaFactorAction', error, 'Failed to unenroll MFA factor. Please try again.');
   }
 
   // Clear admin session cookie since factor was unenrolled
