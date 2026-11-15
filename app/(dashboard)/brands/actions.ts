@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { brandSchema, contactSchema } from '@/lib/validations/brand';
+import { uuidSchema } from '@/lib/validations/common';
 import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import { sanitizeHttpUrl } from '@/lib/security/sanitize';
 
@@ -69,6 +70,12 @@ export async function updateBrandAction(
   formData: FormData
 ): Promise<BrandActionResult> {
   await assertNotViewAsReadOnly();
+  const idValidation = uuidSchema.safeParse(brandId);
+  if (!idValidation.success) {
+    return { error: 'Invalid Brand ID format.' };
+  }
+  const cleanBrandId = idValidation.data;
+
   const supabase = await createClient();
 
   const {
@@ -104,7 +111,7 @@ export async function updateBrandAction(
       website: formattedWebsite,
       updated_at: new Date().toISOString(),
     })
-    .eq('id', brandId)
+    .eq('id', cleanBrandId)
     .eq('created_by', user.id);
 
   if (error) {
@@ -112,12 +119,18 @@ export async function updateBrandAction(
   }
 
   revalidatePath('/brands');
-  revalidatePath(`/brands/${brandId}`);
+  revalidatePath(`/brands/${cleanBrandId}`);
   return { success: true };
 }
 
 export async function deleteBrandAction(brandId: string): Promise<BrandActionResult> {
   await assertNotViewAsReadOnly();
+  const idValidation = uuidSchema.safeParse(brandId);
+  if (!idValidation.success) {
+    return { error: 'Invalid Brand ID format.' };
+  }
+  const cleanBrandId = idValidation.data;
+
   const supabase = await createClient();
 
   const {
@@ -132,7 +145,7 @@ export async function deleteBrandAction(brandId: string): Promise<BrandActionRes
   const { data: deals } = await supabase
     .from('deals')
     .select('id')
-    .eq('brand_id', brandId)
+    .eq('brand_id', cleanBrandId)
     .limit(1);
 
   if (deals && deals.length > 0) {
@@ -145,7 +158,7 @@ export async function deleteBrandAction(brandId: string): Promise<BrandActionRes
   const { error } = await supabase
     .from('brands')
     .delete()
-    .eq('id', brandId)
+    .eq('id', cleanBrandId)
     .eq('created_by', user.id);
 
   if (error) {
@@ -213,6 +226,12 @@ export async function updateContactAction(
   formData: FormData
 ): Promise<BrandActionResult> {
   await assertNotViewAsReadOnly();
+  const idValidation = uuidSchema.safeParse(contactId);
+  if (!idValidation.success) {
+    return { error: 'Invalid Contact ID format.' };
+  }
+  const cleanContactId = idValidation.data;
+
   const supabase = await createClient();
 
   const {
@@ -251,7 +270,7 @@ export async function updateContactAction(
       phone: phone || null,
       updated_at: new Date().toISOString(),
     })
-    .eq('id', contactId)
+    .eq('id', cleanContactId)
     .eq('user_id', user.id);
 
   if (error) {
@@ -270,6 +289,19 @@ export async function deleteContactAction(
   brandId?: string
 ): Promise<BrandActionResult> {
   await assertNotViewAsReadOnly();
+  const idValidation = uuidSchema.safeParse(contactId);
+  if (!idValidation.success) {
+    return { error: 'Invalid Contact ID format.' };
+  }
+  const cleanContactId = idValidation.data;
+
+  if (brandId) {
+    const brandValidation = uuidSchema.safeParse(brandId);
+    if (!brandValidation.success) {
+      return { error: 'Invalid Brand ID format.' };
+    }
+  }
+
   const supabase = await createClient();
 
   const {
@@ -283,7 +315,7 @@ export async function deleteContactAction(
   const { error } = await supabase
     .from('contacts')
     .delete()
-    .eq('id', contactId)
+    .eq('id', cleanContactId)
     .eq('user_id', user.id);
 
   if (error) {

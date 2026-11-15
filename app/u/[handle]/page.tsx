@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { createServiceClient } from '@/lib/supabase/service';
 import { GetPaidClient } from '@/components/get-paid/get-paid-client';
 import { type RateCardItem } from '@/lib/types/database';
+import { creatorHandleSchema } from '@/lib/validations/common';
 
 interface PageProps {
   params: Promise<{
@@ -12,7 +13,14 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { handle } = await params;
-  const cleanHandle = handle.toLowerCase().trim();
+  const validation = creatorHandleSchema.safeParse(handle.toLowerCase().trim());
+  if (!validation.success) {
+    return {
+      title: 'Creator Profile Not Found | PayTrail',
+      robots: { index: false, follow: false },
+    };
+  }
+  const cleanHandle = validation.data;
 
   const supabase = createServiceClient();
   const { data: page } = await supabase
@@ -54,7 +62,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function PublicGetPaidPage({ params }: PageProps) {
   const { handle } = await params;
-  const cleanHandle = handle.toLowerCase().trim();
+  const validation = creatorHandleSchema.safeParse(handle.toLowerCase().trim());
+  if (!validation.success) {
+    notFound();
+  }
+  const cleanHandle = validation.data;
 
   const supabase = createServiceClient();
   const { data: page, error } = await supabase

@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
 import { z } from 'zod';
 import { billingFormSchema, BillingFormValues } from '@/lib/validations/billing';
+import { checkoutPlanSchema, checkoutBillingCycleSchema } from '@/lib/validations/common';
 import {
   PRICING_PLANS,
   normalizePlanId,
@@ -72,12 +73,14 @@ export async function initiateCheckoutAction(
   }
 
   // 1. Server-side validation of plan & pricing (Never trust client prices)
-  const planId: NormalizedPlanId = normalizePlanId(rawPlan);
-  if (planId === 'free') {
-    return { error: 'Invalid plan selected for checkout.' };
+  const planValidation = checkoutPlanSchema.safeParse(rawPlan);
+  const billingValidation = checkoutBillingCycleSchema.safeParse(rawBilling);
+  if (!planValidation.success || !billingValidation.success) {
+    return { error: 'Invalid plan or billing cycle selected.' };
   }
 
-  const billing: BillingCycle = rawBilling === 'yearly' ? 'yearly' : 'monthly';
+  const planId = planValidation.data;
+  const billing: BillingCycle = billingValidation.data;
   const pricing = calculateSubscriptionPrice(planId, billing);
 
   // 2. Validate billing form data with Zod

@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { NextResponse, type NextRequest } from 'next/server';
 import { verifyWhatsAppSignature, recordProcessedWebhook } from '@/lib/security/webhooks';
 import { createServiceClient } from '@/lib/supabase/service';
@@ -5,18 +6,100 @@ import { logger } from '@/lib/logger';
 import { sendSecurityAlert } from '@/lib/security/alerts';
 import { rateLimitWebhook } from '@/lib/security/ratelimit';
 import { processIncomingWhatsAppMessage } from '@/lib/whatsapp/message-handler';
+import { whatsappHandshakeQuerySchema } from '@/lib/validations/common';
 import type { WhatsAppReminderLogStatus, Database } from '@/lib/types/database';
 
 export const dynamic = 'force-dynamic';
+
+const whatsappStatusItemSchema = z
+  .object({
+    id: z.string(),
+    status: z.enum(['sent', 'delivered', 'read', 'failed', 'queued']),
+    errors: z
+      .array(
+        z
+          .object({
+            title: z.string().optional(),
+            message: z.string().optional(),
+          })
+          .passthrough()
+      )
+      .optional(),
+  })
+  .passthrough();
+
+const whatsappMessageItemSchema = z
+  .object({
+    from: z.string(),
+    id: z.string(),
+    timestamp: z.string(),
+    type: z.string(),
+    text: z.object({ body: z.string() }).optional(),
+    audio: z.object({ id: z.string(), mime_type: z.string().optional() }).optional(),
+    voice: z.object({ id: z.string(), mime_type: z.string().optional() }).optional(),
+    interactive: z
+      .object({
+        type: z.string(),
+        button_reply: z.object({ id: z.string(), title: z.string() }).optional(),
+      })
+      .optional(),
+  })
+  .passthrough();
+
+const whatsappWebhookChangeValueSchema = z
+  .object({
+    messaging_product: z.string().optional(),
+    metadata: z.record(z.string(), z.unknown()).optional(),
+    contacts: z.array(z.record(z.string(), z.unknown())).optional(),
+    statuses: z.array(whatsappStatusItemSchema).optional(),
+    messages: z.array(whatsappMessageItemSchema).optional(),
+  })
+  .passthrough();
+
+const whatsappWebhookPayloadSchema = z
+  .object({
+    object: z.string().min(1).max(64),
+    entry: z
+      .array(
+        z
+          .object({
+            id: z.string(),
+            changes: z
+              .array(
+                z
+                  .object({
+                    value: whatsappWebhookChangeValueSchema.optional(),
+                    field: z.string(),
+                  })
+                  .strict()
+              )
+              .optional(),
+          })
+          .strict()
+      )
+      .optional(),
+  })
+  .strict();
 
 /**
  * GET: Meta Webhook Subscription Verification Handshake
  */
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const mode = searchParams.get('hub.mode');
-  const token = searchParams.get('hub.verify_token');
-  const challenge = searchParams.get('hub.challenge');
+  const queryValidation = whatsappHandshakeQuerySchema.safeParse(Object.fromEntries(searchParams.entries()));
+  if (!queryValidation.success) {
+    return NextResponse.json(
+      {
+        error: 'Bad Request: Invalid webhook handshake query parameters',
+        details: queryValidation.error.flatten().fieldErrors,
+      },
+      { status: 400 }
+    );
+  }
+
+  const mode = queryValidation.data['hub.mode'];
+  const token = queryValidation.data['hub.verify_token'];
+  const challenge = queryValidation.data['hub.challenge'];
 
   const configuredToken = process.env.WHATSAPP_VERIFY_TOKEN;
 
@@ -74,7 +157,25 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
     }
 
-    const payload = JSON.parse(rawBody);
+    let rawJson: unknown;
+    try {
+      rawJson = JSON.parse(rawBody);
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 });
+    }
+
+    const payloadValidation = whatsappWebhookPayloadSchema.safeParse(rawJson);
+    if (!payloadValidation.success) {
+      return NextResponse.json(
+        {
+          error: 'Bad Request: Invalid webhook payload structure',
+          details: payloadValidation.error.flatten().fieldErrors,
+        },
+        { status: 400 }
+      );
+    }
+
+    const payload = payloadValidation.data;
 
     // Extract entries
     const entries = payload.entry || [];

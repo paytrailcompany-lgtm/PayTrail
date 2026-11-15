@@ -1,5 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { uuidSchema } from '@/lib/validations/common';
 import {
   InvoiceView,
   type InvoiceViewData,
@@ -35,6 +36,12 @@ export async function generateMetadata({ params }: PageProps) {
 
 export default async function InvoiceDetailPage({ params }: PageProps) {
   const { id } = await params;
+  const idValidation = uuidSchema.safeParse(id);
+  if (!idValidation.success) {
+    notFound();
+  }
+  const cleanId = idValidation.data;
+
   const supabase = await createClient();
 
   const {
@@ -49,7 +56,7 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
   const { data: invoice, error: invoiceError } = await supabase
     .from('invoices')
     .select('*')
-    .eq('id', id)
+    .eq('id', cleanId)
     .eq('user_id', user.id)
     .single();
 

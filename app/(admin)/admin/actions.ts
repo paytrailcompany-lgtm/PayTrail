@@ -2,8 +2,10 @@
 
 import { headers, cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { verifyOwnerAccess } from '@/lib/security/owner';
+import { uuidSchema, mfaCodeSchema } from '@/lib/validations/common';
 import {
   createAdminSessionPayload,
   sealAdminSession,
@@ -23,6 +25,13 @@ export interface AdminMfaActionResult {
   error?: string;
   success?: boolean;
 }
+
+const adminMfaInputSchema = z
+  .object({
+    factorId: uuidSchema,
+    code: mfaCodeSchema,
+  })
+  .strict();
 
 /**
  * Initiates TOTP factor enrollment for the owner account.
@@ -84,10 +93,11 @@ export async function verifyAdminMfaAction(
   factorId: string,
   code: string
 ): Promise<AdminMfaActionResult> {
-  const cleanCode = code.replace(/\D/g, '').trim();
-  if (cleanCode.length !== 6) {
-    return { error: 'Please enter a valid 6-digit authentication code.' };
+  const inputValidation = adminMfaInputSchema.safeParse({ factorId, code });
+  if (!inputValidation.success) {
+    return { error: 'Please enter a valid 6-digit authentication code and factor ID.' };
   }
+  const { factorId: cleanFactorId, code: cleanCode } = inputValidation.data;
 
   const headerList = await headers();
   const forwardedFor = headerList.get('x-forwarded-for');
@@ -122,7 +132,7 @@ export async function verifyAdminMfaAction(
 
   // 1. Verify TOTP code with Supabase Auth Gotrue engine
   const { data: challengeData, error: challengeError } = await supabase.auth.mfa.challengeAndVerify({
-    factorId,
+    factorId: cleanFactorId,
     code: cleanCode,
   });
 
@@ -190,10 +200,11 @@ export async function reverifySensitiveMfaAction(
   factorId: string,
   code: string
 ): Promise<AdminMfaActionResult> {
-  const cleanCode = code.replace(/\D/g, '').trim();
-  if (cleanCode.length !== 6) {
-    return { error: 'Please enter a valid 6-digit code.' };
+  const inputValidation = adminMfaInputSchema.safeParse({ factorId, code });
+  if (!inputValidation.success) {
+    return { error: 'Please enter a valid 6-digit code and factor ID.' };
   }
+  const { factorId: cleanFactorId, code: cleanCode } = inputValidation.data;
 
   const headerList = await headers();
   const clientIp = headerList.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
@@ -218,7 +229,7 @@ export async function reverifySensitiveMfaAction(
   }
 
   const { error } = await supabase.auth.mfa.challengeAndVerify({
-    factorId,
+    factorId: cleanFactorId,
     code: cleanCode,
   });
 
@@ -257,11 +268,17 @@ export async function reverifySensitiveMfaAction(
  * Strictly restricted to active AAL2 sessions with fresh MFA verification within the last 5 minutes.
  */
 export async function unenrollMfaFactorAction(factorId: string): Promise<AdminMfaActionResult> {
+  const idValidation = uuidSchema.safeParse(factorId);
+  if (!idValidation.success) {
+    return { error: 'Invalid Factor ID format.' };
+  }
+  const cleanFactorId = idValidation.data;
+
   // Enforces AAL2 + fresh MFA within 5 minutes
   await assertFreshMfaForSensitiveAction();
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.mfa.unenroll({ factorId });
+  const { error } = await supabase.auth.mfa.unenroll({ factorId: cleanFactorId });
 
   if (error) {
     return { error: error.message };

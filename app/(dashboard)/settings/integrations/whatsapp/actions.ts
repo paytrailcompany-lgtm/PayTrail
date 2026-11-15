@@ -11,6 +11,7 @@ import {
   type WabaSettingsInput,
   type TestMessageInput,
 } from '@/lib/validations/waba';
+import { uuidSchema } from '@/lib/validations/common';
 import {
   verifyWabaCredentials,
   sendWabaTemplateMessage,
@@ -420,6 +421,12 @@ export async function retryFailedReminderAction(
   logId: string
 ): Promise<{ success: boolean; error?: string }> {
   await assertNotViewAsReadOnly();
+  const idValidation = uuidSchema.safeParse(logId);
+  if (!idValidation.success) {
+    return { success: false, error: 'Invalid Log ID format.' };
+  }
+  const cleanLogId = idValidation.data;
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -437,7 +444,7 @@ export async function retryFailedReminderAction(
   const { data: log } = await supabase
     .from('whatsapp_reminder_logs')
     .select('*')
-    .eq('id', logId)
+    .eq('id', cleanLogId)
     .eq('user_id', user.id)
     .single();
 
@@ -508,7 +515,7 @@ export async function retryFailedReminderAction(
       sent_at: sendResult.success ? new Date().toISOString() : log.sent_at,
       updated_at: new Date().toISOString(),
     })
-    .eq('id', logId);
+    .eq('id', cleanLogId);
 
   revalidatePath('/settings/integrations/whatsapp/activity');
 

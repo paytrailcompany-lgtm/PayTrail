@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
+import { uuidSchema } from '@/lib/validations/common';
 import {
   recordPaymentSchema,
   disputeSchema,
@@ -236,6 +237,14 @@ export async function resolveDisputeAction(
   dealId: string
 ): Promise<PaymentActionResult> {
   await assertNotViewAsReadOnly();
+  const mIdValid = uuidSchema.safeParse(milestoneId);
+  const dIdValid = uuidSchema.safeParse(dealId);
+  if (!mIdValid.success || !dIdValid.success) {
+    return { error: 'Invalid Milestone or Deal ID format.' };
+  }
+  const cleanMilestoneId = mIdValid.data;
+  const cleanDealId = dIdValid.data;
+
   const supabase = await createClient();
 
   const {
@@ -250,8 +259,8 @@ export async function resolveDisputeAction(
   const { data: milestone } = await supabase
     .from('milestones')
     .select('id, amount_paise, paid_amount_paise, due_date, status')
-    .eq('id', milestoneId)
-    .eq('deal_id', dealId)
+    .eq('id', cleanMilestoneId)
+    .eq('deal_id', cleanDealId)
     .single();
 
   if (!milestone) {
@@ -275,19 +284,19 @@ export async function resolveDisputeAction(
       status: restoredMilestoneStatus,
       updated_at: new Date().toISOString(),
     })
-    .eq('id', milestoneId);
+    .eq('id', cleanMilestoneId);
 
   // 2. Re-derive deal status
   const { data: allMilestones } = await supabase
     .from('milestones')
     .select('id, amount_paise, paid_amount_paise, due_date, status')
-    .eq('deal_id', dealId);
+    .eq('deal_id', cleanDealId);
 
   if (allMilestones) {
     const newDealStatus = deriveDealStatus(
       {
         milestones: allMilestones.map((m) =>
-          m.id === milestoneId ? { ...m, status: restoredMilestoneStatus } : m
+          m.id === cleanMilestoneId ? { ...m, status: restoredMilestoneStatus } : m
         ),
       },
       'pending',
@@ -300,11 +309,11 @@ export async function resolveDisputeAction(
         status: newDealStatus,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', dealId);
+      .eq('id', cleanDealId);
   }
 
   revalidatePath('/deals');
-  revalidatePath(`/deals/${dealId}`);
+  revalidatePath(`/deals/${cleanDealId}`);
   revalidatePath('/dashboard');
   return { success: true };
 }
@@ -315,6 +324,16 @@ export async function deletePaymentAction(
   dealId: string
 ): Promise<PaymentActionResult> {
   await assertNotViewAsReadOnly();
+  const pIdValid = uuidSchema.safeParse(paymentId);
+  const mIdValid = uuidSchema.safeParse(milestoneId);
+  const dIdValid = uuidSchema.safeParse(dealId);
+  if (!pIdValid.success || !mIdValid.success || !dIdValid.success) {
+    return { error: 'Invalid ID format provided.' };
+  }
+  const cleanPaymentId = pIdValid.data;
+  const cleanMilestoneId = mIdValid.data;
+  const cleanDealId = dIdValid.data;
+
   const supabase = await createClient();
 
   const {
@@ -329,7 +348,7 @@ export async function deletePaymentAction(
   const { error: deleteError } = await supabase
     .from('payments')
     .delete()
-    .eq('id', paymentId)
+    .eq('id', cleanPaymentId)
     .eq('user_id', user.id);
 
   if (deleteError) {
@@ -340,7 +359,7 @@ export async function deletePaymentAction(
   const { data: remainingPayments } = await supabase
     .from('payments')
     .select('amount_paise')
-    .eq('milestone_id', milestoneId)
+    .eq('milestone_id', cleanMilestoneId)
     .eq('user_id', user.id);
 
   const newTotalPaidPaise = (remainingPayments || []).reduce(
@@ -352,7 +371,7 @@ export async function deletePaymentAction(
   const { data: milestone } = await supabase
     .from('milestones')
     .select('amount_paise, due_date, status')
-    .eq('id', milestoneId)
+    .eq('id', cleanMilestoneId)
     .single();
 
   if (milestone) {
@@ -375,19 +394,19 @@ export async function deletePaymentAction(
         paid_at: newTotalPaidPaise >= milestone.amount_paise ? new Date().toISOString() : null,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', milestoneId);
+      .eq('id', cleanMilestoneId);
 
     // 4. Re-derive parent deal status
     const { data: allMilestones } = await supabase
       .from('milestones')
       .select('id, amount_paise, paid_amount_paise, due_date, status')
-      .eq('deal_id', dealId);
+      .eq('deal_id', cleanDealId);
 
     if (allMilestones) {
       const newDealStatus = deriveDealStatus(
         {
           milestones: allMilestones.map((m) =>
-            m.id === milestoneId
+            m.id === cleanMilestoneId
               ? { ...m, paid_amount_paise: newTotalPaidPaise, status: newMilestoneStatus }
               : m
           ),
@@ -402,12 +421,12 @@ export async function deletePaymentAction(
           status: newDealStatus,
           updated_at: new Date().toISOString(),
         })
-        .eq('id', dealId);
+        .eq('id', cleanDealId);
     }
   }
 
   revalidatePath('/deals');
-  revalidatePath(`/deals/${dealId}`);
+  revalidatePath(`/deals/${cleanDealId}`);
   revalidatePath('/dashboard');
   return { success: true };
 }

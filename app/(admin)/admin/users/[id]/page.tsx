@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { getVerifiedAdminContext } from '@/lib/security/admin-guard';
 import { createServiceClient } from '@/lib/supabase/service';
 import { UserManageView } from '@/components/admin/user-manage-view';
+import { uuidSchema } from '@/lib/validations/common';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,12 +13,17 @@ export default async function AdminUserDetailPage({
 }) {
   await getVerifiedAdminContext();
   const { id } = await params;
+  const idValidation = uuidSchema.safeParse(id);
+  if (!idValidation.success) {
+    notFound();
+  }
+  const cleanId = idValidation.data;
 
   const supabase = createServiceClient();
   const { data: profile, error } = await supabase
     .from('profiles')
     .select('id, full_name, handle, business_name, plan, is_frozen, frozen_reason, created_at, pan, bank_details, upi_id')
-    .eq('id', id)
+    .eq('id', cleanId)
     .single();
 
   if (error || !profile) {

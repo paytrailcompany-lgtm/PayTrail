@@ -2,8 +2,10 @@
 
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
+import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
-import { invoiceFormSchema, type InvoiceFormValues } from '@/lib/validations/invoice';
+import { invoiceFormSchema, invoiceStatusEnum, type InvoiceFormValues } from '@/lib/validations/invoice';
+import { uuidSchema } from '@/lib/validations/common';
 import { calculateInvoiceTotals, type InvoiceLineItem } from '@/lib/invoice-math';
 import { rupeesToPaise } from '@/lib/utils';
 import {
@@ -209,6 +211,18 @@ export async function updateInvoiceStatusAction(
   newStatus: InvoiceStatus
 ): Promise<InvoiceActionResult> {
   await assertNotViewAsReadOnly();
+  const idValidation = uuidSchema.safeParse(invoiceId);
+  if (!idValidation.success) {
+    return { error: 'Invalid Invoice ID format.' };
+  }
+  const cleanInvoiceId = idValidation.data;
+
+  const statusValidation = invoiceStatusEnum.safeParse(newStatus);
+  if (!statusValidation.success) {
+    return { error: 'Invalid invoice status value.' };
+  }
+  const cleanStatus = statusValidation.data;
+
   const supabase = await createClient();
 
   const {
@@ -222,7 +236,7 @@ export async function updateInvoiceStatusAction(
   const { data: invoice, error: fetchError } = await supabase
     .from('invoices')
     .select('id, deal_id, milestone_id, invoice_number, status')
-    .eq('id', invoiceId)
+    .eq('id', cleanInvoiceId)
     .eq('user_id', user.id)
     .single();
 
@@ -232,8 +246,8 @@ export async function updateInvoiceStatusAction(
 
   const { error: updateError } = await supabase
     .from('invoices')
-    .update({ status: newStatus, updated_at: new Date().toISOString() })
-    .eq('id', invoiceId)
+    .update({ status: cleanStatus, updated_at: new Date().toISOString() })
+    .eq('id', cleanInvoiceId)
     .eq('user_id', user.id);
 
   if (updateError) {
@@ -241,11 +255,11 @@ export async function updateInvoiceStatusAction(
   }
 
   revalidatePath('/invoices');
-  revalidatePath(`/invoices/${invoiceId}`);
+  revalidatePath(`/invoices/${cleanInvoiceId}`);
   revalidatePath(`/deals/${invoice.deal_id}`);
   revalidatePath('/dashboard');
 
-  return { success: true, invoiceId };
+  return { success: true, invoiceId: cleanInvoiceId };
 }
 
 /**
@@ -253,6 +267,12 @@ export async function updateInvoiceStatusAction(
  */
 export async function deleteInvoiceAction(invoiceId: string): Promise<InvoiceActionResult> {
   await assertNotViewAsReadOnly();
+  const idValidation = uuidSchema.safeParse(invoiceId);
+  if (!idValidation.success) {
+    return { error: 'Invalid Invoice ID format.' };
+  }
+  const cleanInvoiceId = idValidation.data;
+
   const supabase = await createClient();
 
   const {
@@ -266,7 +286,7 @@ export async function deleteInvoiceAction(invoiceId: string): Promise<InvoiceAct
   const { data: invoice } = await supabase
     .from('invoices')
     .select('id, status, deal_id')
-    .eq('id', invoiceId)
+    .eq('id', cleanInvoiceId)
     .eq('user_id', user.id)
     .single();
 
@@ -281,7 +301,7 @@ export async function deleteInvoiceAction(invoiceId: string): Promise<InvoiceAct
   const { error: deleteError } = await supabase
     .from('invoices')
     .delete()
-    .eq('id', invoiceId)
+    .eq('id', cleanInvoiceId)
     .eq('user_id', user.id);
 
   if (deleteError) {
@@ -304,6 +324,12 @@ export async function generateInvoicePortalLinkAction(invoiceId: string): Promis
   expiresAt?: string;
   error?: string;
 }> {
+  const idValidation = uuidSchema.safeParse(invoiceId);
+  if (!idValidation.success) {
+    return { error: 'Invalid Invoice ID format.' };
+  }
+  const cleanInvoiceId = idValidation.data;
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -321,7 +347,7 @@ export async function generateInvoicePortalLinkAction(invoiceId: string): Promis
   const { data: invoice } = await supabase
     .from('invoices')
     .select('id, user_id')
-    .eq('id', invoiceId)
+    .eq('id', cleanInvoiceId)
     .eq('user_id', user.id)
     .single();
 
@@ -334,14 +360,14 @@ export async function generateInvoicePortalLinkAction(invoiceId: string): Promis
   await supabase
     .from('invoice_portal_tokens')
     .update({ is_revoked: true })
-    .eq('invoice_id', invoiceId)
+    .eq('invoice_id', cleanInvoiceId)
     .eq('user_id', user.id);
 
   const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
 
   // Insert new token hash
   const { error } = await supabase.from('invoice_portal_tokens').insert({
-    invoice_id: invoiceId,
+    invoice_id: cleanInvoiceId,
     user_id: user.id,
     token_hash: tokenHash,
     expires_at: expiresAt,
@@ -351,7 +377,7 @@ export async function generateInvoicePortalLinkAction(invoiceId: string): Promis
     return { error: `Failed to create portal link: ${error.message}` };
   }
 
-  revalidatePath(`/invoices/${invoiceId}`);
+  revalidatePath(`/invoices/${cleanInvoiceId}`);
 
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.paytrail.online').replace(/\/$/, '');
 
@@ -369,6 +395,12 @@ export async function revokeInvoicePortalLinkAction(invoiceId: string): Promise<
   success?: boolean;
   error?: string;
 }> {
+  const idValidation = uuidSchema.safeParse(invoiceId);
+  if (!idValidation.success) {
+    return { error: 'Invalid Invoice ID format.' };
+  }
+  const cleanInvoiceId = idValidation.data;
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -380,12 +412,12 @@ export async function revokeInvoicePortalLinkAction(invoiceId: string): Promise<
   const { error } = await supabase
     .from('invoice_portal_tokens')
     .update({ is_revoked: true })
-    .eq('invoice_id', invoiceId)
+    .eq('invoice_id', cleanInvoiceId)
     .eq('user_id', user.id);
 
   if (error) return { error: error.message };
 
-  revalidatePath(`/invoices/${invoiceId}`);
+  revalidatePath(`/invoices/${cleanInvoiceId}`);
   return { success: true };
 }
 
@@ -397,6 +429,12 @@ export async function confirmClaimedPaymentAction(invoiceId: string): Promise<{
   error?: string;
 }> {
   await assertNotViewAsReadOnly();
+  const idValidation = uuidSchema.safeParse(invoiceId);
+  if (!idValidation.success) {
+    return { error: 'Invalid Invoice ID format.' };
+  }
+  const cleanInvoiceId = idValidation.data;
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -407,7 +445,7 @@ export async function confirmClaimedPaymentAction(invoiceId: string): Promise<{
   const { data: invoice } = await supabase
     .from('invoices')
     .select('id, deal_id, milestone_id, total_paise')
-    .eq('id', invoiceId)
+    .eq('id', cleanInvoiceId)
     .eq('user_id', user.id)
     .single();
 
@@ -422,7 +460,7 @@ export async function confirmClaimedPaymentAction(invoiceId: string): Promise<{
       status: 'paid',
       brand_approval_status: 'paid',
     })
-    .eq('id', invoiceId);
+    .eq('id', cleanInvoiceId);
 
   // Update milestone
   if (invoice.milestone_id) {
@@ -449,13 +487,13 @@ export async function confirmClaimedPaymentAction(invoiceId: string): Promise<{
 
   // Record activity
   await supabase.from('invoice_portal_activities').insert({
-    invoice_id: invoiceId,
+    invoice_id: cleanInvoiceId,
     activity_type: 'payment_confirmed',
     details: { confirmed_at: now },
   });
 
   revalidatePath('/invoices');
-  revalidatePath(`/invoices/${invoiceId}`);
+  revalidatePath(`/invoices/${cleanInvoiceId}`);
   revalidatePath(`/deals/${invoice.deal_id}`);
   revalidatePath('/dashboard');
 
@@ -473,6 +511,19 @@ export async function rejectClaimedPaymentAction(
   error?: string;
 }> {
   await assertNotViewAsReadOnly();
+  const idValidation = uuidSchema.safeParse(invoiceId);
+  if (!idValidation.success) {
+    return { error: 'Invalid Invoice ID format.' };
+  }
+  const cleanInvoiceId = idValidation.data;
+
+  if (reason !== undefined) {
+    const reasonValidation = z.string().trim().max(500, 'Reason cannot exceed 500 characters').safeParse(reason);
+    if (!reasonValidation.success) {
+      return { error: 'Reason exceeds maximum length.' };
+    }
+  }
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -483,7 +534,7 @@ export async function rejectClaimedPaymentAction(
   const { data: invoice } = await supabase
     .from('invoices')
     .select('id, deal_id')
-    .eq('id', invoiceId)
+    .eq('id', cleanInvoiceId)
     .eq('user_id', user.id)
     .single();
 
@@ -496,16 +547,16 @@ export async function rejectClaimedPaymentAction(
       brand_approval_status: 'pending',
       payment_claim: null,
     })
-    .eq('id', invoiceId);
+    .eq('id', cleanInvoiceId);
 
   // Record activity
   await supabase.from('invoice_portal_activities').insert({
-    invoice_id: invoiceId,
+    invoice_id: cleanInvoiceId,
     activity_type: 'payment_rejected',
     details: { rejected_at: new Date().toISOString(), reason: reason || 'Not received in bank account' },
   });
 
-  revalidatePath(`/invoices/${invoiceId}`);
+  revalidatePath(`/invoices/${cleanInvoiceId}`);
   revalidatePath(`/deals/${invoice.deal_id}`);
 
   return { success: true };

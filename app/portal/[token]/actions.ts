@@ -11,6 +11,7 @@ import {
   brandRaiseDisputeSchema,
   brandClaimPaymentSchema,
 } from '@/lib/validations/portal';
+import { portalTokenSchema } from '@/lib/validations/common';
 import { sendBrandPortalNotificationEmail } from '@/lib/resend';
 import { logger } from '@/lib/logger';
 
@@ -56,11 +57,13 @@ async function assertPortalTurnstile(
  * Validates raw portal token and returns authenticated token row with invoice & creator metadata
  */
 async function resolvePortalToken(rawToken: string) {
-  if (!rawToken || rawToken.length !== 64) {
+  const tokenValidation = portalTokenSchema.safeParse(rawToken);
+  if (!tokenValidation.success) {
     return { error: 'Invalid portal token format.' };
   }
+  const cleanToken = tokenValidation.data;
 
-  const tokenHash = hashPortalToken(rawToken);
+  const tokenHash = hashPortalToken(cleanToken);
   const supabase = createServiceClient();
 
   const { data: tokenRecord, error: tokenError } = await supabase

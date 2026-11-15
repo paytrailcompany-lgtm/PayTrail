@@ -7,6 +7,7 @@ import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import { safeDecryptPan, safeDecryptGstin, safeDecryptBankDetails } from '@/lib/security/encryption';
 import { logAuditEvent } from '@/lib/audit';
 import { logger } from '@/lib/logger';
+import { deleteAccountConfirmationSchema } from '@/lib/validations/common';
 import {
   rateLimitPrivacyDual,
   extractClientIpFromHeaders,
@@ -165,10 +166,11 @@ export interface DeleteAccountResult {
  */
 export async function deleteAccountAction(confirmationText: string): Promise<DeleteAccountResult> {
   await assertNotViewAsReadOnly();
-  if (confirmationText.trim().toUpperCase() !== 'DELETE MY ACCOUNT') {
+  const validation = deleteAccountConfirmationSchema.safeParse({ confirmationText });
+  if (!validation.success) {
     return {
       success: false,
-      error: 'Please type "DELETE MY ACCOUNT" exactly to confirm account closure.',
+      error: validation.error.issues[0]?.message || 'Please type "DELETE MY ACCOUNT" exactly to confirm account closure.',
     };
   }
 

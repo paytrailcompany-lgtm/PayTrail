@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { dealSchema, transformDealInputToDb } from '@/lib/validations/deal';
+import { uuidSchema } from '@/lib/validations/common';
 import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import { PRICING_PLANS, normalizePlanId } from '@/lib/plans';
 
@@ -104,6 +105,12 @@ export async function updateDealAction(
   formData: FormData
 ): Promise<DealActionResult> {
   await assertNotViewAsReadOnly();
+  const idValidation = uuidSchema.safeParse(dealId);
+  if (!idValidation.success) {
+    return { error: 'Invalid Deal ID format.' };
+  }
+  const cleanDealId = idValidation.data;
+
   const supabase = await createClient();
 
   const {
@@ -148,7 +155,7 @@ export async function updateDealAction(
       notes: dbPayload.notes,
       updated_at: new Date().toISOString(),
     })
-    .eq('id', dealId)
+    .eq('id', cleanDealId)
     .eq('user_id', user.id);
 
   if (error) {
@@ -156,13 +163,19 @@ export async function updateDealAction(
   }
 
   revalidatePath('/deals');
-  revalidatePath(`/deals/${dealId}`);
+  revalidatePath(`/deals/${cleanDealId}`);
   revalidatePath('/dashboard');
   return { success: true };
 }
 
 export async function deleteDealAction(dealId: string): Promise<DealActionResult> {
   await assertNotViewAsReadOnly();
+  const idValidation = uuidSchema.safeParse(dealId);
+  if (!idValidation.success) {
+    return { error: 'Invalid Deal ID format.' };
+  }
+  const cleanDealId = idValidation.data;
+
   const supabase = await createClient();
 
   const {
@@ -176,7 +189,7 @@ export async function deleteDealAction(dealId: string): Promise<DealActionResult
   const { error } = await supabase
     .from('deals')
     .delete()
-    .eq('id', dealId)
+    .eq('id', cleanDealId)
     .eq('user_id', user.id);
 
   if (error) {

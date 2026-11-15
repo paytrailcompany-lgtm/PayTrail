@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { normalizePlanId } from '@/lib/plans';
+import { razorpaySubscriptionIdSchema } from '@/lib/validations/common';
 
 export interface SubscriptionStatusCheckResult {
   isConfirmed: boolean;
@@ -16,12 +17,18 @@ export interface SubscriptionStatusCheckResult {
 export async function checkSubscriptionActivationAction(
   subscriptionId: string
 ): Promise<SubscriptionStatusCheckResult> {
+  const idValidation = razorpaySubscriptionIdSchema.safeParse(subscriptionId);
+  if (!idValidation.success) {
+    return { isConfirmed: false, status: 'invalid_subscription_id' };
+  }
+  const cleanSubscriptionId = idValidation.data;
+
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user || !subscriptionId) {
+  if (!user) {
     return { isConfirmed: false, status: 'unauthenticated' };
   }
 
@@ -30,7 +37,7 @@ export async function checkSubscriptionActivationAction(
     .from('subscriptions')
     .select('status, plan, current_period_end')
     .eq('user_id', user.id)
-    .eq('razorpay_subscription_id', subscriptionId)
+    .eq('razorpay_subscription_id', cleanSubscriptionId)
     .maybeSingle();
 
   if (sub && sub.status === 'active') {

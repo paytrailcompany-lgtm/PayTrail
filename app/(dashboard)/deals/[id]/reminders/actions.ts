@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
+import { uuidSchema } from '@/lib/validations/common';
 import {
   selectBestContact,
   selectBestWhatsAppContact,
@@ -37,6 +38,14 @@ export async function sendManualReminderAction(
   dealId: string
 ): Promise<ReminderActionResult> {
   await assertNotViewAsReadOnly();
+  const mIdValid = uuidSchema.safeParse(milestoneId);
+  const dIdValid = uuidSchema.safeParse(dealId);
+  if (!mIdValid.success || !dIdValid.success) {
+    return { error: 'Invalid Milestone or Deal ID format.' };
+  }
+  const cleanMilestoneId = mIdValid.data;
+  const cleanDealId = dIdValid.data;
+
   const supabase = await createClient();
 
   const {
@@ -61,7 +70,7 @@ export async function sendManualReminderAction(
   const { data: deal, error: dealError } = await supabase
     .from('deals')
     .select('id, brand_id, campaign_name, deliverables, status')
-    .eq('id', dealId)
+    .eq('id', cleanDealId)
     .eq('user_id', user.id)
     .single();
 
@@ -72,7 +81,7 @@ export async function sendManualReminderAction(
   const { data: milestone, error: milestoneError } = await supabase
     .from('milestones')
     .select('id, label, custom_label, amount_paise, paid_amount_paise, due_date, status')
-    .eq('id', milestoneId)
+    .eq('id', cleanMilestoneId)
     .eq('deal_id', deal.id)
     .single();
 
@@ -199,6 +208,14 @@ export async function sendManualWhatsAppReminderAction(
   dealId: string
 ): Promise<ReminderActionResult> {
   await assertNotViewAsReadOnly();
+  const mIdValid = uuidSchema.safeParse(milestoneId);
+  const dIdValid = uuidSchema.safeParse(dealId);
+  if (!mIdValid.success || !dIdValid.success) {
+    return { error: 'Invalid Milestone or Deal ID format.' };
+  }
+  const cleanMilestoneId = mIdValid.data;
+  const cleanDealId = dIdValid.data;
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -222,7 +239,7 @@ export async function sendManualWhatsAppReminderAction(
   const { data: deal } = await supabase
     .from('deals')
     .select('id, brand_id, campaign_name, deliverables, status, brands(name)')
-    .eq('id', dealId)
+    .eq('id', cleanDealId)
     .eq('user_id', user.id)
     .single();
 
@@ -232,7 +249,7 @@ export async function sendManualWhatsAppReminderAction(
   const { data: milestone } = await supabase
     .from('milestones')
     .select('*')
-    .eq('id', milestoneId)
+    .eq('id', cleanMilestoneId)
     .eq('deal_id', deal.id)
     .single();
 

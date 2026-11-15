@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { verifyRazorpaySignature, recordProcessedWebhook } from '@/lib/security/webhooks';
@@ -19,6 +20,49 @@ import {
 } from '@/lib/billing-emails';
 
 export const dynamic = 'force-dynamic';
+
+const razorpayPaymentEntitySchema = z
+  .object({
+    id: z.string().optional(),
+    amount: z.number().optional(),
+    currency: z.string().optional(),
+    email: z.string().optional(),
+    contact: z.string().optional(),
+    subscription_id: z.string().optional(),
+    error_description: z.string().optional(),
+    notes: z.record(z.string(), z.string()).optional(),
+  })
+  .strict();
+
+const razorpaySubscriptionEntitySchema = z
+  .object({
+    id: z.string().optional(),
+    customer_id: z.string().optional(),
+    current_start: z.number().optional(),
+    current_end: z.number().optional(),
+    notes: z.record(z.string(), z.string()).optional(),
+  })
+  .strict();
+
+const razorpayWebhookPayloadSchema = z
+  .object({
+    id: z.string().max(255).optional(),
+    entity: z.string().max(64).optional(),
+    account_id: z.string().max(64).optional(),
+    event: z.string().min(1).max(128),
+    contains: z.array(z.string()).optional(),
+    created_at: z.number().optional(),
+    payload: z
+      .object({
+        payment: z.object({ entity: razorpayPaymentEntitySchema.optional() }).strict().optional(),
+        subscription: z.object({ entity: razorpaySubscriptionEntitySchema.optional() }).strict().optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+
+type RazorpayWebhookPayload = z.infer<typeof razorpayWebhookPayloadSchema>;
 
 export async function POST(request: NextRequest) {
   try {
@@ -57,42 +101,27 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
     }
 
-    interface RazorpayWebhookPayload {
-      id?: string;
-      event?: string;
-      payload?: {
-        payment?: {
-          entity?: {
-            id?: string;
-            amount?: number;
-            currency?: string;
-            email?: string;
-            contact?: string;
-            subscription_id?: string;
-            error_description?: string;
-            notes?: Record<string, string>;
-          };
-        };
-        subscription?: {
-          entity?: {
-            id?: string;
-            customer_id?: string;
-            current_start?: number;
-            current_end?: number;
-            notes?: Record<string, string>;
-          };
-        };
-      };
-    }
-
-    let payload: RazorpayWebhookPayload;
+    let rawJson: unknown;
     try {
-      payload = JSON.parse(rawBody) as RazorpayWebhookPayload;
+      rawJson = JSON.parse(rawBody);
     } catch {
       return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 });
     }
 
-    const eventType = payload?.event || 'unknown';
+    const validation = razorpayWebhookPayloadSchema.safeParse(rawJson);
+    if (!validation.success) {
+      return NextResponse.json(
+        {
+          error: 'Bad Request: Invalid webhook payload structure',
+          details: validation.error.flatten().fieldErrors,
+        },
+        { status: 400 }
+      );
+    }
+
+    const payload = validation.data;
+    const eventType = payload.event || 'unknown';
+
     const headerEventId = request.headers.get('x-razorpay-event-id')?.trim();
     const eventId =
       headerEventId ||

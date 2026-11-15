@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { sanitizeRedirectUrl } from '@/lib/security/redirect';
+import { authCallbackQuerySchema } from '@/lib/validations/common';
 import {
   rateLimitAuthCallback,
   createRateLimitResponse,
@@ -18,8 +19,19 @@ export async function GET(request: Request) {
   }
 
   const { searchParams, origin } = new URL(request.url);
-  const code = searchParams.get('code');
-  const safeNext = sanitizeRedirectUrl(searchParams.get('next'), '/dashboard');
+  const queryValidation = authCallbackQuerySchema.safeParse(Object.fromEntries(searchParams.entries()));
+  if (!queryValidation.success) {
+    return NextResponse.json(
+      {
+        error: 'Bad Request: Invalid query parameters.',
+        details: queryValidation.error.flatten().fieldErrors,
+      },
+      { status: 400 }
+    );
+  }
+
+  const code = queryValidation.data.code;
+  const safeNext = sanitizeRedirectUrl(queryValidation.data.next, '/dashboard');
 
   if (code) {
     const supabase = await createClient();

@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { uuidSchema } from '@/lib/validations/common';
 import { BrandDetailHeader } from '@/components/brands/brand-detail-header';
 import { ContactCard, type ContactData } from '@/components/brands/contact-card';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,6 +15,12 @@ interface PageProps {
 
 export default async function BrandDetailPage({ params }: PageProps) {
   const { id } = await params;
+  const idValidation = uuidSchema.safeParse(id);
+  if (!idValidation.success) {
+    notFound();
+  }
+  const cleanId = idValidation.data;
+
   const supabase = await createClient();
 
   const {
@@ -28,7 +35,7 @@ export default async function BrandDetailPage({ params }: PageProps) {
   const { data: brand, error: brandError } = await supabase
     .from('brands')
     .select('*')
-    .eq('id', id)
+    .eq('id', cleanId)
     .single();
 
   if (brandError || !brand) {
@@ -39,7 +46,7 @@ export default async function BrandDetailPage({ params }: PageProps) {
   const { data: contacts } = await supabase
     .from('contacts')
     .select('*')
-    .eq('brand_id', id)
+    .eq('brand_id', cleanId)
     .eq('user_id', user.id)
     .order('role', { ascending: true }); // finance first, then marketing, etc.
 
@@ -47,7 +54,7 @@ export default async function BrandDetailPage({ params }: PageProps) {
   const { count: dealCount } = await supabase
     .from('deals')
     .select('*', { count: 'exact', head: true })
-    .eq('brand_id', id)
+    .eq('brand_id', cleanId)
     .eq('user_id', user.id);
 
   const typedContacts = (contacts || []) as ContactData[];

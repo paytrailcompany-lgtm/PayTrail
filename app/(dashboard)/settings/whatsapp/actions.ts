@@ -23,7 +23,9 @@ import {
 import {
   type PhoneVerificationRequestInput,
   type PhoneVerificationConfirmInput,
+  startVerificationSchema,
 } from '@/lib/validations/whatsapp';
+import { uuidSchema } from '@/lib/validations/common';
 
 export interface WhatsAppActionResult {
   success?: boolean;
@@ -48,6 +50,15 @@ export async function startWhatsAppVerificationAction(input: {
   turnstileToken?: string;
 }): Promise<WhatsAppActionResult> {
   await assertNotViewAsReadOnly();
+  const inputValidation = startVerificationSchema.safeParse(input);
+  if (!inputValidation.success) {
+    return {
+      error: inputValidation.error.issues[0]?.message || 'Invalid phone number format provided.',
+      fieldErrors: inputValidation.error.flatten().fieldErrors,
+    };
+  }
+  const cleanInput = inputValidation.data;
+
   const supabase = await createClient();
 
   // 1. Session Authentication Guard
@@ -80,9 +91,9 @@ export async function startWhatsAppVerificationAction(input: {
 
   // 4. Cloudflare Turnstile Bot Protection
   const turnstileConfigured = isTurnstileConfigured();
-  if (turnstileConfigured || input.turnstileToken) {
+  if (turnstileConfigured || cleanInput.turnstileToken) {
     const turnstileResult = await verifyTurnstileToken(
-      input.turnstileToken || '',
+      cleanInput.turnstileToken || '',
       clientIp
     );
     if (!turnstileResult.success) {
@@ -94,7 +105,7 @@ export async function startWhatsAppVerificationAction(input: {
   }
 
   // 5. Phone Normalization & Validation (E.164)
-  const cleanPhone = normalizeE164Phone(input.phone);
+  const cleanPhone = normalizeE164Phone(cleanInput.phone);
   const digitsOnly = cleanPhone.replace(/\D/g, '');
   if (!cleanPhone || digitsOnly.length < 10 || digitsOnly.length > 15) {
     return {
@@ -227,9 +238,11 @@ export async function getVerificationStatusAction(verificationId: string): Promi
   isVerified: boolean;
   maskedPhone?: string;
 }> {
-  if (!verificationId) {
+  const idValidation = uuidSchema.safeParse(verificationId);
+  if (!idValidation.success) {
     return { status: 'not_found', isVerified: false };
   }
+  const cleanVerificationId = idValidation.data;
 
   const supabase = await createClient();
   const {
@@ -244,7 +257,7 @@ export async function getVerificationStatusAction(verificationId: string): Promi
   const { data: verif } = await serviceSupabase
     .from('whatsapp_verifications')
     .select('id, user_id, status, expires_at, number_encrypted')
-    .eq('id', verificationId)
+    .eq('id', cleanVerificationId)
     .eq('user_id', user.id)
     .maybeSingle();
 
@@ -285,18 +298,24 @@ export async function cancelVerificationAction(
   verificationId: string
 ): Promise<{ success: boolean }> {
   await assertNotViewAsReadOnly();
+  const idValidation = uuidSchema.safeParse(verificationId);
+  if (!idValidation.success) {
+    return { success: false };
+  }
+  const cleanVerificationId = idValidation.data;
+
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user || !verificationId) return { success: false };
+  if (!user) return { success: false };
 
   const serviceSupabase = createServiceClient();
   await serviceSupabase
     .from('whatsapp_verifications')
     .update({ status: 'expired' })
-    .eq('id', verificationId)
+    .eq('id', cleanVerificationId)
     .eq('user_id', user.id)
     .eq('status', 'pending');
 

@@ -1,5 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { uuidSchema } from '@/lib/validations/common';
 import { DealDetailHeader } from '@/components/deals/deal-detail-header';
 import { MilestoneSplitter, type MilestoneItemData } from '@/components/deals/milestone-splitter';
 import { MilestoneTracker, type MilestoneTrackerItem } from '@/components/deals/milestone-tracker';
@@ -27,6 +28,12 @@ interface PageProps {
 
 export default async function DealDetailPage({ params }: PageProps) {
   const { id } = await params;
+  const idValidation = uuidSchema.safeParse(id);
+  if (!idValidation.success) {
+    notFound();
+  }
+  const cleanId = idValidation.data;
+
   const supabase = await createClient();
 
   const {
@@ -58,7 +65,7 @@ export default async function DealDetailPage({ params }: PageProps) {
         website
       )
     `)
-    .eq('id', id)
+    .eq('id', cleanId)
     .eq('user_id', user.id)
     .single();
 

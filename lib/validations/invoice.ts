@@ -58,11 +58,15 @@ export const invoiceFormSchema = z
 export type InvoiceFormValues = z.infer<typeof invoiceFormSchema>;
 export type InvoiceLineItemForm = z.infer<typeof invoiceLineItemSchema>;
 
+export const INVOICE_STATUS_VALUES = ['draft', 'sent', 'paid', 'overdue', 'cancelled'] as const;
+
+export const invoiceStatusEnum = z.enum(INVOICE_STATUS_VALUES, {
+  message: 'Invalid invoice status',
+});
+
 export const invoiceStatusSchema = z
   .object({
-    status: z.enum(['draft', 'sent', 'paid', 'cancelled'], {
-      message: 'Invalid invoice status',
-    }),
+    status: invoiceStatusEnum,
   })
   .strict();
 

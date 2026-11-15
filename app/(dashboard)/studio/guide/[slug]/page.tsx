@@ -7,6 +7,7 @@ import { UpgradeGateCard } from '@/components/studio/upgrade-gate-card';
 import { ArrowLeft, Clock, BookOpen, Share2 } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { guideSlugSchema } from '@/lib/validations/common';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,13 +17,19 @@ export default async function GuideReaderPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  const slugValidation = guideSlugSchema.safeParse(slug);
+  if (!slugValidation.success) {
+    notFound();
+  }
+  const cleanSlug = slugValidation.data;
+
   const supabase = await createClient();
 
   // Query database primary source of truth with graceful fallback
   const { data: dbGuide } = await supabase
     .from('studio_guides')
     .select('*')
-    .eq('slug', slug)
+    .eq('slug', cleanSlug)
     .single();
 
   const guide = dbGuide

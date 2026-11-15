@@ -44,16 +44,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const rawBody = await request.json();
-    const input: ContactInquiryInput = {
-      name: typeof rawBody.name === 'string' ? rawBody.name : '',
-      email: typeof rawBody.email === 'string' ? rawBody.email : '',
-      topic: rawBody.topic,
-      message: typeof rawBody.message === 'string' ? rawBody.message : '',
-      honeypot: typeof rawBody.honeypot === 'string' ? rawBody.honeypot : undefined,
-      turnstileToken: typeof rawBody.turnstileToken === 'string' ? rawBody.turnstileToken : undefined,
-    };
-
-    const result = await submitContactInquiryAction(input);
+    const result = await submitContactInquiryAction(rawBody);
     const status = result.success ? 200 : result.rateLimited ? 429 : 400;
     const responseHeaders: Record<string, string> = { ...corsHeaders };
 

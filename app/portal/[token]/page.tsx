@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { createServiceClient } from '@/lib/supabase/service';
 import { hashPortalToken, hashClientIp } from '@/lib/security/portal-token';
+import { portalTokenSchema } from '@/lib/validations/common';
 import { BrandPortalClient } from '@/components/portal/brand-portal-client';
 import { safeDecryptGstin, safeDecryptBankDetails } from '@/lib/security/encryption';
 import { maskBankAccount } from '@/lib/logger';
@@ -24,11 +25,12 @@ export const metadata: Metadata = {
 export default async function BrandPortalPage({ params }: PageProps) {
   const { token } = await params;
 
-  if (!token || token.length !== 64) {
+  const tokenValidation = portalTokenSchema.safeParse(token);
+  if (!tokenValidation.success) {
     return renderInvalidTokenCard('Invalid Portal Link', 'The invoice link provided is invalid.');
   }
 
-  const tokenHash = hashPortalToken(token);
+  const tokenHash = hashPortalToken(tokenValidation.data);
   const supabase = createServiceClient();
 
   // 1. Resolve token
