@@ -9,7 +9,13 @@ import {
   sealAdminSession,
   getAdminSessionCookieOptions,
 } from '@/lib/security/admin-session';
-import { rateLimitAdmin, rateLimitPortal } from '@/lib/security/ratelimit';
+import {
+  rateLimitAdmin,
+  rateLimitPortal,
+  rateLimitAuthCallback,
+  createRateLimitResponse,
+  extractClientIpFromHeaders,
+} from '@/lib/security/ratelimit';
 import { sendAdminSecurityAlert } from '@/lib/security/admin-alerts';
 import { constantTimeCompare } from '@/lib/security/constant-time';
 import { generateCspNonce, buildCspHeader } from '@/lib/security/csp';
@@ -149,16 +155,11 @@ export async function updateSession(request: NextRequest) {
   // 4. EXTERNAL BRAND APPROVAL PORTAL (Tokenized, public, IP rate-limited, noindex)
   // ----------------------------------------------------------------------------
   if (path.startsWith('/portal/')) {
-    const forwardedFor = request.headers.get('x-forwarded-for');
-    const clientIp = request.headers.get('x-real-ip')?.trim() || (forwardedFor ? forwardedFor.split(',')[0].trim() : 'unknown');
+    const clientIp = extractClientIpFromHeaders(request.headers);
 
     const rl = await rateLimitPortal(clientIp);
     if (!rl.success) {
-      return withCsp(
-        new NextResponse('Too many requests. Please wait a moment before trying again.', {
-          status: 429,
-        })
-      );
+      return withCsp(createRateLimitResponse(rl, 'Too many requests. Please wait a moment before trying again.'));
     }
 
     supabaseResponse.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
@@ -186,10 +187,18 @@ export async function updateSession(request: NextRequest) {
   // Strict prefix check: '/u/*' or exact '/u', never loose '/users' or '/upgrade'
   const isPublicCreatorProfile = cleanPath === '/u' || path.startsWith('/u/');
 
-  // Auth callbacks (OAuth & magic links)
+  // Auth callbacks (OAuth & magic links) - Strict 10 req/min IP rate limiting
   const isAuthCallback = cleanPath === '/callback' || path.startsWith('/auth/callback');
+  if (isAuthCallback) {
+    const clientIp = extractClientIpFromHeaders(request.headers);
+    const rl = await rateLimitAuthCallback(clientIp);
+    if (!rl.success) {
+      return withCsp(createRateLimitResponse(rl, 'Too many authentication attempts. Please wait a minute before trying again.'));
+    }
+    return withCsp(supabaseResponse);
+  }
 
-  if (isPublicMarketingPage || isPublicToolRoute || isPublicCreatorProfile || isAuthCallback) {
+  if (isPublicMarketingPage || isPublicToolRoute || isPublicCreatorProfile) {
     return withCsp(supabaseResponse);
   }
 

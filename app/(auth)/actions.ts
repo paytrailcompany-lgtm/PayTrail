@@ -10,7 +10,7 @@ import {
   updatePasswordSchema,
 } from '@/lib/validations/auth';
 import { sanitizeRedirectUrl } from '@/lib/security/redirect';
-import { rateLimitAuth } from '@/lib/security/ratelimit';
+import { rateLimitAuth, checkRateLimit } from '@/lib/security/ratelimit';
 import { logAuditEvent } from '@/lib/audit';
 import { sendSecurityAlert } from '@/lib/security/alerts';
 import { getAdminSessionCookieName } from '@/lib/security/admin-session';
@@ -47,9 +47,16 @@ export async function loginAction(
 
   const { email, password } = validation.data;
 
-  // Rate Limiting & Brute-Force Guard
+  // Rate Limiting & Brute-Force Guard (Per-IP & Per-Account)
   const headerList = await headers();
   const clientIp = extractClientIp(headerList);
+
+  const ipLimit = await checkRateLimit(`auth:ip:${clientIp}`, 10, 60, { isSensitive: true });
+  if (!ipLimit.success) {
+    return {
+      error: 'Too many authentication attempts from this network. Please wait 60 seconds before trying again.',
+    };
+  }
 
   const rateLimit = await rateLimitAuth(`${clientIp}:${email.toLowerCase()}`);
   if (!rateLimit.success) {
@@ -272,6 +279,13 @@ export async function requestPasswordResetAction(
   const headerList = await headers();
   const clientIp = extractClientIp(headerList);
   const { email } = validation.data;
+
+  const ipLimit = await checkRateLimit(`auth:reset_ip:${clientIp}`, 10, 60, { isSensitive: true });
+  if (!ipLimit.success) {
+    return {
+      error: 'Too many password reset requests from this network. Please wait a minute before trying again.',
+    };
+  }
 
   const rl = await rateLimitAuth(`reset:${clientIp}:${email.toLowerCase()}`);
   if (!rl.success) {

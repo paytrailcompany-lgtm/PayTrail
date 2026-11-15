@@ -1,11 +1,16 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { invoiceFormSchema, type InvoiceFormValues } from '@/lib/validations/invoice';
 import { calculateInvoiceTotals, type InvoiceLineItem } from '@/lib/invoice-math';
 import { rupeesToPaise } from '@/lib/utils';
-import { rateLimitInvoices, rateLimitPortalTokenCreation } from '@/lib/security/ratelimit';
+import {
+  rateLimitInvoicesDual,
+  rateLimitPortalTokenCreation,
+  extractClientIpFromHeaders,
+} from '@/lib/security/ratelimit';
 import { logAuditEvent } from '@/lib/audit';
 import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import { PRICING_PLANS, normalizePlanId } from '@/lib/plans';
@@ -35,8 +40,10 @@ export async function createInvoiceAction(
     return { error: 'Authentication required. Please log in.' };
   }
 
-  // Rate Limiting on Invoice Generation
-  const rateLimit = await rateLimitInvoices(user.id);
+  // Dual Rate Limiting on Invoice Generation & Storage Uploads (Per-User: 15/min, Per-IP: 30/min)
+  const headerList = await headers();
+  const clientIp = extractClientIpFromHeaders(headerList);
+  const rateLimit = await rateLimitInvoicesDual(user.id, clientIp);
   if (!rateLimit.success) {
     return {
       error: 'Invoice creation limit reached. Please wait a minute before creating additional invoices.',

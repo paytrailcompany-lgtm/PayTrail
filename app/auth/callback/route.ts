@@ -1,8 +1,22 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { sanitizeRedirectUrl } from '@/lib/security/redirect';
+import {
+  rateLimitAuthCallback,
+  createRateLimitResponse,
+  extractClientIpFromHeaders,
+} from '@/lib/security/ratelimit';
 
 export async function GET(request: Request) {
+  const clientIp = extractClientIpFromHeaders(request.headers);
+  const rl = await rateLimitAuthCallback(clientIp);
+  if (!rl.success) {
+    return createRateLimitResponse(
+      rl,
+      'Too many authentication verification attempts. Please wait a moment before trying again.'
+    );
+  }
+
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');
   const safeNext = sanitizeRedirectUrl(searchParams.get('next'), '/dashboard');

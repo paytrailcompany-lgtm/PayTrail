@@ -1,4 +1,5 @@
 import 'server-only';
+import { NextResponse } from 'next/server';
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
 import { logger } from '@/lib/logger';
@@ -138,6 +139,7 @@ export function isSensitiveEndpoint(identifier: string): boolean {
     'whatsapp:',
     'wa_verify:',
     'waba:',
+    'privacy:',
   ];
   return sensitivePrefixes.some((prefix) => identifier.startsWith(prefix));
 }
@@ -197,6 +199,14 @@ export async function checkRateLimit(
       });
 
       const res = await ratelimit.limit(identifier);
+      if (!res.success) {
+        logger.warn('Rate limit exceeded (Upstash)', {
+          identifier,
+          limit: res.limit,
+          remaining: res.remaining,
+          reset: Math.floor(res.reset / 1000),
+        });
+      }
       return {
         success: res.success,
         limit: res.limit,
@@ -274,6 +284,13 @@ function checkInMemoryRateLimit(
 
   if (isAllowed) {
     record.timestamps.push(now);
+  } else {
+    logger.warn('Rate limit exceeded (in-memory)', {
+      identifier,
+      limit,
+      remaining: 0,
+      reset: Math.floor(((record.timestamps[0] || now) + windowMs) / 1000),
+    });
   }
 
   const remaining = Math.max(0, limit - record.timestamps.length);
@@ -429,6 +446,265 @@ export async function rateLimitWebhook(
   ip: string
 ): Promise<RateLimitResult> {
   return checkRateLimit(`webhook:${source}:${ip}`, 120, 60, { isSensitive: false });
+}
+
+/**
+ * Safely extracts client IP address from request headers with priority:
+ * 1. x-real-ip
+ * 2. x-forwarded-for (first hop)
+ * 3. fallback to 127.0.0.1
+ */
+export function extractClientIpFromHeaders(
+  headerList: Headers | { get(name: string): string | null }
+): string {
+  const realIp = headerList.get('x-real-ip')?.trim();
+  if (realIp) return realIp;
+  const forwardedFor = headerList.get('x-forwarded-for');
+  if (forwardedFor) {
+    const firstIp = forwardedFor.split(',')[0]?.trim();
+    if (firstIp) return firstIp;
+  }
+  return '127.0.0.1';
+}
+
+/**
+ * Standardized HTTP 429 Too Many Requests response builder for Route Handlers and Middleware.
+ * Emits JSON body with error message and sets Retry-After, X-RateLimit-* headers.
+ */
+export function createRateLimitResponse(
+  result: RateLimitResult,
+  customMessage: string = 'Too many requests. Please wait a moment before trying again.'
+): NextResponse {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const retryAfter = Math.max(1, result.reset - nowSec);
+
+  return NextResponse.json(
+    {
+      error: 'Too Many Requests',
+      message: customMessage,
+      retryAfterSeconds: retryAfter,
+    },
+    {
+      status: 429,
+      headers: {
+        'Retry-After': String(retryAfter),
+        'X-RateLimit-Limit': String(result.limit),
+        'X-RateLimit-Remaining': String(Math.max(0, result.remaining)),
+        'X-RateLimit-Reset': String(result.reset),
+      },
+    }
+  );
+}
+
+export interface DualRateLimitOptions {
+  userId?: string | null;
+  clientIp: string;
+  userLimit?: number;
+  ipLimit?: number;
+  windowSeconds?: number;
+  endpoint: string;
+  isSensitive?: boolean;
+}
+
+export interface DualRateLimitResult extends RateLimitResult {
+  exceededScope?: 'ip' | 'user' | null;
+}
+
+/**
+ * Dual Rate Limiter: Enforces simultaneous per-IP and per-User sliding window counters.
+ * Prevents account rotation from a single IP and prevents multi-device abuse from a single user.
+ */
+export async function checkDualRateLimit(
+  options: DualRateLimitOptions
+): Promise<DualRateLimitResult> {
+  const {
+    userId,
+    clientIp,
+    userLimit = 60,
+    ipLimit = 100,
+    windowSeconds = 60,
+    endpoint,
+    isSensitive = false,
+  } = options;
+
+  // 1. Check IP rate limit
+  const ipResult = await checkRateLimit(
+    `${endpoint}:ip:${clientIp}`,
+    ipLimit,
+    windowSeconds,
+    { isSensitive }
+  );
+
+  if (!ipResult.success) {
+    logger.warn(`Dual rate limit hit on IP scope for ${endpoint}`, {
+      endpoint,
+      clientIp,
+      userId: userId || null,
+      limit: ipLimit,
+      reset: ipResult.reset,
+    });
+    return {
+      ...ipResult,
+      exceededScope: 'ip',
+    };
+  }
+
+  // 2. Check User rate limit (when authenticated)
+  if (userId) {
+    const userResult = await checkRateLimit(
+      `${endpoint}:user:${userId}`,
+      userLimit,
+      windowSeconds,
+      { isSensitive }
+    );
+
+    if (!userResult.success) {
+      logger.warn(`Dual rate limit hit on User scope for ${endpoint}`, {
+        endpoint,
+        clientIp,
+        userId,
+        limit: userLimit,
+        reset: userResult.reset,
+      });
+      return {
+        ...userResult,
+        exceededScope: 'user',
+      };
+    }
+
+    return {
+      success: true,
+      limit: Math.min(ipResult.limit, userResult.limit),
+      remaining: Math.min(ipResult.remaining, userResult.remaining),
+      reset: Math.max(ipResult.reset, userResult.reset),
+      exceededScope: null,
+    };
+  }
+
+  return {
+    ...ipResult,
+    exceededScope: null,
+  };
+}
+
+/**
+ * Auth Callback Route Limiter (OAuth code exchange & magic links)
+ * 10 requests per 60 seconds per IP
+ */
+export async function rateLimitAuthCallback(ip: string): Promise<RateLimitResult> {
+  return checkRateLimit(`auth:callback:${ip}`, 10, 60, { isSensitive: true });
+}
+
+/**
+ * Automated / Manual Reminder Dispatch Dual Limiter
+ * Per-user: 10 reminders / 60 seconds
+ * Per-IP: 20 reminders / 60 seconds
+ */
+export async function rateLimitRemindersDual(
+  userId: string,
+  ip: string
+): Promise<DualRateLimitResult> {
+  return checkDualRateLimit({
+    userId,
+    clientIp: ip,
+    userLimit: 10,
+    ipLimit: 20,
+    windowSeconds: 60,
+    endpoint: 'reminders',
+    isSensitive: true,
+  });
+}
+
+/**
+ * Invoice Generation & PDF Storage Upload Dual Limiter
+ * Per-user: 15 invoices / 60 seconds
+ * Per-IP: 30 invoices / 60 seconds
+ */
+export async function rateLimitInvoicesDual(
+  userId: string,
+  ip: string
+): Promise<DualRateLimitResult> {
+  return checkDualRateLimit({
+    userId,
+    clientIp: ip,
+    userLimit: 15,
+    ipLimit: 30,
+    windowSeconds: 60,
+    endpoint: 'invoices',
+    isSensitive: true,
+  });
+}
+
+/**
+ * Checkout & Subscription Creation Dual Limiter
+ * Per-user: 10 checkout attempts / 60 seconds
+ * Per-IP: 20 checkout attempts / 60 seconds
+ */
+export async function rateLimitCheckoutDual(
+  userId: string,
+  ip: string
+): Promise<DualRateLimitResult> {
+  return checkDualRateLimit({
+    userId,
+    clientIp: ip,
+    userLimit: 10,
+    ipLimit: 20,
+    windowSeconds: 60,
+    endpoint: 'checkout',
+    isSensitive: true,
+  });
+}
+
+/**
+ * User Data Export and Account Deletion Dual Limiter
+ * Per-user: 2 requests per hour
+ * Per-IP: 5 requests per hour
+ */
+export async function rateLimitPrivacyDual(
+  userId: string,
+  ip: string
+): Promise<DualRateLimitResult> {
+  return checkDualRateLimit({
+    userId,
+    clientIp: ip,
+    userLimit: 2,
+    ipLimit: 5,
+    windowSeconds: 3600,
+    endpoint: 'privacy',
+    isSensitive: true,
+  });
+}
+
+/**
+ * Normal Authenticated CRUD Operations Dual Limiter (Deals, Milestones, Brands, Settings)
+ * Per-user: 60 requests / 60 seconds
+ * Per-IP: 100 requests / 60 seconds
+ */
+export async function rateLimitStandardCrudDual(
+  userId: string,
+  ip: string,
+  domain: string
+): Promise<DualRateLimitResult> {
+  return checkDualRateLimit({
+    userId,
+    clientIp: ip,
+    userLimit: 60,
+    ipLimit: 100,
+    windowSeconds: 60,
+    endpoint: `crud:${domain}`,
+    isSensitive: false,
+  });
+}
+
+/**
+ * Relaxed Static Read Rate Limiter (Security disclosures, robots, manifest)
+ * 60 requests per 60 seconds per IP
+ */
+export async function rateLimitStaticRead(
+  ip: string,
+  resource: string
+): Promise<RateLimitResult> {
+  return checkRateLimit(`static:${resource}:${ip}`, 60, 60, { isSensitive: false });
 }
 
 /**

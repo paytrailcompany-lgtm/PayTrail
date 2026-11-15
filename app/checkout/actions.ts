@@ -1,5 +1,6 @@
 'use server';
 
+import { headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
 import { z } from 'zod';
@@ -15,7 +16,10 @@ import {
   createRazorpaySubscription,
   verifySubscriptionPaymentSignature,
 } from '@/lib/razorpay';
-import { rateLimitCheckout } from '@/lib/security/ratelimit';
+import {
+  rateLimitCheckoutDual,
+  extractClientIpFromHeaders,
+} from '@/lib/security/ratelimit';
 import { logger } from '@/lib/logger';
 import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 
@@ -57,8 +61,10 @@ export async function initiateCheckoutAction(
     return { requiresAuth: true, error: 'Authentication required. Please sign in to continue.' };
   }
 
-  // Rate Limiting on Checkout Actions (10 attempts per minute)
-  const rl = await rateLimitCheckout(user.id);
+  // Dual Rate Limiting on Checkout Actions (Per-User: 10/min, Per-IP: 20/min)
+  const headerList = await headers();
+  const clientIp = extractClientIpFromHeaders(headerList);
+  const rl = await rateLimitCheckoutDual(user.id, clientIp);
   if (!rl.success) {
     return {
       error: 'Too many checkout attempts. Please wait a moment before trying again.',

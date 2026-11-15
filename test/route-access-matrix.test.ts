@@ -17,10 +17,15 @@ vi.mock('@/lib/security/admin-alerts', () => ({
   sendAdminSecurityAlert: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('@/lib/security/ratelimit', () => ({
-  rateLimitAdmin: vi.fn().mockResolvedValue({ success: true, limit: 5, remaining: 4, reset: Date.now() + 60000 }),
-  rateLimitPortal: vi.fn().mockResolvedValue({ success: true, limit: 30, remaining: 29, reset: Date.now() + 60000 }),
-}));
+vi.mock('@/lib/security/ratelimit', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/security/ratelimit')>();
+  return {
+    ...actual,
+    rateLimitAdmin: vi.fn().mockResolvedValue({ success: true, limit: 5, remaining: 4, reset: Date.now() + 60000 }),
+    rateLimitPortal: vi.fn().mockResolvedValue({ success: true, limit: 30, remaining: 29, reset: Date.now() + 60000 }),
+    rateLimitAuthCallback: vi.fn().mockResolvedValue({ success: true, limit: 10, remaining: 9, reset: Date.now() + 60000 }),
+  };
+});
 
 // Mock Admin Session verification
 const mockValidateAdminSession = vi.fn();

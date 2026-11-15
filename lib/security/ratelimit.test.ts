@@ -14,6 +14,16 @@ import {
   rateLimitWhatsAppVerification,
   rateLimitPortalTokenCreation,
   rateLimitWaba,
+  createRateLimitResponse,
+  checkDualRateLimit,
+  rateLimitAuthCallback,
+  rateLimitRemindersDual,
+  rateLimitInvoicesDual,
+  rateLimitCheckoutDual,
+  rateLimitPrivacyDual,
+  rateLimitStandardCrudDual,
+  rateLimitStaticRead,
+  extractClientIpFromHeaders,
   getRateLimiterHealth,
   setTestRedisClient,
   resetMemoryRateLimiter,
@@ -269,6 +279,187 @@ describe('Fintech Distributed Rate Limiting & Fail-Closed Protection', () => {
       expect(health.host).toBe('us1-delicate-fox-12345.upstash.io');
       // Must NEVER reveal token
       expect(JSON.stringify(health)).not.toContain('SUPER_SECRET_TOKEN_DO_NOT_LEAK');
+    });
+  });
+
+  describe('HTTP 429 Response Builder & IP Extraction', () => {
+    it('builds standard HTTP 429 response with json body and rate-limit headers', async () => {
+      const rateLimitResult = {
+        success: false,
+        limit: 10,
+        remaining: 0,
+        reset: Math.floor(Date.now() / 1000) + 45,
+      };
+
+      const response = createRateLimitResponse(rateLimitResult, 'Custom rate limit error message.');
+      expect(response.status).toBe(429);
+      expect(response.headers.get('Retry-After')).toBeDefined();
+      expect(response.headers.get('X-RateLimit-Limit')).toBe('10');
+      expect(response.headers.get('X-RateLimit-Remaining')).toBe('0');
+      expect(response.headers.get('X-RateLimit-Reset')).toBe(String(rateLimitResult.reset));
+
+      const body = await response.json();
+      expect(body.error).toBe('Too Many Requests');
+      expect(body.message).toBe('Custom rate limit error message.');
+      expect(body.retryAfterSeconds).toBeGreaterThan(0);
+    });
+
+    it('extracts client IP prioritizing x-real-ip then x-forwarded-for first hop', () => {
+      const headersWithBoth = new Headers({
+        'x-real-ip': '203.0.113.50',
+        'x-forwarded-for': '198.51.100.1, 10.0.0.1',
+      });
+      expect(extractClientIpFromHeaders(headersWithBoth)).toBe('203.0.113.50');
+
+      const headersWithForwardedOnly = new Headers({
+        'x-forwarded-for': '198.51.100.99, 10.0.0.1',
+      });
+      expect(extractClientIpFromHeaders(headersWithForwardedOnly)).toBe('198.51.100.99');
+
+      const headersEmpty = new Headers();
+      expect(extractClientIpFromHeaders(headersEmpty)).toBe('127.0.0.1');
+    });
+  });
+
+  describe('Dual Rate Limiter (Per-User & Per-IP Enforcement)', () => {
+    it('enforces IP limit when user is within quota', async () => {
+      const clientIp = '198.51.100.77';
+      // IP limit 2, user limit 10
+      const res1 = await checkDualRateLimit({
+        userId: 'user_x',
+        clientIp,
+        userLimit: 10,
+        ipLimit: 2,
+        windowSeconds: 60,
+        endpoint: 'test_dual',
+      });
+      expect(res1.success).toBe(true);
+
+      const res2 = await checkDualRateLimit({
+        userId: 'user_y', // different user, same IP
+        clientIp,
+        userLimit: 10,
+        ipLimit: 2,
+        windowSeconds: 60,
+        endpoint: 'test_dual',
+      });
+      expect(res2.success).toBe(true);
+
+      // Third request from same IP should be blocked on IP scope
+      const res3 = await checkDualRateLimit({
+        userId: 'user_z',
+        clientIp,
+        userLimit: 10,
+        ipLimit: 2,
+        windowSeconds: 60,
+        endpoint: 'test_dual',
+      });
+      expect(res3.success).toBe(false);
+      expect(res3.exceededScope).toBe('ip');
+    });
+
+    it('enforces User limit when IP is within quota', async () => {
+      const userId = 'creator_ab';
+      // User limit 2, IP limit 10
+      const res1 = await checkDualRateLimit({
+        userId,
+        clientIp: '198.51.100.10',
+        userLimit: 2,
+        ipLimit: 10,
+        windowSeconds: 60,
+        endpoint: 'test_user_dual',
+      });
+      expect(res1.success).toBe(true);
+
+      const res2 = await checkDualRateLimit({
+        userId,
+        clientIp: '198.51.100.20', // different IP, same user
+        userLimit: 2,
+        ipLimit: 10,
+        windowSeconds: 60,
+        endpoint: 'test_user_dual',
+      });
+      expect(res2.success).toBe(true);
+
+      // Third request from same user should be blocked on user scope
+      const res3 = await checkDualRateLimit({
+        userId,
+        clientIp: '198.51.100.30',
+        userLimit: 2,
+        ipLimit: 10,
+        windowSeconds: 60,
+        endpoint: 'test_user_dual',
+      });
+      expect(res3.success).toBe(false);
+      expect(res3.exceededScope).toBe('user');
+    });
+
+    it('works for unauthenticated calls (IP-only)', async () => {
+      const clientIp = '198.51.100.88';
+      const res1 = await checkDualRateLimit({
+        clientIp,
+        ipLimit: 1,
+        windowSeconds: 60,
+        endpoint: 'unauth_dual',
+      });
+      expect(res1.success).toBe(true);
+
+      const res2 = await checkDualRateLimit({
+        clientIp,
+        ipLimit: 1,
+        windowSeconds: 60,
+        endpoint: 'unauth_dual',
+      });
+      expect(res2.success).toBe(false);
+      expect(res2.exceededScope).toBe('ip');
+    });
+  });
+
+  describe('Specialized Domain Dual Limiters', () => {
+    it('rateLimitAuthCallback enforces 10 req/min limit', async () => {
+      const ip = '192.0.2.1';
+      for (let i = 0; i < 10; i++) {
+        const r = await rateLimitAuthCallback(ip);
+        expect(r.success).toBe(true);
+      }
+      const blocked = await rateLimitAuthCallback(ip);
+      expect(blocked.success).toBe(false);
+    });
+
+    it('rateLimitRemindersDual enforces dual limits', async () => {
+      const res = await rateLimitRemindersDual('user_rem_1', '192.0.2.2');
+      expect(res.success).toBe(true);
+      expect(res.limit).toBe(10);
+    });
+
+    it('rateLimitInvoicesDual enforces dual limits', async () => {
+      const res = await rateLimitInvoicesDual('user_inv_1', '192.0.2.3');
+      expect(res.success).toBe(true);
+      expect(res.limit).toBe(15);
+    });
+
+    it('rateLimitCheckoutDual enforces dual limits', async () => {
+      const res = await rateLimitCheckoutDual('user_chk_1', '192.0.2.4');
+      expect(res.success).toBe(true);
+      expect(res.limit).toBe(10);
+    });
+
+    it('rateLimitPrivacyDual enforces dual limits', async () => {
+      const res = await rateLimitPrivacyDual('user_priv_1', '192.0.2.5');
+      expect(res.success).toBe(true);
+      expect(res.limit).toBe(2);
+    });
+
+    it('rateLimitStandardCrudDual enforces relaxed limits', async () => {
+      const res = await rateLimitStandardCrudDual('user_crud_1', '192.0.2.6', 'deals');
+      expect(res.success).toBe(true);
+      expect(res.limit).toBe(60);
+    });
+
+    it('rateLimitStaticRead enforces relaxed read limits', async () => {
+      const res = await rateLimitStaticRead('192.0.2.7', 'security_txt');
+      expect(res.success).toBe(true);
+      expect(res.limit).toBe(60);
     });
   });
 });

@@ -59,6 +59,7 @@ export async function POST(request: NextRequest) {
 
     if (result.rateLimited) {
       responseHeaders['Retry-After'] = String(result.retryAfterSeconds ?? 60);
+      responseHeaders['X-RateLimit-Remaining'] = '0';
     }
 
     return NextResponse.json(result, { status, headers: responseHeaders });

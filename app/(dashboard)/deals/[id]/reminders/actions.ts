@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import {
@@ -11,7 +12,10 @@ import {
 } from '@/lib/reminder-engine';
 import { sendReminderEmail } from '@/lib/resend';
 import { decrypt, safeDecryptBankDetails } from '@/lib/security/encryption';
-import { rateLimitReminders } from '@/lib/security/ratelimit';
+import {
+  rateLimitRemindersDual,
+  extractClientIpFromHeaders,
+} from '@/lib/security/ratelimit';
 import { canAccessWhatsAppBusinessReminders, PRICING_PLANS, normalizePlanId } from '@/lib/plans';
 import {
   sendWabaTemplateMessage,
@@ -43,8 +47,10 @@ export async function sendManualReminderAction(
     return { error: 'Authentication required. Please log in.' };
   }
 
-  // Rate Limiting on Follow-up Dispatches
-  const rateLimit = await rateLimitReminders(user.id);
+  // Dual Rate Limiting on Follow-up Dispatches (Per-User: 10/min, Per-IP: 20/min)
+  const headerList = await headers();
+  const clientIp = extractClientIpFromHeaders(headerList);
+  const rateLimit = await rateLimitRemindersDual(user.id, clientIp);
   if (!rateLimit.success) {
     return {
       error: 'Reminder dispatch limit reached. Please wait a minute before triggering more follow-ups.',
@@ -202,8 +208,10 @@ export async function sendManualWhatsAppReminderAction(
     return { error: 'Authentication required. Please log in.' };
   }
 
-  // 1. Rate Limiting
-  const rateLimit = await rateLimitReminders(user.id);
+  // 1. Dual Rate Limiting on Follow-up Dispatches (Per-User: 10/min, Per-IP: 20/min)
+  const headerList = await headers();
+  const clientIp = extractClientIpFromHeaders(headerList);
+  const rateLimit = await rateLimitRemindersDual(user.id, clientIp);
   if (!rateLimit.success) {
     return {
       error: 'Reminder dispatch limit reached. Please wait a minute before triggering more follow-ups.',

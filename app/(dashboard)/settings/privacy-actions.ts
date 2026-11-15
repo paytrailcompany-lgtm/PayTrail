@@ -1,11 +1,16 @@
 'use server';
 
+import { headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
 import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import { safeDecryptPan, safeDecryptGstin, safeDecryptBankDetails } from '@/lib/security/encryption';
 import { logAuditEvent } from '@/lib/audit';
 import { logger } from '@/lib/logger';
+import {
+  rateLimitPrivacyDual,
+  extractClientIpFromHeaders,
+} from '@/lib/security/ratelimit';
 
 export interface ExportDataResult {
   success: boolean;
@@ -27,6 +32,17 @@ export async function exportUserDataAction(): Promise<ExportDataResult> {
 
   if (!user) {
     return { success: false, error: 'Authentication required.' };
+  }
+
+  // Dual Rate Limiting on User Data Export (Per-User: 2/hr, Per-IP: 5/hr)
+  const headerList = await headers();
+  const clientIp = extractClientIpFromHeaders(headerList);
+  const rl = await rateLimitPrivacyDual(user.id, clientIp);
+  if (!rl.success) {
+    return {
+      success: false,
+      error: 'Data export limit reached. Please wait before exporting your data again.',
+    };
   }
 
   try {
@@ -163,6 +179,17 @@ export async function deleteAccountAction(confirmationText: string): Promise<Del
 
   if (!user) {
     return { success: false, error: 'Authentication required.' };
+  }
+
+  // Dual Rate Limiting on Account Closure (Per-User: 2/hr, Per-IP: 5/hr)
+  const headerList = await headers();
+  const clientIp = extractClientIpFromHeaders(headerList);
+  const rl = await rateLimitPrivacyDual(user.id, clientIp);
+  if (!rl.success) {
+    return {
+      success: false,
+      error: 'Account closure request limit reached. Please wait before trying again.',
+    };
   }
 
   try {
