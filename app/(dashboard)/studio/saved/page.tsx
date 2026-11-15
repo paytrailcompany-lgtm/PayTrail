@@ -17,7 +17,7 @@ export default async function SavedPage() {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect('/auth/login?redirect=/studio/saved');
+    redirect('/login?redirectTo=/studio/saved');
   }
 
   const { data: profile } = await supabase
