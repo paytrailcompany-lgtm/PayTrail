@@ -193,7 +193,9 @@ export async function updateSession(request: NextRequest) {
     const clientIp = extractClientIpFromHeaders(request.headers);
     const rl = await rateLimitAuthCallback(clientIp);
     if (!rl.success) {
-      return withCsp(createRateLimitResponse(rl, 'Too many authentication attempts. Please wait a minute before trying again.'));
+      const loginUrl = new URL('/login', request.url);
+      loginUrl.searchParams.set('error', 'rate_limited');
+      return withCsp(NextResponse.redirect(loginUrl));
     }
     return withCsp(supabaseResponse);
   }

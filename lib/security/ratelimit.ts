@@ -592,7 +592,7 @@ export async function checkDualRateLimit(
  * 10 requests per 60 seconds per IP
  */
 export async function rateLimitAuthCallback(ip: string): Promise<RateLimitResult> {
-  return checkRateLimit(`auth:callback:${ip}`, 10, 60, { isSensitive: true });
+  return checkRateLimit(`auth_cb:${ip}`, 10, 60, { isSensitive: false });
 }
 
 /**

@@ -1,6 +1,8 @@
 'use client';
 
 import * as React from 'react';
+import { Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useActionState } from 'react';
@@ -13,6 +15,28 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { GoogleSignInButton } from '@/components/auth/google-button';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { ArrowRight, ShieldCheck, Loader2 } from 'lucide-react';
+
+function AuthErrorBanner() {
+  const searchParams = useSearchParams();
+  const error = searchParams.get('error');
+
+  if (!error) return null;
+
+  let message = 'An unexpected error occurred during sign in. Please try again.';
+  if (error === 'rate_limited') {
+    message = 'Too many authentication attempts. Please wait a minute before trying again.';
+  } else if (error === 'auth_callback_failed' || error === 'oauth_error') {
+    message = 'Could not verify your sign-in with Google. Please try again or use your email.';
+  } else if (error === 'invalid_callback_params') {
+    message = 'Invalid authentication response received. Please try signing in again.';
+  }
+
+  return (
+    <Alert variant="destructive" className="py-2.5">
+      <AlertDescription className="text-sm">{message}</AlertDescription>
+    </Alert>
+  );
+}
 
 export default function LoginPage() {
   const [state, formAction, isPending] = useActionState(loginAction, null);
@@ -60,6 +84,10 @@ export default function LoginPage() {
                 </AlertDescription>
               </Alert>
             )}
+
+            <Suspense fallback={null}>
+              <AuthErrorBanner />
+            </Suspense>
 
             {state?.error && (
               <Alert variant="destructive" className="py-2.5">
