@@ -90,8 +90,13 @@ describe('Fintech Distributed Rate Limiting & Fail-Closed Protection', () => {
   describe('Production Fail-Closed Architecture', () => {
     beforeEach(() => {
       (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
+      (process.env as Record<string, string | undefined>).UPSTASH_FAIL_CLOSED = 'true';
       delete process.env.UPSTASH_REDIS_REST_URL;
       delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    });
+
+    afterEach(() => {
+      delete process.env.UPSTASH_FAIL_CLOSED;
     });
 
     it('identifies all sensitive business endpoints correctly', () => {
@@ -242,8 +247,23 @@ describe('Fintech Distributed Rate Limiting & Fail-Closed Protection', () => {
   });
 
   describe('Health Check & Telemetry', () => {
-    it('reports unconfigured and fail-closed state when Upstash variables are missing in production', () => {
+    it('reports unconfigured and fallback state when Upstash variables are missing in production', () => {
       (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
+      delete process.env.UPSTASH_REDIS_REST_URL;
+      delete process.env.UPSTASH_REDIS_REST_TOKEN;
+      delete process.env.UPSTASH_FAIL_CLOSED;
+
+      const health = getRateLimiterHealth();
+      expect(health.status).toBe('fallback_production');
+      expect(health.isConfigured).toBe(false);
+      expect(health.isProduction).toBe(true);
+      expect(health.isFailClosedActive).toBe(false);
+      expect(health.host).toBeUndefined();
+    });
+
+    it('reports misconfigured_production and fail-closed when UPSTASH_FAIL_CLOSED is true', () => {
+      (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
+      (process.env as Record<string, string | undefined>).UPSTASH_FAIL_CLOSED = 'true';
       delete process.env.UPSTASH_REDIS_REST_URL;
       delete process.env.UPSTASH_REDIS_REST_TOKEN;
 
@@ -252,7 +272,7 @@ describe('Fintech Distributed Rate Limiting & Fail-Closed Protection', () => {
       expect(health.isConfigured).toBe(false);
       expect(health.isProduction).toBe(true);
       expect(health.isFailClosedActive).toBe(true);
-      expect(health.host).toBeUndefined();
+      delete process.env.UPSTASH_FAIL_CLOSED;
     });
 
     it('reports fallback_memory in development mode', () => {

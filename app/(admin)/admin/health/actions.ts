@@ -56,14 +56,16 @@ export async function getSystemHealthMetrics(): Promise<SystemHealthData> {
   const redisStatus: 'operational' | 'fallback_memory' | 'outage' =
     rateLimiterHealth.status === 'operational'
       ? 'operational'
-      : rateLimiterHealth.isProduction
+      : rateLimiterHealth.isFailClosedActive
       ? 'outage'
       : 'fallback_memory';
 
   const redisLatencyText = rateLimiterHealth.isConfigured
     ? `Connected (${rateLimiterHealth.host})`
-    : rateLimiterHealth.isProduction
+    : rateLimiterHealth.isFailClosedActive
     ? 'FAIL-CLOSED (Missing Upstash in Prod)'
+    : rateLimiterHealth.isProduction
+    ? 'In-Memory Fallback (Production)'
     : 'In-Memory Fallback (Dev Only)';
 
   const memoryUsage = process.memoryUsage();

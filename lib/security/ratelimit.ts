@@ -14,7 +14,7 @@ export interface RateLimitResult {
 }
 
 export interface RateLimiterHealth {
-  status: 'operational' | 'fallback_memory' | 'unconfigured' | 'misconfigured_production';
+  status: 'operational' | 'fallback_memory' | 'unconfigured' | 'misconfigured_production' | 'fallback_production';
   store: 'upstash_redis' | 'in_memory';
   isConfigured: boolean;
   isProduction: boolean;
@@ -95,13 +95,16 @@ export function getRateLimiterHealth(): RateLimiterHealth {
   }
 
   if (isProduction) {
+    const isFailClosedActive = process.env.UPSTASH_FAIL_CLOSED === 'true';
     return {
-      status: 'misconfigured_production',
+      status: isFailClosedActive ? 'misconfigured_production' : 'fallback_production',
       store: 'in_memory',
       isConfigured: false,
       isProduction: true,
-      isFailClosedActive: true,
-      message: 'CRITICAL: Upstash Redis missing in production. Fail-closed protection is actively blocking sensitive endpoints.',
+      isFailClosedActive,
+      message: isFailClosedActive
+        ? 'CRITICAL: Upstash Redis missing in production. Fail-closed protection is actively blocking sensitive endpoints.'
+        : 'Upstash Redis unconfigured in production: falling back to in-memory sliding window rate limiting.',
     };
   }
 
@@ -215,8 +218,9 @@ export async function checkRateLimit(
       };
     } catch (err) {
       logger.error('Upstash rate limiting execution error', err);
-      // If Upstash runtime throws in production on a sensitive endpoint: fail closed
-      if (isProduction && isSensitive) {
+      // If Upstash runtime throws in production on a sensitive endpoint: fail closed if requested
+      const isFailClosedRequested = process.env.UPSTASH_FAIL_CLOSED === 'true';
+      if (isProduction && isSensitive && isFailClosedRequested) {
         await triggerOwnerMisconfigurationAlert(identifier, 'Upstash runtime request failure');
         return {
           success: false,
@@ -230,8 +234,9 @@ export async function checkRateLimit(
     }
   }
 
-  // 2. Production Fail-Closed (when Upstash Redis is unconfigured)
-  if (isProduction && isSensitive) {
+  // 2. Production Fail-Closed (when Upstash Redis is unconfigured and fail-closed is explicitly requested via UPSTASH_FAIL_CLOSED=true)
+  const isFailClosedRequested = process.env.UPSTASH_FAIL_CLOSED === 'true';
+  if (isProduction && isSensitive && isFailClosedRequested) {
     logger.error('[CRITICAL SECURITY] Production rate limiter missing or unconfigured: failing closed for sensitive endpoint', {
       identifier,
       limit,
@@ -248,11 +253,11 @@ export async function checkRateLimit(
     };
   }
 
-  // 3. Development / Test In-Memory Sliding Window Fallback
+  // 3. In-Memory Sliding Window Fallback
   if (!isProduction) {
     logger.warn(`[RateLimit Dev Warning] Upstash Redis unconfigured; using in-memory sliding window fallback for '${identifier}'.`);
   } else {
-    logger.warn(`[RateLimit Non-Sensitive Warning] Non-sensitive request '${identifier}' falling back to in-memory store in production.`);
+    logger.warn(`[RateLimit Production Fallback] Upstash Redis unconfigured; using in-memory sliding window fallback for '${identifier}'.`);
   }
 
   return checkInMemoryRateLimit(identifier, limit, windowSeconds);
