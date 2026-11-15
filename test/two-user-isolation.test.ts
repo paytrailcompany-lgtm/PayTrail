@@ -94,7 +94,11 @@ import { signupAction, requestPasswordResetAction } from '@/app/(auth)/actions';
 import { exitViewAsSessionAction } from '@/app/(admin)/admin/users/actions';
 import { createBrandAction, updateContactAction } from '@/app/(dashboard)/brands/actions';
 import { saveDealMilestonesAction } from '@/app/(dashboard)/deals/[id]/milestones/actions';
-import { recordPaymentAction } from '@/app/(dashboard)/deals/[id]/payments/actions';
+import {
+  recordPaymentAction,
+  resolveDisputeAction,
+  markMilestoneDisputedAction,
+} from '@/app/(dashboard)/deals/[id]/payments/actions';
 import { sendManualReminderAction } from '@/app/(dashboard)/deals/[id]/reminders/actions';
 import { completeOnboardingAction } from '@/app/(dashboard)/onboarding/actions';
 import { updateProfileSettingsAction, revealSensitiveFieldAction } from '@/app/(dashboard)/settings/actions';
@@ -229,5 +233,33 @@ describe('Phase 2 Group B: Auth, Admin Lockdown, View-As, & Isolation Verificati
     expect(src).toContain(".eq('created_by', userId)");
     expect(src).toContain(".is('created_by', null)");
     expect(src).not.toContain('fallbackBrand');
+  });
+
+  it('rejects cross-tenant dispute resolution in resolveDisputeAction and markMilestoneDisputedAction', async () => {
+    mockGetUser.mockResolvedValueOnce({
+      data: { user: { id: USER_A } },
+      error: null,
+    });
+
+    const foreignDealId = '33333333-3333-4333-8333-333333333333';
+    const foreignMilestoneId = '44444444-4444-4444-8444-444444444444';
+
+    // When deal query returns null for User A
+    const res = await resolveDisputeAction(foreignMilestoneId, foreignDealId);
+    expect(res.error).toBe('Deal not found or unauthorized.');
+    expect(res.success).toBeUndefined();
+
+    // Dispute marking on non-owned deal
+    mockGetUser.mockResolvedValueOnce({
+      data: { user: { id: USER_A } },
+      error: null,
+    });
+    const fd = new FormData();
+    fd.set('dealId', foreignDealId);
+    fd.set('milestoneId', foreignMilestoneId);
+    fd.set('reason', 'Payment not received on time');
+
+    const disputeRes = await markMilestoneDisputedAction(fd);
+    expect(disputeRes.error).toBe('Deal not found or unauthorized.');
   });
 });

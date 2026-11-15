@@ -257,7 +257,19 @@ export async function resolveDisputeAction(
     return { error: 'Your session has expired. Please sign in again.' };
   }
 
-  // 1. Verify ownership & get milestone
+  // 1. Verify deal ownership
+  const { data: deal } = await supabase
+    .from('deals')
+    .select('id, user_id')
+    .eq('id', cleanDealId)
+    .eq('user_id', user.id)
+    .single();
+
+  if (!deal) {
+    return { error: 'Deal not found or unauthorized.' };
+  }
+
+  // 2. Fetch milestone verifying ownership
   const { data: milestone } = await supabase
     .from('milestones')
     .select('id, amount_paise, paid_amount_paise, due_date, status')
@@ -286,9 +298,10 @@ export async function resolveDisputeAction(
       status: restoredMilestoneStatus,
       updated_at: new Date().toISOString(),
     })
-    .eq('id', cleanMilestoneId);
+    .eq('id', cleanMilestoneId)
+    .eq('deal_id', cleanDealId);
 
-  // 2. Re-derive deal status
+  // 3. Re-derive deal status
   const { data: allMilestones } = await supabase
     .from('milestones')
     .select('id, amount_paise, paid_amount_paise, due_date, status')
@@ -311,7 +324,8 @@ export async function resolveDisputeAction(
         status: newDealStatus,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', cleanDealId);
+      .eq('id', cleanDealId)
+      .eq('user_id', user.id);
   }
 
   revalidatePath('/deals');
