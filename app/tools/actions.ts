@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { checkRateLimit } from '@/lib/security/ratelimit';
+import { createSafeActionError } from '@/lib/security/safe-errors';
 import { PRICING_PLANS, normalizePlanId } from '@/lib/plans';
 import { rupeesToPaise } from '@/lib/utils';
 
@@ -309,9 +310,11 @@ export async function saveToolInvoiceAsDealAction(
     });
 
   if (invoiceError) {
-    return {
-      error: `Failed to save invoice record: ${invoiceError.message}`,
-    };
+    return createSafeActionError(
+      'saveInvoiceFromToolAction',
+      invoiceError,
+      'Failed to save invoice record. Please try again.'
+    );
   }
 
   revalidatePath('/deals');

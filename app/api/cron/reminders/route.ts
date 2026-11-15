@@ -105,8 +105,9 @@ async function handleCronRun(request: NextRequest) {
       .not('status', 'in', '("paid","disputed")');
 
     if (milestonesError) {
+      logger.error('Database error querying milestones in reminder cron', milestonesError);
       return NextResponse.json(
-        { error: `Database error querying milestones: ${milestonesError.message}` },
+        { error: 'Internal cron error querying milestones' },
         { status: 500 }
       );
     }

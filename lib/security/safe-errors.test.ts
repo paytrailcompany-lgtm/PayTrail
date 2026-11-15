@@ -68,4 +68,27 @@ describe('Safe Error Utility (safe-errors.ts)', () => {
     expect(logger.error).toHaveBeenCalled();
     expect(Sentry.captureMessage).toHaveBeenCalled();
   });
+
+  it('guarantees zero stack trace, SQL query, or file path leakage across database error shapes', () => {
+    const complexDbError = {
+      message: 'syntax error at or near "SELECT" at /var/app/db/query.ts:42',
+      code: '42601',
+      details: 'Key (deal_id)=(d5e9b8a0-1234-5678-90ab-cdef12345678) already exists in table "deals"',
+      hint: 'Check table public.deals schema definition',
+    };
+
+    const result = createSafeActionError('queryDeals', complexDbError, 'Unable to load deal data.');
+
+    expect(result.success).toBe(false);
+    expect(result.refId).toMatch(/^ref_[0-9a-f]{12}$/);
+    expect(result.error).toBe(`Unable to load deal data. (Reference: ${result.refId})`);
+
+    // Verify all leaked internal strings are absent from user-facing output
+    expect(result.error).not.toContain('syntax error');
+    expect(result.error).not.toContain('SELECT');
+    expect(result.error).not.toContain('/var/app/db');
+    expect(result.error).not.toContain('42601');
+    expect(result.error).not.toContain('d5e9b8a0');
+    expect(result.error).not.toContain('public.deals');
+  });
 });

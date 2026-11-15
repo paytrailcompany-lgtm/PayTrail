@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { logger } from '@/lib/logger';
 import { BrandList } from '@/components/brands/brand-list';
 import type { BrandData } from '@/components/brands/brand-card';
 import { Sparkles, ShieldCheck } from 'lucide-react';
@@ -26,6 +27,10 @@ export default async function BrandsPage() {
     .from('brands')
     .select('*')
     .order('name', { ascending: true });
+
+  if (brandsError) {
+    logger.error('Failed to load brand directory in brands page', brandsError, { userId: user.id });
+  }
 
   // 2. Fetch creator's contacts to calculate contactCount and hasFinanceContact
   const { data: contacts } = await supabase
@@ -88,7 +93,7 @@ export default async function BrandsPage() {
 
       {brandsError ? (
         <div className="p-4 rounded-xl bg-destructive/10 border-2 border-destructive text-xs text-destructive font-medium">
-          Failed to load brand directory: {brandsError.message}
+          Unable to load brand directory. Please refresh the page or try again in a moment.
         </div>
       ) : (
         <BrandList initialBrands={enrichedBrands} currentUserId={user.id} />

@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import { sanitizeAvatarUrl } from '@/lib/security/sanitize';
+import { createSafeActionError } from '@/lib/security/safe-errors';
 import {
   getPaidSettingsSchema,
   validateHandleString,
@@ -138,9 +139,11 @@ export async function updateGetPaidSettingsAction(
     );
 
   if (upsertError) {
-    return {
-      error: `Failed to save Get Paid page settings: ${upsertError.message}`,
-    };
+    return createSafeActionError(
+      'saveGetPaidSettingsAction',
+      upsertError,
+      'Failed to save Get Paid page settings. Please try again.'
+    );
   }
 
   revalidatePath('/settings');

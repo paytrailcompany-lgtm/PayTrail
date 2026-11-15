@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { logger } from '@/lib/logger';
 import { DealList } from '@/components/deals/deal-list';
 import type { DealItemData } from '@/components/deals/deal-card';
 
@@ -43,10 +44,11 @@ export default async function DealsPage() {
     .order('created_at', { ascending: false });
 
   if (error) {
+    logger.error('Failed to load deals in deals page', error, { userId: user.id });
     return (
       <div className="max-w-7xl mx-auto px-4 py-8">
-        <div className="p-4 rounded-lg bg-red-50 text-red-600 text-xs">
-          Failed to load deals: {error.message}
+        <div className="p-4 rounded-xl bg-destructive/10 border-2 border-destructive text-xs text-destructive font-medium">
+          Unable to load brand deals. Please refresh the page or try again in a moment.
         </div>
       </div>
     );
