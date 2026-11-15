@@ -292,7 +292,7 @@ export async function sendReminderEmail(
   params: EmailReminderParams
 ): Promise<EmailSendResult> {
   const apiKey = process.env.RESEND_API_KEY;
-  const fromEmail = process.env.RESEND_FROM_EMAIL || 'PayTrail <onboarding@resend.dev>';
+  const fromEmail = process.env.RESEND_FROM_EMAIL || 'PayTrail Reminders <billing@notifications.paytrail.online>';
 
   const emailContent = buildReminderEmailHtml(params);
 

@@ -98,10 +98,29 @@ describe('Common Server-Side Strict Validation Schemas', () => {
   });
 
   describe('authCallbackQuerySchema (Strict)', () => {
-    it('accepts valid query parameters', () => {
+    it('accepts valid query parameters for OAuth code exchange', () => {
       const res = authCallbackQuerySchema.safeParse({
         code: 'valid-auth-code',
+        state: 'csrf-state-token',
         next: '/dashboard/invoices',
+      });
+      expect(res.success).toBe(true);
+    });
+
+    it('accepts valid query parameters for OAuth error response', () => {
+      const res = authCallbackQuerySchema.safeParse({
+        error: 'access_denied',
+        error_code: '403',
+        error_description: 'User cancelled OAuth flow',
+      });
+      expect(res.success).toBe(true);
+    });
+
+    it('accepts valid query parameters for Supabase email OTP verification', () => {
+      const res = authCallbackQuerySchema.safeParse({
+        token_hash: 'pkce-token-hash-12345',
+        type: 'signup',
+        next: '/dashboard',
       });
       expect(res.success).toBe(true);
     });

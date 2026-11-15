@@ -29,6 +29,8 @@ function AuthErrorBanner() {
     message = 'Could not verify your sign-in with Google. Please try again or use your email.';
   } else if (error === 'invalid_callback_params') {
     message = 'Invalid authentication response received. Please try signing in again.';
+  } else if (error === 'access_denied') {
+    message = 'Sign in was cancelled. Please try again when you are ready.';
   }
 
   return (

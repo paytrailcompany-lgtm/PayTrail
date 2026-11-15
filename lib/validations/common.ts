@@ -52,7 +52,11 @@ export const authCallbackQuerySchema = z
     code: z.string().trim().min(1).max(512).optional(),
     next: z.string().trim().max(1024).optional(),
     error: z.string().trim().max(256).optional(),
+    error_code: z.string().trim().max(128).optional(),
     error_description: z.string().trim().max(1024).optional(),
+    state: z.string().trim().max(512).optional(),
+    token_hash: z.string().trim().min(1).max(512).optional(),
+    type: z.enum(['signup', 'recovery', 'invite', 'magiclink', 'email_change', 'email']).optional(),
   })
   .strict();
 
