@@ -1,6 +1,7 @@
 import 'server-only';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
+import { cache } from 'react';
 import type { Database } from '@/lib/types/database';
 
 export async function createClient() {
@@ -32,4 +33,38 @@ export async function createClient() {
     },
   });
 }
+
+/**
+ * Deduplicated per-request authenticated user lookup.
+ * Wrapped in React.cache() to eliminate redundant auth roundtrips between layout and page components.
+ */
+export const getAuthenticatedUser = cache(async () => {
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+
+  if (error || !user) {
+    return null;
+  }
+  return user;
+});
+
+/**
+ * Deduplicated per-request creator profile lookup.
+ * Wrapped in React.cache() to prevent duplicate database queries across layout and dashboard components.
+ */
+export const getAuthenticatedProfile = cache(async (userId: string) => {
+  if (!userId) return null;
+  const supabase = await createClient();
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('id', userId)
+    .single();
+
+  return profile;
+});
+
 

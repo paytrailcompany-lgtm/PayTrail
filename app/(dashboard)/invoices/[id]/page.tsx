@@ -1,5 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { getAuthenticatedUser, getAuthenticatedProfile, createClient } from '@/lib/supabase/server';
 import { uuidSchema } from '@/lib/validations/common';
 import {
   InvoiceView,
@@ -42,14 +42,19 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
   }
   const cleanId = idValidation.data;
 
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthenticatedUser();
 
   if (!user) {
     redirect('/login');
+  }
+
+  const [supabase, profile] = await Promise.all([
+    createClient(),
+    getAuthenticatedProfile(user.id),
+  ]);
+
+  if (!profile) {
+    notFound();
   }
 
   // 1. Fetch invoice
@@ -61,17 +66,6 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
     .single();
 
   if (invoiceError || !invoice) {
-    notFound();
-  }
-
-  // 2. Fetch creator profile
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', user.id)
-    .single();
-
-  if (!profile) {
     notFound();
   }
 

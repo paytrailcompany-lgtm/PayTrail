@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { getAuthenticatedUser, getAuthenticatedProfile } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
 import { Navbar } from '@/components/shared/navbar';
 import { MobileBottomNav } from '@/components/shared/mobile-bottom-nav';
@@ -11,11 +11,7 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthenticatedUser();
 
   if (!user) {
     redirect('/login');
@@ -27,15 +23,18 @@ export default async function DashboardLayout({
     viewAsData = null;
   }
 
-  // If in View-As mode, load target creator profile using service client
+  // If in View-As mode, load target creator profile using service client; otherwise load from cached profile
   const activeUserId = viewAsData ? viewAsData.target_user_id : user.id;
-  const dbClient = viewAsData ? createServiceClient() : supabase;
 
-  const { data: profile } = await dbClient
-    .from('profiles')
-    .select('full_name, business_name, handle, plan, onboarding_completed')
-    .eq('id', activeUserId)
-    .single();
+  const profile = viewAsData
+    ? (
+        await createServiceClient()
+          .from('profiles')
+          .select('*')
+          .eq('id', activeUserId)
+          .single()
+      ).data
+    : await getAuthenticatedProfile(activeUserId);
 
   const remainingMinutes = getViewAsRemainingMinutes(viewAsData);
 

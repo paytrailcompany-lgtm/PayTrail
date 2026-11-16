@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { getAuthenticatedUser, createClient } from '@/lib/supabase/server';
 import { logger } from '@/lib/logger';
 import { BrandList } from '@/components/brands/brand-list';
 import type { BrandData } from '@/components/brands/brand-card';
@@ -12,31 +12,32 @@ export const metadata = {
 };
 
 export default async function BrandsPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthenticatedUser();
 
   if (!user) {
     redirect('/login');
   }
 
-  // 1. Fetch brands
-  const { data: brands, error: brandsError } = await supabase
-    .from('brands')
-    .select('*')
-    .order('name', { ascending: true });
+  const supabase = await createClient();
 
+  // Parallel fetch: brands directory and creator contacts
+  const [brandsRes, contactsRes] = await Promise.all([
+    supabase
+      .from('brands')
+      .select('*')
+      .order('name', { ascending: true }),
+    supabase
+      .from('contacts')
+      .select('id, brand_id, role')
+      .eq('user_id', user.id),
+  ]);
+
+  const { data: brands, error: brandsError } = brandsRes;
   if (brandsError) {
     logger.error('Failed to load brand directory in brands page', brandsError, { userId: user.id });
   }
 
-  // 2. Fetch creator's contacts to calculate contactCount and hasFinanceContact
-  const { data: contacts } = await supabase
-    .from('contacts')
-    .select('id, brand_id, role')
-    .eq('user_id', user.id);
+  const contacts = contactsRes.data;
 
   const contactMap: Record<string, { count: number; hasFinance: boolean }> = {};
 

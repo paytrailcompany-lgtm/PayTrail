@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { getAuthenticatedUser, getAuthenticatedProfile, createClient } from '@/lib/supabase/server';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -34,22 +34,14 @@ export const metadata = {
 };
 
 export default async function DashboardPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthenticatedUser();
 
   if (!user) {
     redirect('/login');
   }
 
-  // 1. Fetch user profile
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', user.id)
-    .single();
+  // 1. Fetch user profile (cached from layout)
+  const profile = await getAuthenticatedProfile(user.id);
 
   if (!profile || !profile.onboarding_completed) {
     redirect('/onboarding');
@@ -58,71 +50,69 @@ export default async function DashboardPage() {
   const today = new Date().toISOString().split('T')[0];
   const startOfMonth = getStartOfMonthString(today);
 
-  // 2. Fetch all user deals
-  const { data: dealsData } = await supabase
-    .from('deals')
-    .select(`
-      id,
-      brand_id,
-      campaign_name,
-      total_amount_paise,
-      currency,
-      payment_terms_days,
-      status,
-      deal_date,
-      brands (
+  // 2. Fetch all user deals (with joined brands and milestones), payments, and contacts concurrently in parallel
+  const supabase = await createClient();
+
+  const [dealsRes, paymentsRes, contactsRes] = await Promise.all([
+    supabase
+      .from('deals')
+      .select(`
         id,
-        name,
-        category
-      )
-    `)
-    .eq('user_id', user.id)
-    .order('created_at', { ascending: false });
+        brand_id,
+        campaign_name,
+        total_amount_paise,
+        currency,
+        payment_terms_days,
+        status,
+        deal_date,
+        brands (
+          id,
+          name,
+          category
+        ),
+        milestones (
+          id,
+          deal_id,
+          label,
+          custom_label,
+          amount_paise,
+          due_date,
+          status,
+          paid_amount_paise,
+          paid_at
+        )
+      `)
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false }),
 
-  const deals = (dealsData || []) as unknown as MetricDeal[];
-  const dealIds = deals.map((d) => d.id);
+    supabase
+      .from('payments')
+      .select('id, milestone_id, amount_paise, paid_on, method')
+      .eq('user_id', user.id)
+      .gte('paid_on', startOfMonth),
 
-  // 3. Fetch all milestones for these deals
-  let milestones: MetricMilestone[] = [];
-  let payments: MetricPayment[] = [];
-
-  if (dealIds.length > 0) {
-    const { data: milestonesData } = await supabase
-      .from('milestones')
-      .select('id, deal_id, label, custom_label, amount_paise, due_date, status, paid_amount_paise, paid_at')
-      .in('deal_id', dealIds)
-      .order('due_date', { ascending: true });
-
-    milestones = (milestonesData || []) as MetricMilestone[];
-
-    // 4. Fetch payments recorded this month
-    const milestoneIds = milestones.map((m) => m.id);
-    if (milestoneIds.length > 0) {
-      const { data: paymentsData } = await supabase
-        .from('payments')
-        .select('id, milestone_id, amount_paise, paid_on, method')
-        .in('milestone_id', milestoneIds)
-        .gte('paid_on', startOfMonth);
-
-      payments = (paymentsData || []) as MetricPayment[];
-    }
-  }
-
-  // 5. Fetch contacts for brands to determine missing contacts
-  const brandIds = Array.from(new Set(deals.map((d) => d.brand_id).filter(Boolean)));
-  let contacts: MetricContact[] = [];
-
-  if (brandIds.length > 0) {
-    const { data: contactsData } = await supabase
+    supabase
       .from('contacts')
       .select('id, user_id, brand_id, name, role, email')
-      .eq('user_id', user.id)
-      .in('brand_id', brandIds);
+      .eq('user_id', user.id),
+  ]);
 
-    contacts = (contactsData || []) as MetricContact[];
-  }
+  type RawDealWithMilestones = MetricDeal & {
+    milestones?: MetricMilestone[];
+  };
 
-  // 6. Compute live KPIs and Today action items
+  const rawDeals = (dealsRes.data || []) as unknown as RawDealWithMilestones[];
+  const deals: MetricDeal[] = rawDeals;
+
+  const milestones: MetricMilestone[] = rawDeals
+    .flatMap((d) => d.milestones || [])
+    .sort((a, b) => (a.due_date || '').localeCompare(b.due_date || ''));
+
+  const payments = (paymentsRes.data || []) as MetricPayment[];
+  const contacts = (contactsRes.data || []) as MetricContact[];
+  const brandIds = Array.from(new Set(deals.map((d) => d.brand_id).filter(Boolean)));
+
+  // 3. Compute live KPIs and Today action items
   const kpis = calculateDashboardKPIs({ milestones, payments, deals, today });
   const todayActionItems = deriveTodayActionItems({ deals, milestones, contacts, today });
 

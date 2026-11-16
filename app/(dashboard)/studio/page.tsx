@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/server';
+import { getAuthenticatedUser, getAuthenticatedProfile } from '@/lib/supabase/server';
 import {
   normalizePlanId,
   getStudioEntitlements,
@@ -33,16 +33,8 @@ function getTodaysHook() {
 }
 
 export default async function StudioHubPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('full_name, plan')
-    .eq('id', user?.id || '')
-    .single();
+  const user = await getAuthenticatedUser();
+  const profile = user ? await getAuthenticatedProfile(user.id) : null;
 
   const planId = normalizePlanId(profile?.plan);
   const entitlements = getStudioEntitlements(planId);

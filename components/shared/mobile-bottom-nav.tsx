@@ -110,6 +110,7 @@ export function MobileBottomNav({ user, profile }: MobileBottomNavProps) {
           {/* 1. Home */}
           <Link
             href="/dashboard"
+            prefetch={true}
             aria-label="Dashboard"
             className={cn(
               'flex flex-col items-center justify-center gap-1 h-full py-1 text-center touch-manipulation transition-colors select-none',
@@ -130,6 +131,7 @@ export function MobileBottomNav({ user, profile }: MobileBottomNavProps) {
           {/* 2. Deals */}
           <Link
             href="/deals"
+            prefetch={true}
             aria-label="Deals"
             className={cn(
               'flex flex-col items-center justify-center gap-1 h-full py-1 text-center touch-manipulation transition-colors select-none',
@@ -150,6 +152,7 @@ export function MobileBottomNav({ user, profile }: MobileBottomNavProps) {
           {/* 3. Invoices */}
           <Link
             href="/invoices"
+            prefetch={true}
             aria-label="Invoices"
             className={cn(
               'flex flex-col items-center justify-center gap-1 h-full py-1 text-center touch-manipulation transition-colors select-none',
@@ -170,6 +173,7 @@ export function MobileBottomNav({ user, profile }: MobileBottomNavProps) {
           {/* 4. Studio */}
           <Link
             href="/studio"
+            prefetch={true}
             aria-label="Viral Studio"
             className={cn(
               'flex flex-col items-center justify-center gap-1 h-full py-1 text-center touch-manipulation transition-colors select-none',

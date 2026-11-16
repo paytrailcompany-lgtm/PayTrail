@@ -47,18 +47,21 @@ export async function loginAction(
 
   const { email, password } = validation.data;
 
-  // Rate Limiting & Brute-Force Guard (Per-IP & Per-Account)
+  // Rate Limiting & Brute-Force Guard (Per-IP & Per-Account dispatched concurrently)
   const headerList = await headers();
   const clientIp = extractClientIp(headerList);
 
-  const ipLimit = await checkRateLimit(`auth:ip:${clientIp}`, 10, 60, { isSensitive: true });
+  const [ipLimit, rateLimit] = await Promise.all([
+    checkRateLimit(`auth:ip:${clientIp}`, 10, 60, { isSensitive: true }),
+    rateLimitAuth(`${clientIp}:${email.toLowerCase()}`),
+  ]);
+
   if (!ipLimit.success) {
     return {
       error: 'Too many authentication attempts from this network. Please wait 60 seconds before trying again.',
     };
   }
 
-  const rateLimit = await rateLimitAuth(`${clientIp}:${email.toLowerCase()}`);
   if (!rateLimit.success) {
     return {
       error: 'Too many authentication attempts. Please wait 60 seconds before trying again.',
@@ -86,28 +89,21 @@ export async function loginAction(
       email.trim().toLowerCase() === process.env.OWNER_EMAIL.trim().toLowerCase()
     );
 
-    if (isOwnerTarget) {
-      await sendSecurityAlert({
-        type: 'FAILED_LOGIN_SPIKE',
-        severity: 'HIGH',
-        source: 'auth_owner_password_attempt',
-        details: { target: 'owner_account' },
-        ip: clientIp,
-      });
-      // Progressive delay to choke automated brute-force attacks against owner credentials
-      await new Promise((resolve) => setTimeout(resolve, 1200));
-    } else {
-      await sendSecurityAlert({
-        type: 'FAILED_LOGIN_SPIKE',
-        severity: 'MEDIUM',
-        source: 'auth_password_login',
-        details: { emailAttempt: email.replace(/(?<=^.).*(?=@)/, '***') },
-        ip: clientIp,
-      });
-    }
+    // Asynchronous non-blocking security alert: never block user response
+    void sendSecurityAlert({
+      type: 'FAILED_LOGIN_SPIKE',
+      severity: isOwnerTarget ? 'HIGH' : 'MEDIUM',
+      source: isOwnerTarget ? 'auth_owner_password_attempt' : 'auth_password_login',
+      details: isOwnerTarget
+        ? { target: 'owner_account' }
+        : { emailAttempt: email.replace(/(?<=^.).*(?=@)/, '***') },
+      ip: clientIp,
+    }).catch(console.error);
 
-    // Generic error response: prevents account and email enumeration
-    return { error: 'Invalid email or password. Please check your credentials.' };
+    return {
+      error:
+        'Invalid email or password. If you originally registered with Google, please use the "Continue with Google" button above.',
+    };
   }
 
   if (data.user) {
@@ -118,14 +114,14 @@ export async function loginAction(
       };
     }
 
-    // Record login audit event
-    await logAuditEvent({
+    // Record login audit event asynchronously without blocking user navigation
+    void logAuditEvent({
       userId: data.user.id,
       action: 'login',
       entityType: 'auth',
       entityId: data.user.id,
       metadata: { method: 'password' },
-    });
+    }).catch(console.error);
 
     // Check if onboarding is completed
     const { data: profile } = await supabase

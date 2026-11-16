@@ -98,7 +98,6 @@ export function DealForm({ brands, deal, defaultBrandId }: DealFormProps) {
         setFieldErrors(result.fieldErrors);
       }
     } else {
-      router.refresh();
       if (isEditing) {
         router.push(`/deals/${deal.id}`);
       } else if (result.dealId) {

@@ -1,5 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { getAuthenticatedUser, createClient } from '@/lib/supabase/server';
 import { uuidSchema } from '@/lib/validations/common';
 import { DealDetailHeader } from '@/components/deals/deal-detail-header';
 import { MilestoneSplitter, type MilestoneItemData } from '@/components/deals/milestone-splitter';
@@ -34,98 +34,102 @@ export default async function DealDetailPage({ params }: PageProps) {
   }
   const cleanId = idValidation.data;
 
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthenticatedUser();
 
   if (!user) {
     redirect('/login');
   }
 
-  // 1. Fetch deal details with brand
-  const { data: deal, error: dealError } = await supabase
-    .from('deals')
-    .select(`
-      id,
-      brand_id,
-      campaign_name,
-      deliverables,
-      total_amount_paise,
-      currency,
-      payment_terms_days,
-      status,
-      deal_date,
-      notes,
-      brands (
-        id,
-        name,
-        category,
-        website
-      )
-    `)
-    .eq('id', cleanId)
-    .eq('user_id', user.id)
-    .single();
+  const supabase = await createClient();
 
-  if (dealError || !deal) {
+  // 1. Parallel fetch deal details and its milestones
+  const [dealRes, milestonesRes] = await Promise.all([
+    supabase
+      .from('deals')
+      .select(`
+        id,
+        brand_id,
+        campaign_name,
+        deliverables,
+        total_amount_paise,
+        currency,
+        payment_terms_days,
+        status,
+        deal_date,
+        notes,
+        brands (
+          id,
+          name,
+          category,
+          website
+        )
+      `)
+      .eq('id', cleanId)
+      .eq('user_id', user.id)
+      .single(),
+
+    supabase
+      .from('milestones')
+      .select(
+        'id, deal_id, label, custom_label, amount_paise, due_date, status, paid_amount_paise, paid_at, whatsapp_enabled, reminder_channel'
+      )
+      .eq('deal_id', cleanId)
+      .order('due_date', { ascending: true }),
+  ]);
+
+  if (dealRes.error || !dealRes.data) {
     notFound();
   }
 
-  // 2. Fetch contacts for this brand
-  const { data: contacts } = await supabase
-    .from('contacts')
-    .select('*')
-    .eq('brand_id', deal.brand_id)
-    .eq('user_id', user.id)
-    .order('role', { ascending: true });
-
-  // 3. Fetch milestones for this deal
-  const { data: milestones } = await supabase
-    .from('milestones')
-    .select(
-      'id, deal_id, label, custom_label, amount_paise, due_date, status, paid_amount_paise, paid_at, whatsapp_enabled, reminder_channel'
-    )
-    .eq('deal_id', deal.id)
-    .order('due_date', { ascending: true });
-
+  const deal = dealRes.data;
+  const milestones = milestonesRes.data;
   const typedMilestones = (milestones || []) as MilestoneTrackerItem[];
-
-  // 4. Fetch payment history for these milestones
   const milestoneIds = typedMilestones.map((m) => m.id);
+
+  // 2. Parallel fetch contacts for this brand and payment history
+  const [contactsRes, paymentsRes] = await Promise.all([
+    supabase
+      .from('contacts')
+      .select('*')
+      .eq('brand_id', deal.brand_id)
+      .eq('user_id', user.id)
+      .order('role', { ascending: true }),
+
+    milestoneIds.length > 0
+      ? supabase
+          .from('payments')
+          .select('id, milestone_id, amount_paise, paid_on, method, reference, notes, created_at')
+          .in('milestone_id', milestoneIds)
+          .order('paid_on', { ascending: false })
+      : Promise.resolve({ data: [] }),
+  ]);
+
+  const contacts = contactsRes.data;
+  const paymentsData = paymentsRes.data;
+
   let payments: PaymentItemData[] = [];
+  if (paymentsData) {
+    const milestoneMap = new Map(typedMilestones.map((m) => [m.id, m]));
+    payments = paymentsData.map((p) => {
+      const m = milestoneMap.get(p.milestone_id);
+      const stageLabel = m
+        ? m.label === 'custom'
+          ? m.custom_label || 'Custom'
+          : m.label.replace(/_/g, ' ').toUpperCase()
+        : undefined;
 
-  if (milestoneIds.length > 0) {
-    const { data: paymentsData } = await supabase
-      .from('payments')
-      .select('id, milestone_id, amount_paise, paid_on, method, reference, notes, created_at')
-      .in('milestone_id', milestoneIds)
-      .order('paid_on', { ascending: false });
-
-    if (paymentsData) {
-      const milestoneMap = new Map(typedMilestones.map((m) => [m.id, m]));
-      payments = paymentsData.map((p) => {
-        const m = milestoneMap.get(p.milestone_id);
-        const stageLabel = m
-          ? m.label === 'custom'
-            ? m.custom_label || 'Custom'
-            : m.label.replace(/_/g, ' ').toUpperCase()
-          : undefined;
-
-        return {
-          id: p.id,
-          milestone_id: p.milestone_id,
-          amount_paise: p.amount_paise,
-          paid_on: p.paid_on,
-          method: p.method,
-          reference: p.reference,
-          notes: p.notes,
-          created_at: p.created_at,
-          milestoneLabel: stageLabel,
-        };
-      });
-    }
+      return {
+        id: p.id,
+        milestone_id: p.milestone_id,
+        amount_paise: p.amount_paise,
+        paid_on: p.paid_on,
+        method: p.method,
+        reference: p.reference,
+        notes: p.notes,
+        created_at: p.created_at,
+        milestoneLabel: stageLabel,
+      };
+    });
   }
 
   // 5. Fetch invoices for this deal

@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { getAuthenticatedUser, createClient } from '@/lib/supabase/server';
 import { InvoiceList, type InvoiceListItemData } from '@/components/invoices/invoice-list';
 import { PlusCircle, Receipt } from 'lucide-react';
 import Link from 'next/link';
@@ -10,15 +10,13 @@ export const metadata = {
 };
 
 export default async function InvoicesPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthenticatedUser();
 
   if (!user) {
     redirect('/login');
   }
+
+  const supabase = await createClient();
 
   // Fetch all creator invoices
   const { data: invoicesData } = await supabase

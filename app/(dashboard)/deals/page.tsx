@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { getAuthenticatedUser, createClient } from '@/lib/supabase/server';
 import { logger } from '@/lib/logger';
 import { DealList } from '@/components/deals/deal-list';
 import type { DealItemData } from '@/components/deals/deal-card';
@@ -10,15 +10,13 @@ export const metadata = {
 };
 
 export default async function DealsPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthenticatedUser();
 
   if (!user) {
     redirect('/login');
   }
+
+  const supabase = await createClient();
 
   // Fetch deals for the authenticated creator with joined brand details
   const { data: deals, error } = await supabase

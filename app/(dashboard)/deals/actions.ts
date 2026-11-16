@@ -47,38 +47,38 @@ export async function createDealAction(formData: FormData): Promise<DealActionRe
     };
   }
 
-  // Verify that the chosen brand exists
-  const { data: brand, error: brandCheckError } = await supabase
-    .from('brands')
-    .select('id')
-    .eq('id', validation.data.brandId)
-    .single();
+  // Quota & Brand verification: Run brand existence check, plan check, and active deals count concurrently
+  const [brandRes, profileRes, activeDealsRes] = await Promise.all([
+    supabase
+      .from('brands')
+      .select('id')
+      .eq('id', validation.data.brandId)
+      .single(),
+    supabase
+      .from('profiles')
+      .select('plan')
+      .eq('id', user.id)
+      .single(),
+    supabase
+      .from('deals')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id)
+      .neq('status', 'paid'),
+  ]);
 
-  if (brandCheckError || !brand) {
+  if (brandRes.error || !brandRes.data) {
     return {
       fieldErrors: { brandId: ['The selected brand does not exist.'] },
       error: 'Selected brand could not be verified.',
     };
   }
 
-  // Quota enforcement: Verify active deals limit per creator plan tier
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('plan')
-    .eq('id', user.id)
-    .single();
-
-  const planId = normalizePlanId(profile?.plan);
+  const planId = normalizePlanId(profileRes.data?.plan);
   const planLimits = PRICING_PLANS[planId].limits;
 
   if (typeof planLimits.activeDeals === 'number') {
-    const { count: activeDealsCount, error: countError } = await supabase
-      .from('deals')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', user.id)
-      .neq('status', 'paid');
-
-    if (!countError && (activeDealsCount ?? 0) >= planLimits.activeDeals) {
+    const activeDealsCount = activeDealsRes.count;
+    if (!activeDealsRes.error && (activeDealsCount ?? 0) >= planLimits.activeDeals) {
       return {
         error: `Active brand deals limit reached (${activeDealsCount}/${planLimits.activeDeals}) for the ${PRICING_PLANS[planId].name} plan. Upgrade your plan to track additional active campaigns.`,
       };
