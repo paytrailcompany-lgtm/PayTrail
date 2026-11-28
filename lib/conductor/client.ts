@@ -22,6 +22,8 @@ export class ConductorClient {
   private readonly authSecret?: string;
   private readonly token?: string;
   private readonly timeoutMs: number;
+  private cachedToken?: string;
+  private tokenExpiresAt: number = 0;
 
   constructor(config?: ConductorClientConfig) {
     const rawUrl = (
@@ -45,17 +47,51 @@ export class ConductorClient {
   }
 
   /**
+   * Automatically resolves an Orkes Cloud JWT token when authKey & authSecret are provided.
+   */
+  private async getAuthToken(): Promise<string | undefined> {
+    if (this.token) return this.token;
+    if (!this.authKey || !this.authSecret) return undefined;
+
+    if (this.cachedToken && Date.now() < this.tokenExpiresAt - 60000) {
+      return this.cachedToken;
+    }
+
+    try {
+      const res = await fetch(`${this.serverUrl}/api/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ keyId: this.authKey, keySecret: this.authSecret }),
+      });
+
+      if (res.ok) {
+        const data = (await res.json()) as { token?: string };
+        if (data.token) {
+          this.cachedToken = data.token;
+          this.tokenExpiresAt = Date.now() + 3600 * 1000;
+          return data.token;
+        }
+      }
+    } catch {
+      // Fall back to direct key/secret headers if /api/token is unsupported
+    }
+
+    return undefined;
+  }
+
+  /**
    * Builds authentication and standard headers for Conductor API requests.
    */
-  private getHeaders(): Record<string, string> {
+  private async getHeaders(): Promise<Record<string, string>> {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       Accept: 'application/json',
     };
 
-    if (this.token) {
-      headers['X-Authorization'] = this.token;
-      headers['Authorization'] = `Bearer ${this.token}`;
+    const token = await this.getAuthToken();
+    if (token) {
+      headers['X-Authorization'] = token;
+      headers['Authorization'] = `Bearer ${token}`;
     } else if (this.authKey && this.authSecret) {
       headers['X-Auth-Key'] = this.authKey;
       headers['X-Auth-Secret'] = this.authSecret;
@@ -84,10 +120,11 @@ export class ConductorClient {
     const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs);
 
     try {
+      const authHeaders = await this.getHeaders();
       const response = await fetch(url, {
         ...options,
         headers: {
-          ...this.getHeaders(),
+          ...authHeaders,
           ...(options.headers as Record<string, string>),
         },
         signal: controller.signal,

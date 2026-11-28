@@ -230,5 +230,55 @@ describe('ConductorClient (Conductor OSS / Orkes REST Client)', () => {
       expect(res.success).toBe(false);
       expect(res.error).toBe('Connection refused to 8080');
     });
+
+    it('exchanges keyId and keySecret for an Orkes JWT token if /api/token succeeds', async () => {
+      const mockFetch = vi.fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: async () => ({ token: 'orkes-jwt-token-123' }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'text/plain' }),
+          text: async () => 'wf-999',
+        });
+
+      global.fetch = mockFetch;
+
+      const client = new ConductorClient({
+        serverUrl: 'https://developer.orkescloud.com/api',
+        authKey: 'orkes-key',
+        authSecret: 'orkes-secret',
+      });
+
+      const res = await client.startWorkflow({ name: 'orkes_test_flow' });
+
+      expect(res.success).toBe(true);
+      expect(res.data?.workflowId).toBe('wf-999');
+
+      // First call was to /api/token
+      expect(mockFetch).toHaveBeenNthCalledWith(
+        1,
+        'https://developer.orkescloud.com/api/token',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ keyId: 'orkes-key', keySecret: 'orkes-secret' }),
+        })
+      );
+
+      // Second call passed the JWT token
+      expect(mockFetch).toHaveBeenNthCalledWith(
+        2,
+        'https://developer.orkescloud.com/api/workflow/orkes_test_flow',
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            'X-Authorization': 'orkes-jwt-token-123',
+          }),
+        })
+      );
+    });
   });
 });
