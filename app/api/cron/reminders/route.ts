@@ -22,6 +22,7 @@ import {
 import { canAccessWhatsAppBusinessReminders, PRICING_PLANS, normalizePlanId } from '@/lib/plans';
 import { constantTimeCompare } from '@/lib/security/constant-time';
 import { logger } from '@/lib/logger';
+import { triggerMilestoneReminderWorkflow } from '@/lib/conductor';
 import type { Database } from '@/lib/types/database';
 
 export const dynamic = 'force-dynamic';
@@ -362,6 +363,18 @@ async function handleCronRun(request: NextRequest) {
           if (sendResult.success) {
             sent += 1;
             emailSentInThisStep = true;
+            // Record execution telemetry in Conductor workflow asynchronously
+            triggerMilestoneReminderWorkflow({
+              dealId: deal.id,
+              milestoneId: m.id,
+              recipientName: recipient.name,
+              recipientEmail: recipient.email,
+              amountPaise: m.amount_paise,
+              dueDate: m.due_date,
+              daysDiff,
+              channel: 'email',
+              invoiceNumber: invoice?.invoice_number || null,
+            }).catch(() => {});
             existingReminders.push({
               id: `batch-${Date.now()}`,
               milestone_id: m.id,
@@ -521,6 +534,18 @@ async function handleCronRun(request: NextRequest) {
                 whatsappSent += 1;
                 existingWaKeys.add(waIdempotencyKey);
                 userWaCountMap.set(deal.user_id, (userWaCountMap.get(deal.user_id) || 0) + 1);
+                // Record execution telemetry in Conductor workflow asynchronously
+                triggerMilestoneReminderWorkflow({
+                  dealId: deal.id,
+                  milestoneId: m.id,
+                  recipientName: waRecipient.name || 'Brand Contact',
+                  recipientEmail: recipient?.email || '',
+                  amountPaise: m.amount_paise,
+                  dueDate: m.due_date,
+                  daysDiff,
+                  channel: 'whatsapp',
+                  invoiceNumber: invoice?.invoice_number || null,
+                }).catch(() => {});
               } else {
                 errors.push(
                   `Failed sending WhatsApp for milestone ${m.id}: ${waResult.error || 'Unknown'}`
