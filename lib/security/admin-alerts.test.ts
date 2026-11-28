@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { hashIpForAudit } from '@/lib/dpdp/hashing';
 import {
   buildAdminAlertEmailHtml,
   checkAlertSummarization,
@@ -185,7 +186,7 @@ describe('Admin Security Alerts & Summarization Engine', () => {
 
       expect(mockInsertBlockedAttempt).toHaveBeenCalledWith(
         expect.objectContaining({
-          ip_address: '198.51.100.77',
+          ip_address: hashIpForAudit('198.51.100.77'),
           path: '/admin/hidden',
         })
       );

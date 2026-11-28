@@ -24,6 +24,7 @@ export interface ErasureCycleMetrics {
   accountsFailed: number;
   whatsappSessionsPurged: number;
   abuseReportsPurged: number;
+  adminBlockedAttemptsPurged: number;
   completedAt: string;
 }
 
@@ -219,6 +220,7 @@ export async function runScheduledErasureCycle(): Promise<ErasureCycleMetrics> {
   let accountsFailed = 0;
   let whatsappSessionsPurged = 0;
   let abuseReportsPurged = 0;
+  let adminBlockedAttemptsPurged = 0;
 
   // 1. Process Due Account Erasures (Grace period elapsed)
   const { data: dueErasures } = await supabase
@@ -265,11 +267,25 @@ export async function runScheduledErasureCycle(): Promise<ErasureCycleMetrics> {
     logger.error('Error purging expired abuse reports:', err);
   }
 
+  // 4. Purge Expired Admin Blocked Attempts (90 days cutoff)
+  try {
+    const cutoff90 = calculateRetentionCutoff('ADMIN_BLOCKED_ATTEMPTS').toISOString();
+    const { count } = await supabase
+      .from('admin_blocked_attempts')
+      .delete({ count: 'exact' })
+      .lte('created_at', cutoff90);
+
+    adminBlockedAttemptsPurged = count || 0;
+  } catch (err) {
+    logger.error('Error purging expired admin blocked attempts:', err);
+  }
+
   return {
     accountsProcessed,
     accountsFailed,
     whatsappSessionsPurged,
     abuseReportsPurged,
+    adminBlockedAttemptsPurged,
     completedAt: nowIso,
   };
 }

@@ -24,6 +24,39 @@ export interface AuditRecord {
   created_at: string;
 }
 
+/**
+ * Safely formats client identifiers for the audit dashboard.
+ * Raw IP addresses are NEVER displayed or exported; pseudonymous HMAC hashes
+ * are formatted cleanly with explanatory tooltips, and any legacy unhashed IP is masked.
+ */
+function formatClientIdentifier(ipOrHash: string | null): { display: string; full: string; isHash: boolean } {
+  if (!ipOrHash || ipOrHash === 'system' || ipOrHash === 'ip_unknown') {
+    return { display: ipOrHash || 'system', full: 'System Sentinel / Internal', isHash: false };
+  }
+  // Cryptographic 64-character HMAC-SHA256 hash
+  if (/^[0-9a-f]{64}$/i.test(ipOrHash)) {
+    return {
+      display: `${ipOrHash.slice(0, 8)}...${ipOrHash.slice(-6)}`,
+      full: `Pseudonymous Client Hash: ${ipOrHash}`,
+      isHash: true,
+    };
+  }
+  // Legacy unhashed raw IPv4 - mask for privacy defense
+  const parts = ipOrHash.split('.');
+  if (parts.length === 4) {
+    return {
+      display: `${parts[0]}.${parts[1]}.***.***`,
+      full: 'Legacy unhashed network identifier (masked for DPDP compliance)',
+      isHash: false,
+    };
+  }
+  return {
+    display: `${ipOrHash.slice(0, 6)}...`,
+    full: 'Pseudonymous network identifier (masked)',
+    isHash: false,
+  };
+}
+
 interface AuditLogViewerProps {
   initialLogs: AuditRecord[];
 }
@@ -50,16 +83,19 @@ export function AuditLogViewer({ initialLogs }: AuditLogViewerProps) {
 
   // Export to CSV
   const handleExportCSV = () => {
-    const headers = ['Timestamp', 'Action', 'Entity Type', 'Entity ID', 'IP Address', 'User ID', 'Metadata'];
-    const rows = filteredLogs.map((log) => [
-      log.created_at,
-      log.action,
-      log.entity_type || '',
-      log.entity_id || '',
-      log.ip_address || '',
-      log.user_id || '',
-      JSON.stringify(log.metadata || {}).replace(/"/g, '""'),
-    ]);
+    const headers = ['Timestamp', 'Action', 'Entity Type', 'Entity ID', 'Client Hash (Pseudonymous)', 'User ID', 'Metadata'];
+    const rows = filteredLogs.map((log) => {
+      const clientInfo = formatClientIdentifier(log.ip_address);
+      return [
+        log.created_at,
+        log.action,
+        log.entity_type || '',
+        log.entity_id || '',
+        clientInfo.isHash ? (log.ip_address || '') : clientInfo.display,
+        log.user_id || '',
+        JSON.stringify(log.metadata || {}).replace(/"/g, '""'),
+      ];
+    });
 
     const csvContent =
       'data:text/csv;charset=utf-8,' +
@@ -85,7 +121,7 @@ export function AuditLogViewer({ initialLogs }: AuditLogViewerProps) {
           <input
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search audit trail by action, IP, entity ID, or reason..."
+            placeholder="Search audit trail by action, client hash, entity ID, or reason..."
             className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#FF5A1F]"
           />
         </div>
@@ -133,7 +169,7 @@ export function AuditLogViewer({ initialLogs }: AuditLogViewerProps) {
                 <th className="px-5 py-3.5 w-8"></th>
                 <th className="px-5 py-3.5">Action</th>
                 <th className="px-5 py-3.5">Entity</th>
-                <th className="px-5 py-3.5">Origin IP</th>
+                <th className="px-5 py-3.5">Client Identifier (Hash)</th>
                 <th className="px-5 py-3.5">Timestamp</th>
               </tr>
             </thead>
@@ -151,6 +187,7 @@ export function AuditLogViewer({ initialLogs }: AuditLogViewerProps) {
                     log.action.includes('reveal') ||
                     log.action.includes('kill_switch') ||
                     log.action.includes('override');
+                  const clientId = formatClientIdentifier(log.ip_address);
 
                   return (
                     <React.Fragment key={log.id}>
@@ -184,8 +221,13 @@ export function AuditLogViewer({ initialLogs }: AuditLogViewerProps) {
                             </div>
                           )}
                         </td>
-                        <td className="px-5 py-4 font-mono text-zinc-400">
-                          {log.ip_address || 'system'}
+                        <td className="px-5 py-4 font-mono">
+                          <span
+                            title={clientId.full}
+                            className={clientId.isHash ? 'text-zinc-300 cursor-help' : 'text-zinc-500'}
+                          >
+                            {clientId.display}
+                          </span>
                         </td>
                         <td className="px-5 py-4 font-sans text-zinc-400 text-[11px]">
                           {formatDate(log.created_at)}

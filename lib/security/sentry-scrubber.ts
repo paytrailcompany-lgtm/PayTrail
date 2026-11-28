@@ -7,6 +7,7 @@
  */
 
 import { redactSensitiveData } from '@/lib/logger';
+import { hashIpForAudit } from '@/lib/dpdp/hashing';
 import type { Breadcrumb, ErrorEvent, EventHint, init } from '@sentry/nextjs';
 
 export type SentryStreamedSpan = Parameters<
@@ -54,6 +55,11 @@ const SENSITIVE_HEADER_FRAGMENTS = [
   'apikey',
   'x-goog-api-key',
   'cron',
+  'forwarded',
+  'real-ip',
+  'client-ip',
+  'remote-addr',
+  'connecting-ip',
 ];
 
 const SENSITIVE_QUERY_KEYS = new Set([
@@ -204,7 +210,15 @@ export function scrubSentryEvent(event: ErrorEvent, _hint?: EventHint): ErrorEve
       event.contexts = redactSensitiveData(event.contexts) as typeof event.contexts;
     }
     if (event.extra) {
-      event.extra = redactSensitiveData(event.extra) as Record<string, unknown>;
+      const extraObj = { ...event.extra };
+      for (const [key, val] of Object.entries(extraObj)) {
+        const lowerKey = key.toLowerCase();
+        if ((lowerKey === 'ip' || lowerKey === 'ip_address' || lowerKey === 'client_ip') && typeof val === 'string') {
+          extraObj[`${lowerKey}_hash`] = hashIpForAudit(val);
+          delete extraObj[key];
+        }
+      }
+      event.extra = redactSensitiveData(extraObj) as Record<string, unknown>;
     }
 
     return event;

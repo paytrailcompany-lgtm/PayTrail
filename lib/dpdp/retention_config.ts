@@ -128,6 +128,20 @@ export const DPDP_RETENTION_SCHEDULE: Record<string, RetentionPolicyItem> = {
     isConfirmedByCounsel: false,
     actionOnExpiry: 'anonymize',
   },
+
+  // 8. Admin Perimeter Blocked Attempts
+  ADMIN_BLOCKED_ATTEMPTS: {
+    id: 'ADMIN_BLOCKED_ATTEMPTS',
+    name: 'Admin Area Blocked Attempts & Scanner Hashes',
+    category: 'Perimeter Defense Telemetry',
+    retentionUnit: 'days',
+    retentionValue: 90,
+    statutoryRationale:
+      'Stealth probe detection records and scanner IP hashes are retained for a rolling 90-day window for anomaly detection, then purged to minimize breach blast-radius.',
+    legalReference: 'DPDP Act 2023 Section 8(7) Storage Limitation',
+    isConfirmedByCounsel: false,
+    actionOnExpiry: 'hard_delete',
+  },
 };
 
 /**

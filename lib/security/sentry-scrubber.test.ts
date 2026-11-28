@@ -187,4 +187,38 @@ describe('Sentry Scrubber & Next.js 16 Integration', () => {
     expect(instr).toContain('sentry.server.config');
     expect(instr).toContain('sentry.edge.config');
   });
+
+  it('redacts client IP headers and converts extra.ip into pseudonymous hash', () => {
+    const rawIp = '198.51.100.42';
+    const rawEvent: ErrorEvent = {
+      type: undefined,
+      request: {
+        headers: {
+          'x-forwarded-for': `${rawIp}, 10.0.0.1`,
+          'x-real-ip': rawIp,
+          'cf-connecting-ip': rawIp,
+          host: 'paytrail.online',
+        },
+      },
+      extra: {
+        ip: rawIp,
+        client_ip: rawIp,
+        source: 'firewall_probe',
+      },
+    };
+
+    const scrubbed = scrubSentryEvent(rawEvent);
+    expect(scrubbed?.request?.headers?.['x-forwarded-for']).toBe('[REDACTED_HEADER]');
+    expect(scrubbed?.request?.headers?.['x-real-ip']).toBe('[REDACTED_HEADER]');
+    expect(scrubbed?.request?.headers?.['cf-connecting-ip']).toBe('[REDACTED_HEADER]');
+    expect(scrubbed?.request?.headers?.host).toBe('paytrail.online');
+
+    const extra = scrubbed?.extra as Record<string, unknown>;
+    expect(extra.ip).toBeUndefined();
+    expect(extra.client_ip).toBeUndefined();
+    expect(extra.ip_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(extra.ip_hash).not.toContain(rawIp);
+    expect(extra.client_ip_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(extra.source).toBe('firewall_probe');
+  });
 });

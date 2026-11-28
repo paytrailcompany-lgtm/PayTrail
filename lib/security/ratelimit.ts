@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
 import { logger } from '@/lib/logger';
+import { hashIpForAudit } from '@/lib/dpdp/hashing';
 
 export interface RateLimitResult {
   success: boolean;
@@ -179,6 +180,17 @@ async function triggerOwnerMisconfigurationAlert(identifier: string, reason: str
   }
 }
 
+const IPV4_REGEX = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
+
+/**
+ * Sanitizes any raw IPv4 addresses embedded within rate limit keys,
+ * transforming them into deterministic HMAC-SHA256 hashes to prevent raw IP storage in Redis.
+ */
+export function sanitizeRateLimitIdentifier(identifier: string): string {
+  if (!identifier) return 'unknown';
+  return identifier.replace(IPV4_REGEX, (rawIp) => hashIpForAudit(rawIp));
+}
+
 /**
  * Core sliding window rate limiter implementation
  */
@@ -188,7 +200,8 @@ export async function checkRateLimit(
   windowSeconds: number = 60,
   options?: { isSensitive?: boolean }
 ): Promise<RateLimitResult> {
-  const isSensitive = options?.isSensitive ?? isSensitiveEndpoint(identifier);
+  const safeIdentifier = sanitizeRateLimitIdentifier(identifier);
+  const isSensitive = options?.isSensitive ?? isSensitiveEndpoint(safeIdentifier);
   const isProduction = process.env.NODE_ENV === 'production';
   const redis = getUpstashRedis();
 
@@ -201,10 +214,10 @@ export async function checkRateLimit(
         prefix: 'paytrail_rl',
       });
 
-      const res = await ratelimit.limit(identifier);
+      const res = await ratelimit.limit(safeIdentifier);
       if (!res.success) {
         logger.warn('Rate limit exceeded (Upstash)', {
-          identifier,
+          identifier: safeIdentifier,
           limit: res.limit,
           remaining: res.remaining,
           reset: Math.floor(res.reset / 1000),
@@ -221,7 +234,7 @@ export async function checkRateLimit(
       // If Upstash runtime throws in production on a sensitive endpoint: fail closed if requested
       const isFailClosedRequested = process.env.UPSTASH_FAIL_CLOSED === 'true';
       if (isProduction && isSensitive && isFailClosedRequested) {
-        await triggerOwnerMisconfigurationAlert(identifier, 'Upstash runtime request failure');
+        await triggerOwnerMisconfigurationAlert(safeIdentifier, 'Upstash runtime request failure');
         return {
           success: false,
           limit,
@@ -238,11 +251,11 @@ export async function checkRateLimit(
   const isFailClosedRequested = process.env.UPSTASH_FAIL_CLOSED === 'true';
   if (isProduction && isSensitive && isFailClosedRequested) {
     logger.error('[CRITICAL SECURITY] Production rate limiter missing or unconfigured: failing closed for sensitive endpoint', {
-      identifier,
+      identifier: safeIdentifier,
       limit,
       windowSeconds,
     });
-    await triggerOwnerMisconfigurationAlert(identifier, 'Upstash Redis variables missing in production');
+    await triggerOwnerMisconfigurationAlert(safeIdentifier, 'Upstash Redis variables missing in production');
     return {
       success: false,
       limit,
@@ -255,12 +268,12 @@ export async function checkRateLimit(
 
   // 3. In-Memory Sliding Window Fallback
   if (!isProduction) {
-    logger.warn(`[RateLimit Dev Warning] Upstash Redis unconfigured; using in-memory sliding window fallback for '${identifier}'.`);
+    logger.warn(`[RateLimit Dev Warning] Upstash Redis unconfigured; using in-memory sliding window fallback for '${safeIdentifier}'.`);
   } else {
-    logger.warn(`[RateLimit Production Fallback] Upstash Redis unconfigured; using in-memory sliding window fallback for '${identifier}'.`);
+    logger.warn(`[RateLimit Production Fallback] Upstash Redis unconfigured; using in-memory sliding window fallback for '${safeIdentifier}'.`);
   }
 
-  return checkInMemoryRateLimit(identifier, limit, windowSeconds);
+  return checkInMemoryRateLimit(safeIdentifier, limit, windowSeconds);
 }
 
 /**
@@ -368,7 +381,7 @@ export async function rateLimitReports(userId: string): Promise<RateLimitResult>
  * 30 requests per 60 seconds per IP
  */
 export async function rateLimitPortal(ip: string): Promise<RateLimitResult> {
-  return checkRateLimit(`portal:${ip}`, 30, 60, { isSensitive: true });
+  return checkRateLimit(`portal:${hashIpForAudit(ip)}`, 30, 60, { isSensitive: true });
 }
 
 /**
@@ -376,7 +389,7 @@ export async function rateLimitPortal(ip: string): Promise<RateLimitResult> {
  * 5 attempts per 60 seconds per IP
  */
 export async function rateLimitAdmin(ip: string): Promise<RateLimitResult> {
-  return checkRateLimit(`admin:${ip}`, 5, 60, { isSensitive: true });
+  return checkRateLimit(`admin:${hashIpForAudit(ip)}`, 5, 60, { isSensitive: true });
 }
 
 /**
@@ -400,7 +413,7 @@ export async function rateLimitAi(userId: string): Promise<RateLimitResult> {
  * 5 submissions per hour per IP
  */
 export async function rateLimitPublicForm(ip: string): Promise<RateLimitResult> {
-  return checkRateLimit(`inquiry_${ip}`, 5, 3600, { isSensitive: true });
+  return checkRateLimit(`inquiry_${hashIpForAudit(ip)}`, 5, 3600, { isSensitive: true });
 }
 
 /**
@@ -419,7 +432,8 @@ export async function rateLimitWhatsAppVerification(
     number: { max: 3, windowSec: 3600 },
   };
   const cfg = limits[type];
-  return checkRateLimit(`wa_verify:${type}:${key}`, cfg.max, cfg.windowSec, {
+  const safeKey = type === 'ip' ? hashIpForAudit(key) : key;
+  return checkRateLimit(`wa_verify:${type}:${safeKey}`, cfg.max, cfg.windowSec, {
     isSensitive: true,
   });
 }
@@ -450,7 +464,7 @@ export async function rateLimitWebhook(
   source: 'razorpay' | 'whatsapp',
   ip: string
 ): Promise<RateLimitResult> {
-  return checkRateLimit(`webhook:${source}:${ip}`, 120, 60, { isSensitive: false });
+  return checkRateLimit(`webhook:${source}:${hashIpForAudit(ip)}`, 120, 60, { isSensitive: false });
 }
 
 /**
@@ -532,9 +546,10 @@ export async function checkDualRateLimit(
     isSensitive = false,
   } = options;
 
-  // 1. Check IP rate limit
+  // 1. Check IP rate limit (keyed via deterministic pseudonymous hash)
+  const ipHash = hashIpForAudit(clientIp);
   const ipResult = await checkRateLimit(
-    `${endpoint}:ip:${clientIp}`,
+    `${endpoint}:ip:${ipHash}`,
     ipLimit,
     windowSeconds,
     { isSensitive }
@@ -543,7 +558,7 @@ export async function checkDualRateLimit(
   if (!ipResult.success) {
     logger.warn(`Dual rate limit hit on IP scope for ${endpoint}`, {
       endpoint,
-      clientIp,
+      clientIpHash: ipHash,
       userId: userId || null,
       limit: ipLimit,
       reset: ipResult.reset,
@@ -597,7 +612,7 @@ export async function checkDualRateLimit(
  * 10 requests per 60 seconds per IP
  */
 export async function rateLimitAuthCallback(ip: string): Promise<RateLimitResult> {
-  return checkRateLimit(`auth_cb:${ip}`, 10, 60, { isSensitive: false });
+  return checkRateLimit(`auth_cb:${hashIpForAudit(ip)}`, 10, 60, { isSensitive: false });
 }
 
 /**
@@ -709,7 +724,7 @@ export async function rateLimitStaticRead(
   ip: string,
   resource: string
 ): Promise<RateLimitResult> {
-  return checkRateLimit(`static:${resource}:${ip}`, 60, 60, { isSensitive: false });
+  return checkRateLimit(`static:${resource}:${hashIpForAudit(ip)}`, 60, 60, { isSensitive: false });
 }
 
 /**

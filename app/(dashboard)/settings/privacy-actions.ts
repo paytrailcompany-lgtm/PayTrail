@@ -6,6 +6,7 @@ import { createServiceClient } from '@/lib/supabase/service';
 import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import { safeDecryptPan, safeDecryptGstin, safeDecryptBankDetails } from '@/lib/security/encryption';
 import { logAuditEvent } from '@/lib/audit';
+import { hashIpForAudit } from '@/lib/dpdp/hashing';
 import { logger } from '@/lib/logger';
 import { deleteAccountConfirmationSchema } from '@/lib/validations/common';
 import {
@@ -110,12 +111,21 @@ export async function exportUserDataAction(): Promise<ExportDataResult> {
       .select('*')
       .eq('user_id', user.id);
 
-    // 8. Fetch User's Audit Log Entries
-    const { data: auditLogs } = await supabase
+    // 8. Fetch User's Audit Log Entries (Pseudonymize legacy raw IP records)
+    const { data: rawAuditLogs } = await supabase
       .from('audit_log')
       .select('action, entity_type, entity_id, ip_address, created_at')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false });
+
+    const auditLogs = (rawAuditLogs || []).map((entry) => ({
+      ...entry,
+      ip_address: entry.ip_address
+        ? /^[0-9a-f]{64}$/i.test(entry.ip_address)
+          ? entry.ip_address
+          : hashIpForAudit(entry.ip_address)
+        : 'ip_unknown',
+    }));
 
     const exportPayload = {
       export_version: '1.0',

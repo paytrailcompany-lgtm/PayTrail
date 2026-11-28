@@ -2,6 +2,7 @@ import 'server-only';
 import { headers } from 'next/headers';
 import { createServiceClient } from '@/lib/supabase/service';
 import { redactSensitiveData, logger } from '@/lib/logger';
+import { hashIpForAudit } from '@/lib/dpdp/hashing';
 import type { Json } from '@/lib/types/database';
 
 export type AuditAction =
@@ -54,6 +55,11 @@ const PROHIBITED_AUDIT_KEYS = [
   'message_body',
   'message_content',
   'content',
+  'ip',
+  'ip_address',
+  'client_ip',
+  'remote_ip',
+  'ipaddress',
 ];
 
 /**
@@ -119,7 +125,7 @@ export async function logAuditEvent({
       action,
       entity_type: entityType || null,
       entity_id: entityId || null,
-      ip_address: ipAddress,
+      ip_address: hashIpForAudit(ipAddress),
       user_agent: userAgent,
       metadata: sanitizedMetadata,
     });

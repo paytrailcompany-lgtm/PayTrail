@@ -2,6 +2,7 @@ import 'server-only';
 import * as Sentry from '@sentry/nextjs';
 import { logger, redactSensitiveData } from '@/lib/logger';
 import { createServiceClient } from '@/lib/supabase/service';
+import { hashIpForAudit } from '@/lib/dpdp/hashing';
 import type { Json } from '@/lib/types/database';
 
 export type SecurityAlertType =
@@ -52,7 +53,7 @@ export async function sendSecurityAlert(payload: SecurityAlertPayload): Promise<
       },
       extra: {
         ...(typeof safeDetails === 'object' && safeDetails !== null && !Array.isArray(safeDetails) ? safeDetails : { details: safeDetails }),
-        ip: payload.ip,
+        ip_hash: payload.ip ? hashIpForAudit(payload.ip) : undefined,
       },
       user: payload.userId ? { id: payload.userId } : undefined,
     });
@@ -69,10 +70,11 @@ export async function sendSecurityAlert(payload: SecurityAlertPayload): Promise<
         action: 'security_alert',
         entity_type: payload.type,
         entity_id: payload.source,
+        ip_address: payload.ip ? hashIpForAudit(payload.ip) : 'ip_unknown',
         metadata: {
           severity: payload.severity,
           source: payload.source,
-          ip: payload.ip || null,
+          ip_hash: payload.ip ? hashIpForAudit(payload.ip) : null,
           details: safeDetails,
         } as unknown as Json,
       });

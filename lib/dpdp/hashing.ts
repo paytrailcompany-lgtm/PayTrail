@@ -20,16 +20,38 @@ const FALLBACK_PEPPER = 'paytrail_dpdp_privacy_ip_salt_2026_secured';
 const FALLBACK_SUPPRESSION_PEPPER = 'paytrail_dpdp_suppression_salt_2026_secured';
 const FALLBACK_TOKEN_SECRET = 'paytrail_dpdp_optout_token_secret_2026_secured';
 
+/**
+ * Resolves the pepper key for IP hashing.
+ * In production, strictly requires DPDP_IP_SALT or ADMIN_SECRET to be configured.
+ */
+function resolveIpHashKey(): string {
+  const salt = process.env.DPDP_IP_SALT?.trim();
+  const adminSecret = process.env.ADMIN_SECRET?.trim();
+  const candidate = salt || adminSecret;
+
+  const isProduction = process.env.NODE_ENV === 'production';
+  const isTest = Boolean(process.env.VITEST);
+  const strictEnforce = isProduction && (!isTest || process.env.TEST_STRICT_PROD_PEPPER === 'true');
+
+  if (strictEnforce) {
+    if (!candidate || candidate.length < 16 || candidate.includes('placeholder')) {
+      throw new Error(
+        'CRITICAL CONFIGURATION ERROR: DPDP_IP_SALT or ADMIN_SECRET (min 16 chars) must be configured in production for cryptographic IP hashing.'
+      );
+    }
+    return candidate;
+  }
+
+  return candidate || FALLBACK_PEPPER;
+}
+
 export function hashIpForAudit(rawIp?: string | null): string {
   if (!rawIp || rawIp.trim() === '' || rawIp === 'unknown') {
     return 'ip_unknown';
   }
 
   const cleanIp = rawIp.split(',')[0].trim();
-  const secretKey =
-    process.env.DPDP_IP_SALT?.trim() ||
-    process.env.ADMIN_SECRET?.trim() ||
-    FALLBACK_PEPPER;
+  const secretKey = resolveIpHashKey();
 
   return crypto
     .createHmac('sha256', secretKey)

@@ -4,6 +4,7 @@ import { Resend } from 'resend';
 import { sendWhatsAppTextMessage } from '@/lib/whatsapp/client';
 import { logger, redactSensitiveData } from '@/lib/logger';
 import { createServiceClient } from '@/lib/supabase/service';
+import { hashIpForAudit } from '@/lib/dpdp/hashing';
 import { escapeHtml, sanitizeEmailHeader } from '@/lib/security/sanitize';
 
 export type AdminAlertType =
@@ -208,7 +209,7 @@ export async function sendAdminSecurityAlert(payload: AdminAlertPayload): Promis
     try {
       const supabase = createServiceClient();
       await supabase.from('admin_blocked_attempts').insert({
-        ip_address: payload.ip,
+        ip_address: hashIpForAudit(payload.ip),
         attempt_type: 'unauthorized_route',
         path: (payload.details?.path as string) || '/admin',
         user_agent: payload.userAgent || null,

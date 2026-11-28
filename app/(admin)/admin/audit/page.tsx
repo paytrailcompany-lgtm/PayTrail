@@ -21,7 +21,7 @@ export default async function AdminAuditPage() {
       <div className="pb-6 border-b border-zinc-800">
         <h1 className="text-2xl font-bold tracking-tight text-zinc-100">Audit Trail Ledger</h1>
         <p className="text-xs text-zinc-400 mt-1">
-          Cryptographically un-editable compliance event ledger. Redacts financial and PII coordinates by policy.
+          Cryptographically un-editable compliance event ledger. Redacts financial coordinates and stores pseudonymous client hashes (HMAC-SHA256) per DPDP Act Section 8(5).
         </p>
       </div>
 
