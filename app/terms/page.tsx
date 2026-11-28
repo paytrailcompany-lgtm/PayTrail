@@ -7,6 +7,7 @@ import {
   AlertOctagon,
   ShieldAlert,
   Scale,
+  AlertTriangle,
 } from 'lucide-react';
 import { siteConfig } from '@/lib/site-config';
 import { LandingNavbar } from '@/components/landing/landing-navbar';
@@ -48,6 +49,19 @@ export default function TermsPage() {
 
           {/* Document Container */}
           <article className="bg-card text-foreground p-5 sm:p-10 md:p-12 rounded-2xl border-2 border-foreground/15 shadow-xs space-y-8 text-sm leading-relaxed">
+            {/* DRAFT LEGAL REVIEW BANNER (Preserved per User Protocol) */}
+            <div className="rounded-xl bg-amber-500/10 border-2 border-amber-500/40 p-4 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3">
+              <AlertTriangle className="size-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-bold uppercase tracking-wider text-[11px]">
+                  DRAFT: Requires Formal Legal Review
+                </p>
+                <p className="text-muted-foreground leading-relaxed">
+                  These Terms &amp; Conditions have been updated to support the requirements of India&apos;s Digital Personal Data Protection Act, 2023 and DPDP Rules, 2025. They are pending final legal counsel review. Do not remove this banner until approved by legal counsel.
+                </p>
+              </div>
+            </div>
+
             {/* Header */}
             <header className="space-y-3 pb-6 border-b border-border">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand-tint border border-brand/30 text-[11px] font-mono font-semibold text-brand-dark">
@@ -110,6 +124,9 @@ export default function TermsPage() {
                   <strong className="text-foreground">Minimum Age &amp; Capacity:</strong> You must be at least <strong className="text-foreground">18 years old</strong> and legally competent to enter into a binding contract under the Indian Contract Act, 1872. If registering on behalf of a studio, agency, or legal entity, you represent that you have full authority to bind that entity.
                 </li>
                 <li>
+                  <strong className="text-foreground">Strict Prohibition on Minor Data (DPDP Act, 2023 Sec 9):</strong> In strict compliance with Section 9 of the Digital Personal Data Protection Act, 2023, PayTrail does not knowingly collect, process, or direct tracking or advertising toward children. You warrant that you are 18 years of age or older, and that all third-party brand contacts or talent representatives entered into your account are adults of at least 18 years of age. Accounts identified as belonging to individuals under 18 are subject to immediate suspension and statutory erasure. Anyone may report an underage account for urgent review via our public <Link href="/data-request" className="text-primary underline">Data Request Portal</Link>.
+                </li>
+                <li>
                   <strong className="text-foreground">Truthful Registration Data:</strong> You agree to provide accurate business, contact, billing, PAN, and GSTIN details during signup, onboarding, and checkout, and to keep those details current.
                 </li>
                 <li>
@@ -130,6 +147,7 @@ export default function TermsPage() {
                 You are solely responsible for all invoices you generate, tax rates (GST/TDS) you apply, brand contacts you store, public content you enable on <code className="px-1 py-0.5 rounded bg-secondary text-foreground font-mono text-[11px]">/u/[handle]</code>, and messages dispatched on your behalf. Specifically, you agree that you will <strong className="text-foreground">NOT</strong>:
               </p>
               <ul className="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-muted-foreground">
+                <li><strong className="text-foreground">DPDP Act Creator Warranty on Brand Contacts:</strong> When you enter names, business emails, or phone numbers of brand managers or client finance contacts, you represent, warrant, and covenant that you possess the lawful right, authorization, or commercial relationship to share their contact details with PayTrail for the sole purpose of invoice delivery and milestone payment follow-ups.</li>
                 <li>Send unsolicited spam, bulk marketing, or abusive/harassing emails or WhatsApp reminders without an existing commercial relationship or lawful recipient consent.</li>
                 <li>Generate fictitious, forged, or fraudulent tax invoices, fabricate TDS claims, or misrepresent GSTIN/PAN registrations (including offenses under the CGST Act, 2017 or Income-tax Act, 1961).</li>
                 <li>Upload malicious code, attempt SQL/XSS/CSRF injection, probe non-public routes, scrape user pages, bypass rate limits, or attempt to circumvent PostgreSQL Row-Level Security (RLS).</li>

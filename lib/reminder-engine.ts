@@ -32,6 +32,7 @@ export interface EngineContact {
   role: string; // 'finance' | 'manager' | 'agency' | 'marketing'
   email: string;
   phone?: string | null;
+  is_opted_out?: boolean;
 }
 
 export interface SentReminderRecord {
@@ -143,7 +144,7 @@ export function shouldTriggerReminder(params: {
  * Priority 5: Any contact with valid email
  */
 export function selectBestContact(contacts: EngineContact[]): EngineContact | null {
-  const validContacts = contacts.filter((c) => c.email && c.email.includes('@'));
+  const validContacts = contacts.filter((c) => !c.is_opted_out && c.email && c.email.includes('@'));
   if (validContacts.length === 0) return null;
 
   // 1. Finance contact
@@ -168,7 +169,7 @@ export function selectBestContact(contacts: EngineContact[]): EngineContact | nu
 
 /**
  * Selects the optimal contact recipient for WhatsApp reminders:
- * Requires valid phone number (at least 8 digits).
+ * Requires valid phone number (at least 8 digits) and non-opted-out status.
  * Priority 1: Finance contact
  * Priority 2: Brand manager
  * Priority 3: Agency contact
@@ -177,7 +178,7 @@ export function selectBestContact(contacts: EngineContact[]): EngineContact | nu
  */
 export function selectBestWhatsAppContact(contacts: EngineContact[]): EngineContact | null {
   const validContacts = contacts.filter(
-    (c) => c.phone && c.phone.replace(/[^0-9]/g, '').length >= 8
+    (c) => !c.is_opted_out && c.phone && c.phone.replace(/[^0-9]/g, '').length >= 8
   );
   if (validContacts.length === 0) return null;
 

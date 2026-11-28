@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useState } from 'react';
+import Link from 'next/link';
 import {
   exportUserDataAction,
   deleteAccountAction,
@@ -113,6 +114,19 @@ export function PrivacySettingsCard() {
       </CardHeader>
 
       <CardContent className="space-y-6">
+        {/* Banner linking to full Privacy Center */}
+        <div className="p-4 rounded-xl bg-brand-tint border-2 border-brand/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-brand-dark">
+          <div className="space-y-0.5">
+            <span className="font-bold text-xs">Looking for granular consent controls or statutory rights?</span>
+            <p className="text-[11px] text-brand-dark/80">Manage unbundled consents, nominate a representative, submit grievance tickets, or download CSV data archives.</p>
+          </div>
+          <Link
+            href="/privacy-center"
+            className="text-xs font-bold px-3 py-1.5 rounded-lg bg-brand-dark text-white hover:bg-brand-dark/90 transition-colors shrink-0 text-center"
+          >
+            Open Privacy Center &rarr;
+          </Link>
+        </div>
         {exportSuccess && (
           <Alert className="border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
             <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />

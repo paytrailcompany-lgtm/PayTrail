@@ -3,6 +3,8 @@
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/service';
+import { hashIpForAudit } from '@/lib/dpdp/hashing';
 import {
   loginSchema,
   signupSchema,
@@ -149,6 +151,10 @@ export async function signupAction(
     businessName: formData.get('businessName'),
     email: formData.get('email'),
     password: formData.get('password'),
+    isAdult: formData.get('isAdult'),
+    acceptTermsAndPrivacy: formData.get('acceptTermsAndPrivacy'),
+    optInMarketing: formData.get('optInMarketing'),
+    optInWhatsApp: formData.get('optInWhatsApp'),
   };
 
   const validation = signupSchema.safeParse(rawData);
@@ -159,7 +165,14 @@ export async function signupAction(
     };
   }
 
-  const { fullName, businessName, email, password } = validation.data;
+  const {
+    fullName,
+    businessName,
+    email,
+    password,
+    optInMarketing,
+    optInWhatsApp,
+  } = validation.data;
   const rawPlan = formData.get('plan') as string;
   const plan =
     rawPlan === 'basic' || rawPlan === 'pro' || rawPlan === 'intermediate' || rawPlan === 'free'
@@ -199,9 +212,57 @@ export async function signupAction(
         business_name: businessName,
         intended_plan: plan,
         intended_billing: billing,
+        is_adult_confirmed: true,
+        accepted_privacy_version: '1.0.0',
+        accepted_terms_version: '1.0.0',
       },
     },
   });
+
+  if (data?.user?.id) {
+    try {
+      const serviceClient = createServiceClient();
+      const ipHash = hashIpForAudit(clientIp);
+      const userAgent = headerList.get('user-agent') || 'unknown';
+      const nowIso = new Date().toISOString();
+
+      // Seed initial immutable consent records
+      await serviceClient.from('consent_records').insert([
+        {
+          user_id: data.user.id,
+          purpose: 'core_service',
+          status: 'granted',
+          notice_version: '1.0.0',
+          channel: 'signup',
+          ip_hash: ipHash,
+          user_agent: userAgent,
+          timestamp: nowIso,
+        },
+        {
+          user_id: data.user.id,
+          purpose: 'marketing_emails',
+          status: optInMarketing ? 'granted' : 'withdrawn',
+          notice_version: '1.0.0',
+          channel: 'signup',
+          ip_hash: ipHash,
+          user_agent: userAgent,
+          timestamp: nowIso,
+        },
+        {
+          user_id: data.user.id,
+          purpose: 'whatsapp_notifications',
+          status: optInWhatsApp ? 'granted' : 'withdrawn',
+          notice_version: '1.0.0',
+          channel: 'signup',
+          ip_hash: ipHash,
+          user_agent: userAgent,
+          timestamp: nowIso,
+        },
+      ]);
+    } catch {
+      // Non-blocking for registration flow
+    }
+  }
 
   if (error) {
     const isOwnerTarget = Boolean(

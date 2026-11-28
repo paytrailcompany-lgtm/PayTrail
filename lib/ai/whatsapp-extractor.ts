@@ -1,6 +1,7 @@
 import 'server-only';
 import { logger } from '@/lib/logger';
 import { extractedDealDataSchema, type ExtractedDealData } from '@/lib/validations/whatsapp';
+import { stripPiiFromAiPrompt } from '@/lib/ai/safety';
 
 export interface ExtractionResult {
   data: ExtractedDealData;
@@ -76,10 +77,11 @@ export async function extractDealFromMessage(params: {
         ],
       });
     } else {
-      // Text message
+      // Text message (strip PII before forwarding to external model)
+      const sanitizedText = stripPiiFromAiPrompt(text || '');
       contents.push({
         role: 'user',
-        parts: [{ text: text || '' }],
+        parts: [{ text: sanitizedText }],
       });
     }
 

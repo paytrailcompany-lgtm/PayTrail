@@ -10,6 +10,7 @@ import {
   MessageSquare,
   FileEdit,
   ShieldCheck,
+  ShieldAlert,
   Inbox,
   Bell,
   ScrollText,
@@ -32,6 +33,7 @@ const NAV_ITEMS = [
   { href: '/admin/support', label: 'Support', icon: Inbox },
   { href: '/admin/announcements', label: 'Announcements', icon: Bell },
   { href: '/admin/audit', label: 'Audit Trail', icon: ScrollText },
+  { href: '/admin/breach-register', label: 'Breach Register', icon: ShieldAlert },
   { href: '/admin/health', label: 'Health', icon: Activity },
 ];
 

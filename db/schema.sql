@@ -413,7 +413,7 @@ CREATE TABLE IF NOT EXISTS public.audit_log (
     action TEXT NOT NULL,
     entity_type TEXT,
     entity_id TEXT,
-    ip_address TEXT,
+    ip_address TEXT, -- DEPRECATED [DPDP-Minimisation]: Raw IP storage deprecated in favor of salted HMAC-SHA256 ip_hash. Column drop scheduled Q1 2027.
     user_agent TEXT,
     metadata JSONB DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -591,7 +591,7 @@ CREATE TRIGGER set_admin_settings_updated_at
 -- Admin blocked attempts ledger
 CREATE TABLE IF NOT EXISTS public.admin_blocked_attempts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    ip_address TEXT NOT NULL,
+    ip_address TEXT NOT NULL, -- DEPRECATED [DPDP-Minimisation]: Raw IP storage deprecated in favor of salted HMAC-SHA256 ip_hash with 90-day retention cutoff.
     attempt_type TEXT NOT NULL DEFAULT 'unauthorized_route',
     path TEXT NOT NULL,
     user_agent TEXT,
@@ -2104,3 +2104,427 @@ CREATE POLICY "Service role full access to whatsapp_verifications"
     USING (true)
     WITH CHECK (true);
 
+
+
+-- ------------------------------------------------------------------------------
+-- DPDP ACT 2023 & RULES 2025: POLICY VERSIONING & CONSENT RECORDS (Phase 1)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.policy_versions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    type TEXT NOT NULL CHECK (type IN ('privacy_notice', 'terms')),
+    version TEXT NOT NULL,
+    effective_date TIMESTAMPTZ NOT NULL DEFAULT now(),
+    language TEXT NOT NULL DEFAULT 'en',
+    title TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    summary JSONB NOT NULL DEFAULT '{}'::jsonb,
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE(type, version, language)
+);
+
+CREATE INDEX IF NOT EXISTS idx_policy_versions_lookup
+    ON public.policy_versions(type, version, language);
+
+ALTER TABLE public.policy_versions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS policy_versions_public_read ON public.policy_versions;
+CREATE POLICY policy_versions_public_read
+    ON public.policy_versions
+    FOR SELECT
+    USING (true);
+
+CREATE TABLE IF NOT EXISTS public.user_policy_acceptances (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    policy_version_id UUID NOT NULL REFERENCES public.policy_versions(id) ON DELETE RESTRICT,
+    policy_type TEXT NOT NULL CHECK (policy_type IN ('privacy_notice', 'terms')),
+    version TEXT NOT NULL,
+    language TEXT NOT NULL DEFAULT 'en',
+    accepted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    ip_hash TEXT,
+    user_agent TEXT,
+    UNIQUE(user_id, policy_type, version)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_policy_acceptances_user
+    ON public.user_policy_acceptances(user_id, policy_type);
+
+ALTER TABLE public.user_policy_acceptances ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS user_policy_acceptances_user_read ON public.user_policy_acceptances;
+CREATE POLICY user_policy_acceptances_user_read
+    ON public.user_policy_acceptances
+    FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS user_policy_acceptances_user_insert ON public.user_policy_acceptances;
+CREATE POLICY user_policy_acceptances_user_insert
+    ON public.user_policy_acceptances
+    FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id);
+
+CREATE TABLE IF NOT EXISTS public.consent_records (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    purpose TEXT NOT NULL CHECK (purpose IN (
+        'core_service',
+        'marketing_emails',
+        'whatsapp_notifications',
+        'analytics',
+        'ai_feature_processing'
+    )),
+    status TEXT NOT NULL CHECK (status IN ('granted', 'withdrawn')),
+    notice_version TEXT NOT NULL,
+    timestamp TIMESTAMPTZ NOT NULL DEFAULT now(),
+    channel TEXT NOT NULL DEFAULT 'web' CHECK (channel IN (
+        'web',
+        'mobile_web',
+        'api',
+        'privacy_center',
+        'signup',
+        'onboarding'
+    )),
+    ip_hash TEXT,
+    user_agent TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_consent_records_user_timeline
+    ON public.consent_records(user_id, purpose, timestamp DESC);
+
+ALTER TABLE public.consent_records ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS consent_records_user_read ON public.consent_records;
+CREATE POLICY consent_records_user_read
+    ON public.consent_records
+    FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS consent_records_user_insert ON public.consent_records;
+CREATE POLICY consent_records_user_insert
+    ON public.consent_records
+    FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id);
+
+ALTER TABLE public.profiles
+    ADD COLUMN IF NOT EXISTS is_adult_confirmed BOOLEAN NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS accepted_privacy_version TEXT DEFAULT NULL,
+    ADD COLUMN IF NOT EXISTS accepted_terms_version TEXT DEFAULT NULL,
+    ADD COLUMN IF NOT EXISTS last_reconsent_at TIMESTAMPTZ DEFAULT NULL;
+
+
+-- ------------------------------------------------------------------------------
+-- DPDP ACT 2023 & RULES 2025: PRIVACY CENTER & USER RIGHTS (Phase 2)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.privacy_requests (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    request_type TEXT NOT NULL CHECK (request_type IN (
+        'access_export',
+        'correction',
+        'erasure',
+        'grievance',
+        'nomination'
+    )),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN (
+        'pending',
+        'processing',
+        'completed',
+        'cancelled',
+        'rejected'
+    )),
+    details JSONB NOT NULL DEFAULT '{}'::jsonb,
+    target_completion_date TIMESTAMPTZ,
+    completed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_privacy_requests_user ON public.privacy_requests(user_id, request_type);
+CREATE INDEX IF NOT EXISTS idx_privacy_requests_status ON public.privacy_requests(status);
+
+ALTER TABLE public.privacy_requests ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS privacy_requests_user_read ON public.privacy_requests;
+CREATE POLICY privacy_requests_user_read
+    ON public.privacy_requests
+    FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS privacy_requests_user_insert ON public.privacy_requests;
+CREATE POLICY privacy_requests_user_insert
+    ON public.privacy_requests
+    FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id);
+
+CREATE TABLE IF NOT EXISTS public.user_nominations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE UNIQUE,
+    nominee_name TEXT NOT NULL,
+    nominee_email TEXT NOT NULL,
+    relationship TEXT,
+    notes TEXT,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'revoked')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_nominations_user ON public.user_nominations(user_id);
+
+ALTER TABLE public.user_nominations ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS user_nominations_user_read ON public.user_nominations;
+CREATE POLICY user_nominations_user_read
+    ON public.user_nominations
+    FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS user_nominations_user_insert ON public.user_nominations;
+CREATE POLICY user_nominations_user_insert
+    ON public.user_nominations
+    FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS user_nominations_user_update ON public.user_nominations;
+CREATE POLICY user_nominations_user_update
+    ON public.user_nominations
+    FOR UPDATE
+    TO authenticated
+    USING (auth.uid() = user_id)
+    WITH CHECK (auth.uid() = user_id);
+
+CREATE TABLE IF NOT EXISTS public.account_deletion_requests (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE UNIQUE,
+    status TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled', 'cancelled', 'executed')),
+    grace_period_days INT NOT NULL DEFAULT 14,
+    scheduled_purge_at TIMESTAMPTZ NOT NULL,
+    cancellation_reason TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    cancelled_at TIMESTAMPTZ,
+    executed_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_account_deletion_user ON public.account_deletion_requests(user_id, status);
+
+ALTER TABLE public.account_deletion_requests ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS account_deletion_user_read ON public.account_deletion_requests;
+CREATE POLICY account_deletion_user_read
+    ON public.account_deletion_requests
+    FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS account_deletion_user_insert ON public.account_deletion_requests;
+CREATE POLICY account_deletion_user_insert
+    ON public.account_deletion_requests
+    FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS account_deletion_user_update ON public.account_deletion_requests;
+CREATE POLICY account_deletion_user_update
+    ON public.account_deletion_requests
+    FOR UPDATE
+    TO authenticated
+    USING (auth.uid() = user_id)
+    WITH CHECK (auth.uid() = user_id);
+
+CREATE TABLE IF NOT EXISTS public.statutory_tax_archives (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL,
+    invoice_id UUID NOT NULL,
+    invoice_number TEXT NOT NULL,
+    creator_legal_name TEXT NOT NULL,
+    creator_pan_encrypted TEXT NOT NULL,
+    creator_gstin_encrypted TEXT,
+    brand_name TEXT NOT NULL,
+    gross_amount_paise BIGINT NOT NULL,
+    tax_amount_paise BIGINT NOT NULL,
+    invoice_pdf_url TEXT NOT NULL,
+    invoice_date DATE NOT NULL,
+    retention_until DATE NOT NULL,
+    legal_basis TEXT NOT NULL DEFAULT 'Income Tax Act 1961 Sec 44AA & CGST Act 2017 Sec 36',
+    archived_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_tax_archives_user ON public.statutory_tax_archives(user_id);
+CREATE INDEX IF NOT EXISTS idx_tax_archives_retention ON public.statutory_tax_archives(retention_until);
+
+ALTER TABLE public.statutory_tax_archives ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON public.statutory_tax_archives FROM anon, authenticated;
+
+DROP POLICY IF EXISTS tax_archives_service_access ON public.statutory_tax_archives;
+CREATE POLICY tax_archives_service_access
+    ON public.statutory_tax_archives
+    FOR ALL
+    TO service_role
+    USING (true)
+    WITH CHECK (true);
+
+CREATE TABLE IF NOT EXISTS public.grievance_tickets (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    ticket_number TEXT UNIQUE NOT NULL,
+    user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+    complainant_name TEXT NOT NULL,
+    complainant_email TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    description TEXT NOT NULL,
+    category TEXT NOT NULL CHECK (category IN (
+        'data_access',
+        'data_correction',
+        'unauthorized_processing',
+        'erasure',
+        'consent_issue',
+        'general_privacy'
+    )),
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN (
+        'open',
+        'acknowledged',
+        'under_investigation',
+        'resolved',
+        'closed',
+        'escalated'
+    )),
+    target_resolution_date TIMESTAMPTZ NOT NULL,
+    acknowledgement_sent_at TIMESTAMPTZ,
+    resolution_notes TEXT,
+    resolved_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_grievance_tickets_user ON public.grievance_tickets(user_id);
+CREATE INDEX IF NOT EXISTS idx_grievance_tickets_status ON public.grievance_tickets(status);
+
+ALTER TABLE public.grievance_tickets ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS grievance_tickets_user_read ON public.grievance_tickets;
+CREATE POLICY grievance_tickets_user_read
+    ON public.grievance_tickets
+    FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS grievance_tickets_user_insert ON public.grievance_tickets;
+CREATE POLICY grievance_tickets_user_insert
+    ON public.grievance_tickets
+    FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id);
+
+-- ==============================================================================
+-- 28. DPDP PHASE 3: THIRD-PARTY CONTACTS, OPT-OUT, AND SUPPRESSION
+-- ==============================================================================
+ALTER TABLE public.contacts
+  ADD COLUMN IF NOT EXISTS consent_warranty_confirmed BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS consent_warranty_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS consent_notice_version TEXT DEFAULT '1.0.0',
+  ADD COLUMN IF NOT EXISTS is_opted_out BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS opted_out_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS opt_out_reason TEXT,
+  ADD COLUMN IF NOT EXISTS opt_out_channel TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_contacts_user_optout ON public.contacts(user_id, is_opted_out);
+CREATE INDEX IF NOT EXISTS idx_contacts_email_optout ON public.contacts(email, is_opted_out);
+CREATE INDEX IF NOT EXISTS idx_contacts_phone_optout ON public.contacts(phone, is_opted_out) WHERE phone IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS public.global_suppression_list (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  identifier_hash TEXT NOT NULL UNIQUE,
+  identifier_type TEXT NOT NULL CHECK (identifier_type IN ('email', 'phone')),
+  reason TEXT NOT NULL CHECK (reason IN ('user_opt_out', 'third_party_request', 'hard_bounce', 'spam_complaint', 'legal_demand')),
+  source TEXT NOT NULL CHECK (source IN ('email_unsubscribe', 'whatsapp_stop', 'data_request_portal', 'admin_suppression')),
+  suppressed_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  metadata JSONB DEFAULT '{}'::jsonb
+);
+
+CREATE INDEX IF NOT EXISTS idx_suppression_hash ON public.global_suppression_list(identifier_hash);
+
+ALTER TABLE public.global_suppression_list ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Deny all public access to suppression list" ON public.global_suppression_list;
+CREATE POLICY "Deny all public access to suppression list"
+  ON public.global_suppression_list
+  FOR ALL
+  USING (false);
+
+CREATE TABLE IF NOT EXISTS public.external_data_requests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  request_number TEXT NOT NULL UNIQUE,
+  request_type TEXT NOT NULL CHECK (request_type IN ('stop_contact', 'access', 'correction', 'erasure')),
+  identifier_type TEXT NOT NULL CHECK (identifier_type IN ('email', 'phone')),
+  identifier_hash TEXT NOT NULL,
+  requester_masked TEXT NOT NULL,
+  verification_token_hash TEXT,
+  verification_expires_at TIMESTAMPTZ,
+  verified_at TIMESTAMPTZ,
+  status TEXT NOT NULL DEFAULT 'pending_verification' CHECK (status IN ('pending_verification', 'verified', 'processing', 'completed', 'rejected')),
+  details JSONB DEFAULT '{}'::jsonb,
+  admin_notes TEXT,
+  ip_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  completed_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_ext_requests_status ON public.external_data_requests(status);
+CREATE INDEX IF NOT EXISTS idx_ext_requests_hash ON public.external_data_requests(identifier_hash);
+
+ALTER TABLE public.external_data_requests ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Deny direct client queries on external requests" ON public.external_data_requests;
+CREATE POLICY "Deny direct client queries on external requests"
+  ON public.external_data_requests
+  FOR ALL
+  USING (false);
+
+-- ============================================================================
+-- DPDP PHASE 4: PERSONAL DATA BREACH REGISTER & INCIDENT TRACKING (2026-11-28)
+-- Supports DPDP Act 2023 Sec 8(6), DPDP Rules 2025, and CERT-In Cyber Directions
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.dpdp_breach_incidents (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  incident_code text NOT NULL UNIQUE,
+  title text NOT NULL,
+  severity text NOT NULL CHECK (severity IN ('SEV-1', 'SEV-2', 'SEV-3', 'SEV-4')),
+  status text NOT NULL CHECK (status IN ('investigating', 'contained', 'resolved', 'closed')),
+  detected_at timestamptz NOT NULL,
+  contained_at timestamptz,
+  affected_user_count integer DEFAULT 0,
+  affected_data_categories text[] DEFAULT '{}',
+  root_cause text,
+  containment_actions text,
+  dpbi_notified_at timestamptz,
+  users_notified_at timestamptz,
+  decisions text,
+  draft_notification_template text,
+  is_drill boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_dpdp_breach_code ON public.dpdp_breach_incidents(incident_code);
+CREATE INDEX IF NOT EXISTS idx_dpdp_breach_status ON public.dpdp_breach_incidents(status);
+CREATE INDEX IF NOT EXISTS idx_dpdp_breach_severity ON public.dpdp_breach_incidents(severity);
+CREATE INDEX IF NOT EXISTS idx_dpdp_breach_detected ON public.dpdp_breach_incidents(detected_at DESC);
+
+ALTER TABLE public.dpdp_breach_incidents ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Deny all client access to dpdp_breach_incidents" ON public.dpdp_breach_incidents;
+CREATE POLICY "Deny all client access to dpdp_breach_incidents"
+  ON public.dpdp_breach_incidents
+  FOR ALL
+  USING (false);

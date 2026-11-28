@@ -5,6 +5,7 @@ import { Navbar } from '@/components/shared/navbar';
 import { MobileBottomNav } from '@/components/shared/mobile-bottom-nav';
 import { ViewAsBanner } from '@/components/admin/view-as-banner';
 import { getViewAsSession, getViewAsRemainingMinutes } from '@/lib/security/view-as';
+import { ReconsentGate } from '@/components/dpdp/reconsent-modal';
 
 export default async function DashboardLayout({
   children,
@@ -47,6 +48,7 @@ export default async function DashboardLayout({
         />
       )}
       {profile?.onboarding_completed && <Navbar user={user} profile={profile} />}
+      <ReconsentGate />
       <main className="flex-1 flex flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-0">
         {children}
       </main>

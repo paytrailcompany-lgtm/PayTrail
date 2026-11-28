@@ -78,7 +78,20 @@ export const contactSchema = z
       .refine((val) => !val || PHONE_REGEX.test(val.replace(/[\s-]/g, '')), {
         message: 'Enter a valid 10-digit mobile number (e.g. 9876543210 or +91 9876543210)',
       }),
+    consentWarranty: z
+      .preprocess((val) => val === true || val === 'true' || val === 'on', z.boolean())
+      .optional(),
   })
   .strict();
 
+export const createContactSchema = contactSchema.extend({
+  consentWarranty: z
+    .preprocess((val) => val === true || val === 'true' || val === 'on', z.boolean())
+    .refine((val) => val === true, {
+      message:
+        "You must confirm your lawful authority or commercial relationship to share this person's contact details for payment reminders.",
+    }),
+});
+
 export type ContactInput = z.infer<typeof contactSchema>;
+export type CreateContactInput = z.infer<typeof createContactSchema>;

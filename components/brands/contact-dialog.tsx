@@ -17,7 +17,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Loader2, Landmark } from 'lucide-react';
+import { Loader2, Landmark, ShieldCheck } from 'lucide-react';
 
 interface ContactDialogProps {
   open: boolean;
@@ -49,11 +49,19 @@ function ContactForm({
   const [role, setRole] = useState<ContactRoleType>(contact?.role || 'marketing');
   const [email, setEmail] = useState(contact?.email || '');
   const [phone, setPhone] = useState(contact?.phone || '');
+  const [consentWarranty, setConsentWarranty] = useState(isEditing);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isEditing && !consentWarranty) {
+      setError(
+        'You must confirm your lawful authority or commercial relationship to share this person\'s contact details.'
+      );
+      return;
+    }
+
     setIsSubmitting(true);
     setError(null);
 
@@ -63,6 +71,7 @@ function ContactForm({
     formData.append('role', role);
     formData.append('email', email);
     formData.append('phone', phone);
+    formData.append('consentWarranty', consentWarranty ? 'on' : 'false');
 
     const result = isEditing
       ? await updateContactAction(contact.id, formData)
@@ -155,6 +164,31 @@ function ContactForm({
         />
       </div>
 
+      {!isEditing && (
+        <div className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 p-3 space-y-2.5 text-xs">
+          <div className="flex items-start gap-2 text-zinc-700 dark:text-zinc-300 font-medium">
+            <ShieldCheck className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" />
+            <span>Digital Personal Data Protection Notice</span>
+          </div>
+          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
+            PayTrail processes this contact&apos;s details to deliver your GST tax invoices and send automated milestone payment reminders on your behalf. Reminders include your payment coordinates and a direct 1-click opt-out link.
+          </p>
+          <label className="flex items-start gap-2.5 pt-1 cursor-pointer">
+            <input
+              type="checkbox"
+              id="contact-consent-warranty"
+              checked={consentWarranty}
+              onChange={(e) => setConsentWarranty(e.target.checked)}
+              className="mt-0.5 size-4 rounded border-zinc-300 dark:border-zinc-700 text-zinc-900 focus:ring-zinc-500 shrink-0"
+              required
+            />
+            <span className="text-[11px] text-zinc-700 dark:text-zinc-300 leading-tight select-none">
+              <strong>Creator Warranty:</strong> I confirm that I have the lawful right, authorization, or commercial relationship to share this person&apos;s contact details for invoice delivery and payment reminders. <span className="text-red-500">*</span>
+            </span>
+          </label>
+        </div>
+      )}
+
       <DialogFooter className="pt-2 gap-2">
         <Button
           type="button"
@@ -168,7 +202,7 @@ function ContactForm({
         <Button
           type="submit"
           size="sm"
-          disabled={isSubmitting}
+          disabled={isSubmitting || (!isEditing && !consentWarranty)}
           className="w-full sm:w-auto min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-medium bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 touch-manipulation"
         >
           {isSubmitting ? (

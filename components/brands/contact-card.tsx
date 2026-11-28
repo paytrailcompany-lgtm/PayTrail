@@ -13,6 +13,7 @@ import {
   Edit2,
   Trash2,
   Landmark,
+  Ban,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -29,6 +30,9 @@ export interface ContactData {
   email: string;
   phone: string | null;
   brand_id: string;
+  is_opted_out?: boolean;
+  opted_out_at?: string | null;
+  opt_out_reason?: string | null;
 }
 
 interface ContactCardProps {
@@ -87,12 +91,23 @@ export function ContactCard({ contact, brandName }: ContactCardProps) {
                 </span>
               )}
             </div>
-            <Badge
-              variant="outline"
-              className={`text-[10px] font-medium border ${roleConfig.className}`}
-            >
-              {roleConfig.label}
-            </Badge>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge
+                variant="outline"
+                className={`text-[10px] font-medium border ${roleConfig.className}`}
+              >
+                {roleConfig.label}
+              </Badge>
+              {contact.is_opted_out && (
+                <Badge
+                  variant="outline"
+                  className="text-[10px] font-medium border bg-red-50 text-red-700 border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-800 flex items-center gap-1"
+                >
+                  <Ban className="size-2.5" />
+                  Opted Out
+                </Badge>
+              )}
+            </div>
           </div>
 
           <DropdownMenu>
@@ -140,6 +155,15 @@ export function ContactCard({ contact, brandName }: ContactCardProps) {
             <div className="flex items-center gap-2 text-zinc-400 text-[11px]">
               <Phone className="size-3.5 text-zinc-300 dark:text-zinc-700 shrink-0" />
               <span>No phone added</span>
+            </div>
+          )}
+
+          {contact.is_opted_out && (
+            <div className="mt-2 rounded-md bg-amber-50 dark:bg-amber-950/40 p-2 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-300 flex items-start gap-1.5">
+              <Ban className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+              <span>
+                This contact opted out of automated reminders. Messages are suppressed.
+              </span>
             </div>
           )}
         </div>

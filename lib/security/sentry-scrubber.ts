@@ -78,6 +78,12 @@ const SENSITIVE_QUERY_KEYS = new Set([
   'upi',
   'upi_id',
   'email',
+  'contact',
+  'contact_email',
+  'contact_phone',
+  'brand_email',
+  'recipient',
+  'beneficiary',
 ]);
 
 const IGNORED_CONTROL_FLOW_MESSAGES = ['NEXT_REDIRECT', 'NEXT_NOT_FOUND'];

@@ -11,6 +11,7 @@ import { type ExtractedDealData } from '@/lib/validations/whatsapp';
 import { PRICING_PLANS, normalizePlanId } from '@/lib/plans';
 import { rupeesToPaise } from '@/lib/utils';
 import { handleInboundVerificationMessage } from './verification-handler';
+import { hashIdentifierForSuppression } from '@/lib/dpdp/hashing';
 
 export interface MetaWhatsAppMessage {
   from: string;
@@ -56,8 +57,111 @@ export async function processIncomingWhatsAppMessage(
   }
 
   const supabase = createServiceClient();
+  const textBody = message.text?.body?.trim().toUpperCase();
 
-  // 1. Identify Creator by Phone Number
+  // 2. Handle WhatsApp Opt-Out / Compliance ("STOP" / "START") for any sender (Creator OR Brand Contact)
+  if (textBody === 'STOP') {
+    const phoneHash = hashIdentifierForSuppression(phone);
+    const nowIso = new Date().toISOString();
+
+    // 2a. Check & update creator WhatsApp account if present
+    await supabase
+      .from('creator_whatsapp_accounts')
+      .update({ is_opted_out: true, updated_at: nowIso })
+      .eq('phone', phone);
+
+    // 2b. Check & update brand contact records matching this phone
+    try {
+      const contactsBuilder = supabase.from('contacts');
+      if (contactsBuilder && typeof contactsBuilder.update === 'function') {
+        const updateChain = contactsBuilder.update({
+          is_opted_out: true,
+          opted_out_at: nowIso,
+          opt_out_reason: 'whatsapp_stop',
+          opt_out_channel: 'whatsapp_stop',
+          updated_at: nowIso,
+        });
+        if (updateChain && typeof updateChain.eq === 'function') {
+          await updateChain.eq('phone', phone);
+        }
+      }
+    } catch (err) {
+      logger.error('Error updating contacts on WhatsApp STOP', { error: err });
+    }
+
+    // 2c. Add to Global Suppression List (privacy-preserving hashed entry)
+    try {
+      const suppBuilder = supabase.from('global_suppression_list');
+      if (suppBuilder && typeof suppBuilder.upsert === 'function') {
+        await suppBuilder.upsert(
+          {
+            identifier_hash: phoneHash,
+            identifier_type: 'phone',
+            reason: 'user_opt_out',
+            source: 'whatsapp_stop',
+            suppressed_at: nowIso,
+          },
+          { onConflict: 'identifier_hash' }
+        );
+      }
+    } catch (err) {
+      logger.error('Error recording suppression on WhatsApp STOP', { error: err });
+    }
+
+    await sendWhatsAppTextMessage(
+      phone,
+      'You have been unsubscribed from PayTrail notifications and payment reminders. No further messages will be sent to this number. Reply START anytime to re-enable.'
+    );
+    return { success: true, action: 'opted_out' };
+  }
+
+  if (textBody === 'START') {
+    const phoneHash = hashIdentifierForSuppression(phone);
+    const nowIso = new Date().toISOString();
+
+    await supabase
+      .from('creator_whatsapp_accounts')
+      .update({ is_opted_out: false, updated_at: nowIso })
+      .eq('phone', phone);
+
+    try {
+      const contactsBuilder = supabase.from('contacts');
+      if (contactsBuilder && typeof contactsBuilder.update === 'function') {
+        const updateChain = contactsBuilder.update({
+          is_opted_out: false,
+          opted_out_at: null,
+          opt_out_reason: null,
+          opt_out_channel: null,
+          updated_at: nowIso,
+        });
+        if (updateChain && typeof updateChain.eq === 'function') {
+          await updateChain.eq('phone', phone);
+        }
+      }
+    } catch (err) {
+      logger.error('Error updating contacts on WhatsApp START', { error: err });
+    }
+
+    try {
+      const suppBuilder = supabase.from('global_suppression_list');
+      if (suppBuilder && typeof suppBuilder.delete === 'function') {
+        const delChain = suppBuilder.delete();
+        if (delChain && typeof delChain.eq === 'function') {
+          await delChain.eq('identifier_hash', phoneHash);
+        }
+      }
+    } catch (err) {
+      logger.error('Error removing suppression on WhatsApp START', { error: err });
+    }
+
+    await sendWhatsAppTextMessage(
+      phone,
+      'You have re-subscribed to PayTrail notifications! If you are a creator, send any voice note or text to log a deal.'
+    );
+    return { success: true, action: 'opted_in' };
+  }
+
+  // 3. Identify Creator by Phone Number
   const { data: account, error: accountError } = await supabase
     .from('creator_whatsapp_accounts')
     .select('id, user_id, is_verified, is_opted_out')
@@ -68,7 +172,7 @@ export async function processIncomingWhatsAppMessage(
     logger.error('Error looking up WhatsApp account', { error: accountError });
   }
 
-  // 2. Handle Unlinked / Unverified Phone Numbers
+  // 4. Handle Unlinked / Unverified Phone Numbers
   if (!account || !account.is_verified) {
     const appUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.paytrail.online').replace(/\/$/, '');
     await sendWhatsAppTextMessage(
@@ -76,34 +180,6 @@ export async function processIncomingWhatsAppMessage(
       `👋 Welcome to PayTrail!\n\nThis WhatsApp number is not yet linked to an active creator account.\n\nTo log brand deals using voice notes, please link your phone number in Settings:\n${appUrl}/settings/whatsapp`
     );
     return { success: true, action: 'unlinked_notice_sent' };
-  }
-
-  // 3. Handle WhatsApp Opt-Out / Compliance ("STOP" / "START")
-  const textBody = message.text?.body?.trim().toUpperCase();
-  if (textBody === 'STOP') {
-    await supabase
-      .from('creator_whatsapp_accounts')
-      .update({ is_opted_out: true, updated_at: new Date().toISOString() })
-      .eq('id', account.id);
-
-    await sendWhatsAppTextMessage(
-      phone,
-      'You have been unsubscribed from PayTrail WhatsApp notifications. Reply START anytime to re-enable.'
-    );
-    return { success: true, action: 'opted_out' };
-  }
-
-  if (textBody === 'START') {
-    await supabase
-      .from('creator_whatsapp_accounts')
-      .update({ is_opted_out: false, updated_at: new Date().toISOString() })
-      .eq('id', account.id);
-
-    await sendWhatsAppTextMessage(
-      phone,
-      'You have re-subscribed to PayTrail notifications! Send any voice note or text to log a brand deal.'
-    );
-    return { success: true, action: 'opted_in' };
   }
 
   if (account.is_opted_out) {

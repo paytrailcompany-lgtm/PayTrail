@@ -192,6 +192,8 @@ describe('Phase 2 Group B: Auth, Admin Lockdown, View-As, & Isolation Verificati
     fd.set('businessName', 'Creator Studio');
     fd.set('email', 'existing-customer@example.com');
     fd.set('password', 'StrongPass123');
+    fd.set('isAdult', 'on');
+    fd.set('acceptTermsAndPrivacy', 'on');
 
     const signupRes = await signupAction(null, fd);
     expect(signupRes.success).toBe(true);

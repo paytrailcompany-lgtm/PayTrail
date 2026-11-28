@@ -14,7 +14,9 @@ import {
   Activity,
   Gauge,
   Cookie,
+  AlertTriangle,
 } from 'lucide-react';
+import { MultilingualNoticeViewer } from '@/components/dpdp/multilingual-notice-viewer';
 import { siteConfig } from '@/lib/site-config';
 import { LandingNavbar } from '@/components/landing/landing-navbar';
 import { LandingFooter } from '@/components/landing/landing-footer';
@@ -55,19 +57,35 @@ export default function PrivacyPage() {
 
           {/* Main Document Container */}
           <article className="bg-card text-foreground p-5 sm:p-10 md:p-12 rounded-2xl border-2 border-foreground/15 shadow-xs space-y-8 text-sm leading-relaxed">
+            {/* DRAFT LEGAL REVIEW BANNER (Preserved per User Protocol) */}
+            <div className="rounded-xl bg-amber-500/10 border-2 border-amber-500/40 p-4 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3">
+              <AlertTriangle className="size-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-bold uppercase tracking-wider text-[11px]">
+                  DRAFT: Requires Formal Legal Review
+                </p>
+                <p className="text-muted-foreground leading-relaxed">
+                  This Privacy Notice has been prepared to support the requirements of India&apos;s Digital Personal Data Protection Act, 2023 and DPDP Rules, 2025. It is pending final legal counsel review. Do not remove this notice banner without legal sign-off.
+                </p>
+              </div>
+            </div>
+
             {/* Header */}
             <header className="space-y-3 pb-6 border-b border-border">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-mono font-semibold text-emerald-700 dark:text-emerald-300">
                 <ShieldCheck className="size-3.5" />
-                <span>DPDP Act 2023 Compliant</span>
+                <span>Designed to Support DPDP Act, 2023</span>
               </div>
               <h1 className="font-display text-3xl sm:text-4xl font-black tracking-tight text-foreground">
-                Privacy Policy
+                Privacy Policy &amp; Notice
               </h1>
               <p className="text-xs font-mono text-muted-foreground">
-                Effective Date: November 11, 2026 &bull; Last Updated: November 11, 2026 &bull; Applicable to {siteConfig.productName}
+                Effective Date: November 28, 2026 &bull; Version 1.0.0 &bull; Applicable to {siteConfig.productName}
               </p>
             </header>
+
+            {/* Multilingual Notice Viewer (English, Hindi, Hinglish) */}
+            <MultilingualNoticeViewer />
 
             {/* Section 1: Introduction & Data Fiduciary */}
             <section className="space-y-3">

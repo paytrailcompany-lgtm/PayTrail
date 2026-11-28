@@ -23,6 +23,7 @@ import { canAccessWhatsAppBusinessReminders, PRICING_PLANS, normalizePlanId } fr
 import { constantTimeCompare } from '@/lib/security/constant-time';
 import { logger } from '@/lib/logger';
 import { triggerMilestoneReminderWorkflow } from '@/lib/conductor';
+import { hashIdentifierForSuppression } from '@/lib/dpdp/hashing';
 import type { Database } from '@/lib/types/database';
 
 export const dynamic = 'force-dynamic';
@@ -277,12 +278,13 @@ async function handleCronRun(request: NextRequest) {
           continue;
         }
 
-        // Fetch brand contacts for this deal
+        // Fetch brand contacts for this deal (filtering out opted-out contacts)
         const { data: contactsData } = await supabase
           .from('contacts')
-          .select('id, brand_id, name, role, email, phone')
+          .select('id, brand_id, name, role, email, phone, is_opted_out')
           .eq('brand_id', deal.brand_id)
-          .eq('user_id', deal.user_id);
+          .eq('user_id', deal.user_id)
+          .eq('is_opted_out', false);
 
         const contacts = (contactsData || []) as EngineContact[];
         const recipient = selectBestContact(contacts);
@@ -291,6 +293,23 @@ async function handleCronRun(request: NextRequest) {
           errors.push(
             `Milestone ${m.id} (${deal.campaign_name}): No valid brand contact found. Reminder skipped.`
           );
+          skipped += 1;
+          continue;
+        }
+
+        // DPDP Check: Verify recipient email against Global Suppression List
+        const emailHash = hashIdentifierForSuppression(recipient.email);
+        const { data: suppressedEmail } = await supabase
+          .from('global_suppression_list')
+          .select('id')
+          .eq('identifier_hash', emailHash)
+          .maybeSingle();
+
+        if (suppressedEmail) {
+          logger.info('Recipient email is globally suppressed under DPDP. Skipping reminder dispatch.', {
+            milestoneId: m.id,
+            emailHash,
+          });
           skipped += 1;
           continue;
         }
@@ -480,7 +499,24 @@ async function handleCronRun(request: NextRequest) {
             const waRecipient = selectBestWhatsAppContact(contacts);
             const waIdempotencyKey = `rem_wa_${m.id}_${step.offset_days}_${today}`;
 
-            if (autoSend && !inQuietHours && waRecipient?.phone && !existingWaKeys.has(waIdempotencyKey)) {
+            let isWaPhoneSuppressed = false;
+            if (waRecipient?.phone) {
+              const phoneHash = hashIdentifierForSuppression(waRecipient.phone);
+              const { data: suppressedPhone } = await supabase
+                .from('global_suppression_list')
+                .select('id')
+                .eq('identifier_hash', phoneHash)
+                .maybeSingle();
+              if (suppressedPhone) isWaPhoneSuppressed = true;
+            }
+
+            if (
+              autoSend &&
+              !inQuietHours &&
+              waRecipient?.phone &&
+              !isWaPhoneSuppressed &&
+              !existingWaKeys.has(waIdempotencyKey)
+            ) {
               const waTemplate: WabaTemplateKey =
                 step.offset_days < 0
                   ? 'upcoming_payment'

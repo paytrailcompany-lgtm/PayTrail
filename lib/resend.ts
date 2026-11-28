@@ -3,6 +3,7 @@ import { Resend } from 'resend';
 import { formatINR, formatDate } from './utils';
 import { getReminderContentMeta } from './reminder-engine';
 import { escapeHtml, sanitizeEmailHeader, sanitizeHttpUrl } from './security/sanitize';
+import { signOptOutToken } from './dpdp/hashing';
 import { logger } from './logger';
 
 export interface EmailReminderParams {
@@ -239,10 +240,18 @@ export function buildReminderEmailHtml(params: EmailReminderParams): {
       </p>
     </div>
 
-    <!-- Footer -->
-    <div style="padding: 20px 32px; background-color: #f8fafc; border-top: 1px solid #f1f5f9; font-size: 11px; color: #94a3b8; line-height: 1.6;">
-      <p style="margin: 0;">
-        This automated payment reminder was dispatched on behalf of <strong>${safeCreatorBusiness}</strong> using PayTrail. Reminders stop automatically once settlement is recorded.
+    <!-- Statutory Notice & Opt-Out Footer (DPDP Act 2023) -->
+    <div style="padding: 20px 32px; background-color: #f8fafc; border-top: 1px solid #f1f5f9; font-size: 11px; color: #64748b; line-height: 1.6;">
+      <p style="margin: 0 0 6px 0; font-weight: 600; color: #475569;">
+        Notice of Processing (Digital Personal Data Protection Act, 2023)
+      </p>
+      <p style="margin: 0 0 10px 0;">
+        This automated payment reminder was dispatched by <strong>PayTrail Technologies</strong> on behalf of <strong>${safeCreatorBusiness}</strong> regarding the payment milestone for <strong>${safeCampaignName}</strong>. Your business email was provided by ${safeCreatorBusiness} solely for billing and invoice settlement communications.
+      </p>
+      <p style="margin: 0; font-size: 11px;">
+        To stop receiving automated reminders for this email address:
+        <a href="${appUrl}/data-request/opt-out?token=${signOptOutToken({ email: recipient.email })}" style="color: #0284c7; text-decoration: underline; font-weight: 600;">Unsubscribe & Stop Reminders</a> &bull;
+        <a href="${appUrl}/data-request" style="color: #64748b; text-decoration: underline;">Exercise Data Privacy Rights</a>
       </p>
     </div>
   </div>
@@ -276,6 +285,13 @@ ${invoiceUrl ? `View Invoice: ${invoiceUrl}` : ''}
 
 Best regards,
 ${creator.full_name} (${creator.business_name})
+
+--------------------------------------------------
+NOTICE OF PROCESSING (Digital Personal Data Protection Act, 2023):
+Dispatched by PayTrail on behalf of ${creator.business_name} regarding ${deal.campaign_name}.
+Your business contact details are processed solely for invoicing and payment reminders.
+To stop reminders: ${appUrl}/data-request/opt-out?token=${signOptOutToken({ email: recipient.email })}
+To exercise data rights: ${appUrl}/data-request
   `.trim();
 
   return {
@@ -609,6 +625,222 @@ View Invoice in Dashboard: ${invoiceUrl}
     };
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : 'Portal notification email dispatch error';
+    return { success: false, error: errorMsg };
+  }
+}
+
+
+export interface GrievanceAcknowledgementParams {
+  recipientEmail: string;
+  recipientName: string;
+  ticketNumber: string;
+  subject: string;
+  targetDays?: number;
+  grievanceOfficerName?: string;
+}
+
+/**
+ * Dispatches an automated formal grievance acknowledgement under DPDP Act 2023 Section 13
+ */
+export async function sendGrievanceAcknowledgementEmail(
+  params: GrievanceAcknowledgementParams
+): Promise<{ success: boolean; messageId?: string; error?: string; mock?: boolean }> {
+  const apiKey = process.env.RESEND_API_KEY;
+  const fromEmail = process.env.RESEND_FROM_EMAIL || 'grievance@paytrail.online';
+  const targetDays = params.targetDays || 7;
+  const officerName = params.grievanceOfficerName || 'Grievance Redressal Desk';
+
+  const safeSubject = `[PayTrail Grievance] Acknowledgement - Ticket #${sanitizeEmailHeader(params.ticketNumber, 50)}`;
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+      <head><meta charset="utf-8"></head>
+      <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #111; max-width: 600px; margin: 0 auto; padding: 20px;">
+        <div style="border-bottom: 2px solid #000; padding-bottom: 12px; margin-bottom: 20px;">
+          <h2 style="margin: 0; font-size: 20px;">PayTrail Grievance Redressal Desk</h2>
+          <p style="margin: 4px 0 0; font-size: 12px; color: #666;">Statutory Intimation under Digital Personal Data Protection Act, 2023 (Section 13)</p>
+        </div>
+        <p>Dear ${escapeHtml(params.recipientName)},</p>
+        <p>We acknowledge receipt of your data protection inquiry/grievance regarding: <strong>${escapeHtml(params.subject)}</strong>.</p>
+        <div style="background-color: #f4f4f5; border: 1px solid #e4e4e7; border-radius: 8px; padding: 16px; margin: 20px 0;">
+          <p style="margin: 0 0 8px; font-size: 13px;"><strong>Ticket Number:</strong> ${escapeHtml(params.ticketNumber)}</p>
+          <p style="margin: 0 0 8px; font-size: 13px;"><strong>Designated Officer:</strong> ${escapeHtml(officerName)}</p>
+          <p style="margin: 0; font-size: 13px;"><strong>Resolution Commitment:</strong> Within ${targetDays} business days</p>
+        </div>
+        <p style="font-size: 13px; color: #444;">Our Grievance Officer is reviewing your request in accordance with the DPDP Rules, 2025. You will receive further updates directly on this email thread.</p>
+        <p style="font-size: 12px; color: #888; margin-top: 30px; border-top: 1px solid #eee; padding-top: 12px;">
+          PayTrail India &bull; Grievance Email: grievance@paytrail.online &bull; www.paytrail.online
+        </p>
+      </body>
+    </html>
+  `.trim();
+
+  const text = `
+PayTrail Grievance Redressal Desk
+Ticket Number: ${params.ticketNumber}
+
+Dear ${params.recipientName},
+
+We acknowledge receipt of your data protection inquiry/grievance regarding: "${params.subject}".
+
+Designated Officer: ${officerName}
+Resolution Commitment: Within ${targetDays} business days
+
+Our Grievance Officer is reviewing your submission in accordance with Section 13 of the Digital Personal Data Protection Act, 2023.
+
+PayTrail India | grievance@paytrail.online
+  `.trim();
+
+  if (!apiKey || apiKey === 're_123' || apiKey.startsWith('mock_') || process.env.NODE_ENV === 'test') {
+    return {
+      success: true,
+      messageId: `simulated-grievance-ack-${Date.now()}`,
+      mock: true,
+    };
+  }
+
+  try {
+    const resend = new Resend(apiKey);
+    const { data, error } = await resend.emails.send({
+      from: fromEmail,
+      to: [params.recipientEmail],
+      subject: safeSubject,
+      html,
+      text,
+    });
+
+    if (error) {
+      logger.error('[Resend Grievance Ack Error]', error);
+      return { success: false, error: error.message };
+    }
+
+    return {
+      success: true,
+      messageId: data?.id,
+      mock: false,
+    };
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : 'Grievance acknowledgement dispatch error';
+    return { success: false, error: errorMsg };
+  }
+}
+
+export interface ErasureConfirmationEmailParams {
+  recipientEmail: string;
+  recipientName: string;
+  certificateId: string;
+  anonymizedSubjectHash: string;
+  certificateText: string;
+  hasArchivedInvoices: boolean;
+}
+
+/**
+ * Dispatches an official Deletion Certificate and completion confirmation
+ * under Section 12(3) of India's Digital Personal Data Protection Act, 2023.
+ */
+export async function sendErasureConfirmationEmail(
+  params: ErasureConfirmationEmailParams
+): Promise<EmailSendResult> {
+  const apiKey = process.env.RESEND_API_KEY;
+  const fromEmail =
+    process.env.RESEND_FROM_EMAIL ||
+    'PayTrail Privacy Officer <privacy@notifications.paytrail.online>';
+
+  const subject = `[CONFIRMATION] Account Erasure & Deletion Certificate (${params.certificateId})`;
+  const safeSubject = sanitizeEmailHeader(subject);
+  const safeName = escapeHtml(params.recipientName || 'Creator');
+
+  const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>${safeSubject}</title>
+</head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 24px 12px; color: #0f172a;">
+  <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+    <div style="padding: 24px 32px; border-bottom: 1px solid #f1f5f9; background-color: #0f172a; color: #ffffff;">
+      <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; font-family: monospace;">PAYTRAIL STATUTORY NOTICE</div>
+      <div style="font-size: 18px; font-weight: 700; color: #ffffff; margin-top: 4px;">Account Erasure Completed</div>
+    </div>
+    <div style="padding: 32px;">
+      <p style="font-size: 14px; color: #334155; margin-top: 0;">Dear ${safeName},</p>
+      <p style="font-size: 14px; color: #334155; line-height: 1.6;">
+        This email confirms that your Right to Erasure request under Section 12(3) of the <strong>Digital Personal Data Protection Act, 2023</strong> has been executed.
+      </p>
+      <p style="font-size: 14px; color: #334155; line-height: 1.6;">
+        All personal profile coordinates, bank accounts, UPI IDs, brand contacts, and negotiation logs associated with your account have been permanently erased and irreversibly anonymized.
+      </p>
+      ${
+        params.hasArchivedInvoices
+          ? `
+      <div style="background-color: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 16px; margin: 20px 0; font-size: 12px; color: #92400e; line-height: 1.5;">
+        <strong>Statutory Tax Legal Hold (Section 8(7)):</strong><br>
+        In compliance with Section 44AA of the Income Tax Act, 1961 and Section 36 of the CGST Act, 2017, historical GST tax invoices and accounting records have been moved to a restricted statutory tax archive. No further reminders or commercial processing will occur.
+      </div>`
+          : ''
+      }
+      <div style="margin-top: 24px;">
+        <div style="font-size: 12px; font-weight: 700; color: #475569; text-transform: uppercase; margin-bottom: 8px;">Official Deletion Certificate</div>
+        <pre style="background-color: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px; padding: 14px; font-family: monospace; font-size: 11px; color: #1e293b; overflow-x: auto; white-space: pre-wrap;">${escapeHtml(params.certificateText)}</pre>
+      </div>
+    </div>
+    <div style="padding: 16px 32px; background-color: #f8fafc; border-top: 1px solid #f1f5f9; font-size: 11px; color: #94a3b8; text-align: center;">
+      PayTrail Technologies &bull; Designed to support Digital Personal Data Protection Act, 2023
+    </div>
+  </div>
+</body>
+</html>
+  `.trim();
+
+  const text = `
+Account Erasure Completed
+Certificate ID: ${params.certificateId}
+
+Dear ${params.recipientName || 'Creator'},
+
+Your account erasure request under Section 12(3) of the Digital Personal Data Protection Act, 2023 has been executed.
+
+All personal profile coordinates, bank accounts, UPI IDs, brand contacts, and negotiation logs have been permanently erased and irreversibly anonymized.
+
+${params.hasArchivedInvoices ? 'NOTE: Historical GST tax invoices are retained in a restricted statutory tax archive pursuant to Section 44AA of the Income Tax Act, 1961 and Section 36 of the CGST Act, 2017.\n' : ''}
+OFFICIAL DELETION CERTIFICATE:
+${params.certificateText}
+
+PayTrail Technologies | privacy@notifications.paytrail.online
+  `.trim();
+
+  if (!apiKey || apiKey === 're_123' || apiKey.startsWith('mock_') || process.env.NODE_ENV === 'test') {
+    return {
+      success: true,
+      messageId: `simulated-erasure-conf-${Date.now()}`,
+      mock: true,
+    };
+  }
+
+  try {
+    const resend = new Resend(apiKey);
+    const { data, error } = await resend.emails.send({
+      from: fromEmail,
+      to: [params.recipientEmail],
+      subject: safeSubject,
+      html,
+      text,
+    });
+
+    if (error) {
+      logger.error('[Resend Erasure Confirmation Error]', error);
+      return { success: false, error: error.message };
+    }
+
+    return {
+      success: true,
+      messageId: data?.id,
+      mock: false,
+    };
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : 'Erasure confirmation dispatch error';
     return { success: false, error: errorMsg };
   }
 }

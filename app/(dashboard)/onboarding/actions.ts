@@ -91,6 +91,9 @@ export async function completeOnboardingAction(
       plan: 'free',
       timezone: 'Asia/Kolkata',
       onboarding_completed: true,
+      is_adult_confirmed: true,
+      accepted_privacy_version: '1.0.0',
+      accepted_terms_version: '1.0.0',
       updated_at: new Date().toISOString(),
     });
 

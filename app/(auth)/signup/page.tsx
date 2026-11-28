@@ -14,8 +14,9 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { GoogleSignInButton } from '@/components/auth/google-button';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
-import { ArrowRight, CheckCircle2, ShieldCheck, Loader2, Sparkles } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ShieldCheck, Loader2, Sparkles, Lock } from 'lucide-react';
 import { PRICING_PLANS, normalizePlanId, type PlanId } from '@/lib/plans';
+import { PlainNoticeSummary } from '@/components/dpdp/notice-summary';
 
 function SignupForm() {
   const [state, formAction, isPending] = useActionState(signupAction, null);
@@ -117,6 +118,9 @@ function SignupForm() {
                   </div>
                 </div>
 
+                {/* DPDP Section 5 Pre-Collection Notice Summary */}
+                <PlainNoticeSummary className="my-2" />
+
                 <form action={formAction} className="space-y-4">
                   {/* Hidden inputs to pass selected plan and billing cycle */}
                   <input type="hidden" name="plan" value={planId} />
@@ -199,6 +203,84 @@ function SignupForm() {
                         {state.fieldErrors.password[0]}
                       </p>
                     )}
+                  </div>
+
+                  {/* DPDP Act 2023: Unbundled Consents & Age Gating */}
+                  <div className="space-y-3 pt-2 pb-1 border-t border-border">
+                    {/* Mandatory: 18+ Age Gating (Section 9) */}
+                    <div className="space-y-1">
+                      <label htmlFor="isAdult" className="flex items-start gap-2 cursor-pointer text-xs leading-relaxed text-foreground select-none">
+                        <input
+                          id="isAdult"
+                          name="isAdult"
+                          type="checkbox"
+                          required
+                          className="mt-0.5 size-4 rounded border-2 border-foreground/40 text-brand focus:ring-brand accent-brand shrink-0 cursor-pointer"
+                        />
+                        <span>
+                          <strong className="text-foreground">I am 18 years of age or older.</strong> I confirm I am legally competent to enter into contracts under the Indian Contract Act, 1872 and DPDP Act, 2023.
+                        </span>
+                      </label>
+                      {state?.fieldErrors?.isAdult && (
+                        <p className="text-xs text-destructive pl-6">
+                          {state.fieldErrors.isAdult[0]}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Mandatory: Terms & Privacy Notice Acceptance (Section 5 & 6) */}
+                    <div className="space-y-1">
+                      <label htmlFor="acceptTermsAndPrivacy" className="flex items-start gap-2 cursor-pointer text-xs leading-relaxed text-foreground select-none">
+                        <input
+                          id="acceptTermsAndPrivacy"
+                          name="acceptTermsAndPrivacy"
+                          type="checkbox"
+                          required
+                          className="mt-0.5 size-4 rounded border-2 border-foreground/40 text-brand focus:ring-brand accent-brand shrink-0 cursor-pointer"
+                        />
+                        <span>
+                          I have read the Plain-Language Notice Summary and accept the{' '}
+                          <Link href="/terms" target="_blank" className="font-semibold text-foreground underline hover:text-brand">
+                            Terms of Service
+                          </Link>{' '}
+                          and{' '}
+                          <Link href="/privacy" target="_blank" className="font-semibold text-foreground underline hover:text-brand">
+                            Privacy Notice
+                          </Link>.
+                        </span>
+                      </label>
+                      {state?.fieldErrors?.acceptTermsAndPrivacy && (
+                        <p className="text-xs text-destructive pl-6">
+                          {state.fieldErrors.acceptTermsAndPrivacy[0]}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Optional 1: WhatsApp Notifications (Never pre-ticked!) */}
+                    <label htmlFor="optInWhatsApp" className="flex items-start gap-2 cursor-pointer text-xs leading-relaxed text-muted-foreground hover:text-foreground select-none">
+                      <input
+                        id="optInWhatsApp"
+                        name="optInWhatsApp"
+                        type="checkbox"
+                        className="mt-0.5 size-4 rounded border-2 border-foreground/30 text-brand focus:ring-brand accent-brand shrink-0 cursor-pointer"
+                      />
+                      <span>
+                        <span className="font-semibold text-foreground">(Optional)</span> Receive automated WhatsApp deal milestone alerts and voice-logging updates.
+                      </span>
+                    </label>
+
+                    {/* Optional 2: Marketing Emails (Never pre-ticked!) */}
+                    <label htmlFor="optInMarketing" className="flex items-start gap-2 cursor-pointer text-xs leading-relaxed text-muted-foreground hover:text-foreground select-none">
+                      <input
+                        id="optInMarketing"
+                        name="optInMarketing"
+                        type="checkbox"
+                        className="mt-0.5 size-4 rounded border-2 border-foreground/30 text-brand focus:ring-brand accent-brand shrink-0 cursor-pointer"
+                      />
+                      <span>
+                        <span className="font-semibold text-foreground">(Optional)</span> Receive occasional creator growth tips and product updates via email.
+                      </span>
+                    </label>
                   </div>
 
                   <Button

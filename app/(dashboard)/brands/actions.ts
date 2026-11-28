@@ -2,7 +2,9 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
-import { brandSchema, contactSchema } from '@/lib/validations/brand';
+import { createServiceClient } from '@/lib/supabase/service';
+import { brandSchema, contactSchema, createContactSchema } from '@/lib/validations/brand';
+import { hashIdentifierForSuppression } from '@/lib/dpdp/hashing';
 import { uuidSchema } from '@/lib/validations/common';
 import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import { sanitizeHttpUrl } from '@/lib/security/sanitize';
@@ -189,9 +191,10 @@ export async function createContactAction(formData: FormData): Promise<BrandActi
     role: formData.get('role'),
     email: formData.get('email'),
     phone: formData.get('phone'),
+    consentWarranty: formData.get('consentWarranty'),
   };
 
-  const validation = contactSchema.safeParse(rawData);
+  const validation = createContactSchema.safeParse(rawData);
   if (!validation.success) {
     return {
       fieldErrors: validation.error.flatten().fieldErrors,
@@ -200,6 +203,32 @@ export async function createContactAction(formData: FormData): Promise<BrandActi
   }
 
   const { brandId, name, role, email, phone } = validation.data;
+
+  // DPDP Safeguard: Check global suppression list before storing or contacting third party
+  try {
+    const serviceClient = createServiceClient();
+    const emailHash = hashIdentifierForSuppression(email);
+    const phoneHash = phone ? hashIdentifierForSuppression(phone) : null;
+
+    const hashesToCheck = [emailHash];
+    if (phoneHash) hashesToCheck.push(phoneHash);
+
+    const { data: suppressed } = await serviceClient
+      .from('global_suppression_list')
+      .select('id, reason')
+      .in('identifier_hash', hashesToCheck)
+      .limit(1);
+
+    if (suppressed && suppressed.length > 0) {
+      return {
+        error:
+          'This contact email or phone number has exercised their right to opt out or requested suppression from PayTrail notifications and cannot be added.',
+      };
+    }
+  } catch (err) {
+    // If suppression lookup fails, fail closed or log
+    console.error('Error verifying suppression status in createContactAction:', err);
+  }
 
   const { data, error } = await supabase
     .from('contacts')
@@ -210,6 +239,10 @@ export async function createContactAction(formData: FormData): Promise<BrandActi
       role,
       email: email.toLowerCase(),
       phone: phone || null,
+      consent_warranty_confirmed: true,
+      consent_warranty_at: new Date().toISOString(),
+      consent_notice_version: '1.0.0',
+      is_opted_out: false,
     })
     .select('id')
     .single();

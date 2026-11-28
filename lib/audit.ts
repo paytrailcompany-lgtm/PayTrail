@@ -31,7 +31,8 @@ export type AuditAction =
   | 'admin_kill_switch'
   | 'admin_freeze_user'
   | 'admin_update_settings'
-  | 'admin_unpublish_profile';
+  | 'admin_unpublish_profile'
+  | 'admin_breach_incident';
 
 const PROHIBITED_AUDIT_KEYS = [
   'pan',

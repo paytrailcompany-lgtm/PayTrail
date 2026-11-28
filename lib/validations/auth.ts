@@ -36,6 +36,22 @@ export const signupSchema = z
       .min(8, 'Password must be at least 8 characters')
       .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
       .regex(/[0-9]/, 'Password must contain at least one number'),
+    isAdult: z
+      .preprocess((val) => val === 'on' || val === true || val === 'true', z.boolean())
+      .refine((val) => val === true, {
+        message: 'You must confirm that you are 18 years of age or older.',
+      }),
+    acceptTermsAndPrivacy: z
+      .preprocess((val) => val === 'on' || val === true || val === 'true', z.boolean())
+      .refine((val) => val === true, {
+        message: 'You must review and accept the Terms of Service & Privacy Notice.',
+      }),
+    optInMarketing: z
+      .preprocess((val) => val === 'on' || val === true || val === 'true', z.boolean())
+      .default(false),
+    optInWhatsApp: z
+      .preprocess((val) => val === 'on' || val === true || val === 'true', z.boolean())
+      .default(false),
   })
   .strict();
 

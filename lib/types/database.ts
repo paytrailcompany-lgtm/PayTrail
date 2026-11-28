@@ -96,6 +96,10 @@ export interface Database {
           preferred_locale?: LocalePreference;
           timezone: string;
           onboarding_completed: boolean;
+          is_adult_confirmed?: boolean;
+          accepted_privacy_version?: string | null;
+          accepted_terms_version?: string | null;
+          last_reconsent_at?: string | null;
           is_frozen: boolean;
           frozen_reason: string | null;
           frozen_at: string | null;
@@ -121,6 +125,10 @@ export interface Database {
           preferred_locale?: LocalePreference;
           timezone?: string;
           onboarding_completed?: boolean;
+          is_adult_confirmed?: boolean;
+          accepted_privacy_version?: string | null;
+          accepted_terms_version?: string | null;
+          last_reconsent_at?: string | null;
           is_frozen?: boolean;
           frozen_reason?: string | null;
           frozen_at?: string | null;
@@ -146,6 +154,10 @@ export interface Database {
           preferred_locale?: LocalePreference;
           timezone?: string;
           onboarding_completed?: boolean;
+          is_adult_confirmed?: boolean;
+          accepted_privacy_version?: string | null;
+          accepted_terms_version?: string | null;
+          last_reconsent_at?: string | null;
           is_frozen?: boolean;
           frozen_reason?: string | null;
           frozen_at?: string | null;
@@ -197,6 +209,13 @@ export interface Database {
           role: ContactRole;
           email: string;
           phone: string | null;
+          consent_warranty_confirmed: boolean;
+          consent_warranty_at: string | null;
+          consent_notice_version: string;
+          is_opted_out: boolean;
+          opted_out_at: string | null;
+          opt_out_reason: string | null;
+          opt_out_channel: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -208,6 +227,13 @@ export interface Database {
           role: ContactRole;
           email: string;
           phone?: string | null;
+          consent_warranty_confirmed?: boolean;
+          consent_warranty_at?: string | null;
+          consent_notice_version?: string;
+          is_opted_out?: boolean;
+          opted_out_at?: string | null;
+          opt_out_reason?: string | null;
+          opt_out_channel?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -219,6 +245,13 @@ export interface Database {
           role?: ContactRole;
           email?: string;
           phone?: string | null;
+          consent_warranty_confirmed?: boolean;
+          consent_warranty_at?: string | null;
+          consent_notice_version?: string;
+          is_opted_out?: boolean;
+          opted_out_at?: string | null;
+          opt_out_reason?: string | null;
+          opt_out_channel?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -1625,6 +1658,534 @@ export interface Database {
             referencedColumns: ["id"];
           }
         ];
+      };
+      policy_versions: {
+        Row: {
+          id: string;
+          type: 'privacy_notice' | 'terms';
+          version: string;
+          effective_date: string;
+          language: string;
+          title: string;
+          content_hash: string;
+          summary: Json;
+          is_active: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          type: 'privacy_notice' | 'terms';
+          version: string;
+          effective_date?: string;
+          language?: string;
+          title: string;
+          content_hash: string;
+          summary?: Json;
+          is_active?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          type?: 'privacy_notice' | 'terms';
+          version?: string;
+          effective_date?: string;
+          language?: string;
+          title?: string;
+          content_hash?: string;
+          summary?: Json;
+          is_active?: boolean;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      user_policy_acceptances: {
+        Row: {
+          id: string;
+          user_id: string;
+          policy_version_id: string;
+          policy_type: 'privacy_notice' | 'terms';
+          version: string;
+          language: string;
+          accepted_at: string;
+          ip_hash: string | null;
+          user_agent: string | null;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          policy_version_id: string;
+          policy_type: 'privacy_notice' | 'terms';
+          version: string;
+          language?: string;
+          accepted_at?: string;
+          ip_hash?: string | null;
+          user_agent?: string | null;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          policy_version_id?: string;
+          policy_type?: 'privacy_notice' | 'terms';
+          version?: string;
+          language?: string;
+          accepted_at?: string;
+          ip_hash?: string | null;
+          user_agent?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "user_policy_acceptances_user_id_fkey";
+            columns: ["user_id"];
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "user_policy_acceptances_policy_version_id_fkey";
+            columns: ["policy_version_id"];
+            referencedRelation: "policy_versions";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      consent_records: {
+        Row: {
+          id: string;
+          user_id: string;
+          purpose: 'core_service' | 'marketing_emails' | 'whatsapp_notifications' | 'analytics' | 'ai_feature_processing';
+          status: 'granted' | 'withdrawn';
+          notice_version: string;
+          timestamp: string;
+          channel: 'web' | 'mobile_web' | 'api' | 'privacy_center' | 'signup' | 'onboarding';
+          ip_hash: string | null;
+          user_agent: string | null;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          purpose: 'core_service' | 'marketing_emails' | 'whatsapp_notifications' | 'analytics' | 'ai_feature_processing';
+          status: 'granted' | 'withdrawn';
+          notice_version: string;
+          timestamp?: string;
+          channel?: 'web' | 'mobile_web' | 'api' | 'privacy_center' | 'signup' | 'onboarding';
+          ip_hash?: string | null;
+          user_agent?: string | null;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          purpose?: 'core_service' | 'marketing_emails' | 'whatsapp_notifications' | 'analytics' | 'ai_feature_processing';
+          status?: 'granted' | 'withdrawn';
+          notice_version?: string;
+          timestamp?: string;
+          channel?: 'web' | 'mobile_web' | 'api' | 'privacy_center' | 'signup' | 'onboarding';
+          ip_hash?: string | null;
+          user_agent?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "consent_records_user_id_fkey";
+            columns: ["user_id"];
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      privacy_requests: {
+        Row: {
+          id: string;
+          user_id: string;
+          request_type: 'access_export' | 'correction' | 'erasure' | 'grievance' | 'nomination';
+          status: 'pending' | 'processing' | 'completed' | 'cancelled' | 'rejected';
+          details: Json;
+          target_completion_date: string | null;
+          completed_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          request_type: 'access_export' | 'correction' | 'erasure' | 'grievance' | 'nomination';
+          status?: 'pending' | 'processing' | 'completed' | 'cancelled' | 'rejected';
+          details?: Json;
+          target_completion_date?: string | null;
+          completed_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          request_type?: 'access_export' | 'correction' | 'erasure' | 'grievance' | 'nomination';
+          status?: 'pending' | 'processing' | 'completed' | 'cancelled' | 'rejected';
+          details?: Json;
+          target_completion_date?: string | null;
+          completed_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "privacy_requests_user_id_fkey";
+            columns: ["user_id"];
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      user_nominations: {
+        Row: {
+          id: string;
+          user_id: string;
+          nominee_name: string;
+          nominee_email: string;
+          relationship: string | null;
+          notes: string | null;
+          status: 'active' | 'revoked';
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          nominee_name: string;
+          nominee_email: string;
+          relationship?: string | null;
+          notes?: string | null;
+          status?: 'active' | 'revoked';
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          nominee_name?: string;
+          nominee_email?: string;
+          relationship?: string | null;
+          notes?: string | null;
+          status?: 'active' | 'revoked';
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "user_nominations_user_id_fkey";
+            columns: ["user_id"];
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      account_deletion_requests: {
+        Row: {
+          id: string;
+          user_id: string;
+          status: 'scheduled' | 'cancelled' | 'executed';
+          grace_period_days: number;
+          scheduled_purge_at: string;
+          cancellation_reason: string | null;
+          created_at: string;
+          cancelled_at: string | null;
+          executed_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          status?: 'scheduled' | 'cancelled' | 'executed';
+          grace_period_days?: number;
+          scheduled_purge_at: string;
+          cancellation_reason?: string | null;
+          created_at?: string;
+          cancelled_at?: string | null;
+          executed_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          status?: 'scheduled' | 'cancelled' | 'executed';
+          grace_period_days?: number;
+          scheduled_purge_at?: string;
+          cancellation_reason?: string | null;
+          created_at?: string;
+          cancelled_at?: string | null;
+          executed_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "account_deletion_requests_user_id_fkey";
+            columns: ["user_id"];
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      statutory_tax_archives: {
+        Row: {
+          id: string;
+          user_id: string;
+          invoice_id: string;
+          invoice_number: string;
+          creator_legal_name: string;
+          creator_pan_encrypted: string;
+          creator_gstin_encrypted: string | null;
+          brand_name: string;
+          gross_amount_paise: number;
+          tax_amount_paise: number;
+          invoice_pdf_url: string;
+          invoice_date: string;
+          retention_until: string;
+          legal_basis: string;
+          archived_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          invoice_id: string;
+          invoice_number: string;
+          creator_legal_name: string;
+          creator_pan_encrypted: string;
+          creator_gstin_encrypted?: string | null;
+          brand_name: string;
+          gross_amount_paise: number;
+          tax_amount_paise: number;
+          invoice_pdf_url: string;
+          invoice_date: string;
+          retention_until: string;
+          legal_basis?: string;
+          archived_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          invoice_id?: string;
+          invoice_number?: string;
+          creator_legal_name?: string;
+          creator_pan_encrypted?: string;
+          creator_gstin_encrypted?: string | null;
+          brand_name?: string;
+          gross_amount_paise?: number;
+          tax_amount_paise?: number;
+          invoice_pdf_url?: string;
+          invoice_date?: string;
+          retention_until?: string;
+          legal_basis?: string;
+          archived_at?: string;
+        };
+        Relationships: [];
+      };
+      grievance_tickets: {
+        Row: {
+          id: string;
+          ticket_number: string;
+          user_id: string | null;
+          complainant_name: string;
+          complainant_email: string;
+          subject: string;
+          description: string;
+          category: 'data_access' | 'data_correction' | 'unauthorized_processing' | 'erasure' | 'consent_issue' | 'general_privacy';
+          status: 'open' | 'acknowledged' | 'under_investigation' | 'resolved' | 'closed' | 'escalated';
+          target_resolution_date: string;
+          acknowledgement_sent_at: string | null;
+          resolution_notes: string | null;
+          resolved_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          ticket_number: string;
+          user_id?: string | null;
+          complainant_name: string;
+          complainant_email: string;
+          subject: string;
+          description: string;
+          category: 'data_access' | 'data_correction' | 'unauthorized_processing' | 'erasure' | 'consent_issue' | 'general_privacy';
+          status?: 'open' | 'acknowledged' | 'under_investigation' | 'resolved' | 'closed' | 'escalated';
+          target_resolution_date: string;
+          acknowledgement_sent_at?: string | null;
+          resolution_notes?: string | null;
+          resolved_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          ticket_number?: string;
+          user_id?: string | null;
+          complainant_name?: string;
+          complainant_email?: string;
+          subject?: string;
+          description?: string;
+          category?: 'data_access' | 'data_correction' | 'unauthorized_processing' | 'erasure' | 'consent_issue' | 'general_privacy';
+          status?: 'open' | 'acknowledged' | 'under_investigation' | 'resolved' | 'closed' | 'escalated';
+          target_resolution_date?: string;
+          acknowledgement_sent_at?: string | null;
+          resolution_notes?: string | null;
+          resolved_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "grievance_tickets_user_id_fkey";
+            columns: ["user_id"];
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      global_suppression_list: {
+        Row: {
+          id: string;
+          identifier_hash: string;
+          identifier_type: 'email' | 'phone';
+          reason: 'user_opt_out' | 'third_party_request' | 'hard_bounce' | 'spam_complaint' | 'legal_demand';
+          source: 'email_unsubscribe' | 'whatsapp_stop' | 'data_request_portal' | 'admin_suppression';
+          suppressed_at: string;
+          created_at: string;
+          metadata: Json;
+        };
+        Insert: {
+          id?: string;
+          identifier_hash: string;
+          identifier_type: 'email' | 'phone';
+          reason: 'user_opt_out' | 'third_party_request' | 'hard_bounce' | 'spam_complaint' | 'legal_demand';
+          source: 'email_unsubscribe' | 'whatsapp_stop' | 'data_request_portal' | 'admin_suppression';
+          suppressed_at?: string;
+          created_at?: string;
+          metadata?: Json;
+        };
+        Update: {
+          id?: string;
+          identifier_hash?: string;
+          identifier_type?: 'email' | 'phone';
+          reason?: 'user_opt_out' | 'third_party_request' | 'hard_bounce' | 'spam_complaint' | 'legal_demand';
+          source?: 'email_unsubscribe' | 'whatsapp_stop' | 'data_request_portal' | 'admin_suppression';
+          suppressed_at?: string;
+          created_at?: string;
+          metadata?: Json;
+        };
+        Relationships: [];
+      };
+      external_data_requests: {
+        Row: {
+          id: string;
+          request_number: string;
+          request_type: 'stop_contact' | 'access' | 'correction' | 'erasure';
+          identifier_type: 'email' | 'phone';
+          identifier_hash: string;
+          requester_masked: string;
+          verification_token_hash: string | null;
+          verification_expires_at: string | null;
+          verified_at: string | null;
+          status: 'pending_verification' | 'verified' | 'processing' | 'completed' | 'rejected';
+          details: Json;
+          admin_notes: string | null;
+          ip_hash: string;
+          created_at: string;
+          updated_at: string;
+          completed_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          request_number: string;
+          request_type: 'stop_contact' | 'access' | 'correction' | 'erasure';
+          identifier_type: 'email' | 'phone';
+          identifier_hash: string;
+          requester_masked: string;
+          verification_token_hash?: string | null;
+          verification_expires_at?: string | null;
+          verified_at?: string | null;
+          status?: 'pending_verification' | 'verified' | 'processing' | 'completed' | 'rejected';
+          details?: Json;
+          admin_notes?: string | null;
+          ip_hash: string;
+          created_at?: string;
+          updated_at?: string;
+          completed_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          request_number?: string;
+          request_type?: 'stop_contact' | 'access' | 'correction' | 'erasure';
+          identifier_type?: 'email' | 'phone';
+          identifier_hash?: string;
+          requester_masked?: string;
+          verification_token_hash?: string | null;
+          verification_expires_at?: string | null;
+          verified_at?: string | null;
+          status?: 'pending_verification' | 'verified' | 'processing' | 'completed' | 'rejected';
+          details?: Json;
+          admin_notes?: string | null;
+          ip_hash?: string;
+          created_at?: string;
+          updated_at?: string;
+          completed_at?: string | null;
+        };
+        Relationships: [];
+      };
+      dpdp_breach_incidents: {
+        Row: {
+          id: string;
+          incident_code: string;
+          title: string;
+          severity: 'SEV-1' | 'SEV-2' | 'SEV-3' | 'SEV-4';
+          status: 'investigating' | 'contained' | 'resolved' | 'closed';
+          detected_at: string;
+          contained_at: string | null;
+          affected_user_count: number;
+          affected_data_categories: string[];
+          root_cause: string | null;
+          containment_actions: string | null;
+          dpbi_notified_at: string | null;
+          users_notified_at: string | null;
+          decisions: string | null;
+          draft_notification_template: string | null;
+          is_drill: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          incident_code: string;
+          title: string;
+          severity: 'SEV-1' | 'SEV-2' | 'SEV-3' | 'SEV-4';
+          status?: 'investigating' | 'contained' | 'resolved' | 'closed';
+          detected_at: string;
+          contained_at?: string | null;
+          affected_user_count?: number;
+          affected_data_categories?: string[];
+          root_cause?: string | null;
+          containment_actions?: string | null;
+          dpbi_notified_at?: string | null;
+          users_notified_at?: string | null;
+          decisions?: string | null;
+          draft_notification_template?: string | null;
+          is_drill?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          incident_code?: string;
+          title?: string;
+          severity?: 'SEV-1' | 'SEV-2' | 'SEV-3' | 'SEV-4';
+          status?: 'investigating' | 'contained' | 'resolved' | 'closed';
+          detected_at?: string;
+          contained_at?: string | null;
+          affected_user_count?: number;
+          affected_data_categories?: string[];
+          root_cause?: string | null;
+          containment_actions?: string | null;
+          dpbi_notified_at?: string | null;
+          users_notified_at?: string | null;
+          decisions?: string | null;
+          draft_notification_template?: string | null;
+          is_drill?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
       };
     };
     Views: {
