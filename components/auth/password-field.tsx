@@ -14,6 +14,9 @@ interface PasswordFieldProps {
   value?: string;
   onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
   placeholder?: string;
+  variant?: 'default' | 'pill';
+  icon?: React.ReactNode;
+  inputClassName?: string;
 }
 
 export function PasswordField({
@@ -27,6 +30,9 @@ export function PasswordField({
   value: controlledValue,
   onChange,
   placeholder = 'Create a secure password',
+  variant = 'default',
+  icon,
+  inputClassName = '',
 }: PasswordFieldProps) {
   const [internalValue, setInternalValue] = React.useState('');
   const [isVisible, setIsVisible] = React.useState(false);
@@ -66,11 +72,18 @@ export function PasswordField({
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
-        {label}
-      </label>
+      {label ? (
+        <label htmlFor={id} className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+          {label}
+        </label>
+      ) : null}
 
-      <div className="relative">
+      <div className="relative flex items-center">
+        {icon && (
+          <div className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500 pointer-events-none flex items-center justify-center">
+            {icon}
+          </div>
+        )}
         <input
           id={id}
           name={name}
@@ -80,20 +93,25 @@ export function PasswordField({
           value={value}
           onChange={handleChange}
           placeholder={placeholder}
+          aria-label={!label ? (placeholder || 'Password') : undefined}
           aria-describedby={showChecklist ? `${id}-checklist` : undefined}
           aria-invalid={Boolean(error)}
-          className={`w-full h-12 pl-3.5 pr-11 rounded-xl border ${
+          className={`w-full h-12 ${icon ? 'pl-11' : 'pl-3.5'} pr-11 ${
+            variant === 'pill' ? 'rounded-full' : 'rounded-xl'
+          } border ${
             error
               ? 'border-red-500 focus:ring-red-500/20'
               : 'border-[#E5E2DC] dark:border-[#262626] focus:ring-[#FF5A1F]/30 focus:border-[#FF5A1F]'
-          } bg-transparent text-base text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none focus:ring-2 transition-all shadow-2xs`}
+          } ${
+            inputClassName || 'bg-transparent'
+          } text-base text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none focus:ring-2 transition-all shadow-2xs`}
         />
 
         <button
           type="button"
           onClick={() => setIsVisible((prev) => !prev)}
           aria-label={isVisible ? 'Hide password' : 'Show password'}
-          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors cursor-pointer p-1 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/40"
+          className="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors cursor-pointer p-1 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/40"
         >
           {isVisible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
         </button>
