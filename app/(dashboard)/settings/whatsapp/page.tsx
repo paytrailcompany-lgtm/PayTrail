@@ -22,6 +22,9 @@ export default async function WhatsAppSettingsPage() {
     redirect('/login');
   }
 
+  const ownerEmail = process.env.OWNER_EMAIL?.trim().toLowerCase();
+  const isOwner = Boolean(ownerEmail && user.email?.trim().toLowerCase() === ownerEmail);
+
   // 1. Fetch user profile & plan entitlements
   const { data: profile } = await supabase
     .from('profiles')
@@ -31,7 +34,8 @@ export default async function WhatsAppSettingsPage() {
 
   const planId = normalizePlanId(profile?.plan);
   const planConfig = PRICING_PLANS[planId];
-  const monthlyQuota = planConfig.limits.whatsappVoiceDealsPerMonth;
+  const monthlyQuota = isOwner ? 999999 : planConfig.limits.whatsappVoiceDealsPerMonth;
+  const planName = isOwner ? 'Owner Unlimited' : planConfig.name;
 
   // 2. Fetch linked WhatsApp account (backward-compatible check)
   const { data: account } = await supabase
@@ -83,9 +87,10 @@ export default async function WhatsAppSettingsPage() {
         initialAccount={account}
         initialMaskedPhone={maskedPhone}
         isInitialVerified={isVerified}
-        planName={planConfig.name}
+        planName={planName}
         monthlyQuota={monthlyQuota}
         usedThisMonth={count || 0}
+        isOwner={isOwner}
       />
     </div>
   );

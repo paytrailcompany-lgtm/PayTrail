@@ -112,9 +112,17 @@ export async function GET(request: Request) {
     }
 
     // Return to login with error
-    return NextResponse.redirect(`${origin}/login?error=auth_callback_failed`);
+    try {
+      return NextResponse.redirect(new URL('/login?error=auth_callback_failed', origin));
+    } catch {
+      return NextResponse.redirect('https://paytrail.online/login?error=auth_callback_failed');
+    }
   } catch (err) {
     logger.error('Unhandled exception in auth callback route handler', err);
-    return NextResponse.redirect(`${origin}/login?error=auth_callback_failed`);
+    try {
+      return NextResponse.redirect(new URL('/login?error=auth_callback_failed', origin));
+    } catch {
+      return NextResponse.redirect('https://paytrail.online/login?error=auth_callback_failed');
+    }
   }
 }

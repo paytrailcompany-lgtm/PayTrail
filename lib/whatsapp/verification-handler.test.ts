@@ -288,7 +288,8 @@ describe('Inbound WhatsApp Verification Handler (Step 3)', () => {
     );
   });
 
-  it('rejects verification attempts for owner/admin account', async () => {
+  it('rejects verification attempts for owner/admin account when strict policy is enabled', async () => {
+    process.env.BLOCK_OWNER_WHATSAPP_LINKING = 'true';
     process.env.OWNER_EMAIL = 'admin@paytrail.in';
     mockAuthUserEmail = 'admin@paytrail.in';
 
@@ -301,5 +302,6 @@ describe('Inbound WhatsApp Verification Handler (Step 3)', () => {
     expect(res.success).toBe(false);
     expect(res.action).toBe('owner_account_excluded');
     expect(mockVerifUpdatePayload?.status).toBe('failed');
+    delete process.env.BLOCK_OWNER_WHATSAPP_LINKING;
   });
 });

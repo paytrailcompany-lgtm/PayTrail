@@ -16,7 +16,6 @@ import {
   createRateLimitResponse,
   extractClientIpFromHeaders,
 } from '@/lib/security/ratelimit';
-import { sendAdminSecurityAlert } from '@/lib/security/admin-alerts';
 import { constantTimeCompare } from '@/lib/security/constant-time';
 import { generateCspNonce, buildCspHeader } from '@/lib/security/csp';
 
@@ -286,15 +285,9 @@ export async function updateSession(request: NextRequest) {
     // 4. Fail-closed ownership check
     const configuredOwnerId = process.env.OWNER_USER_ID?.trim();
     if (!user || !configuredOwnerId || user.id !== configuredOwnerId) {
-      // Summarized alert for unauthorized scanning (non-blocking)
-      sendAdminSecurityAlert({
-        type: 'ADMIN_UNAUTHORIZED_ACCESS',
-        severity: 'HIGH',
-        title: 'Unauthorized Request to Admin Area',
-        ip: clientIp,
-        userAgent: headerList.get('user-agent') || undefined,
-        details: { path, method: request.method, target_user: user?.id || null },
-      }).catch(() => {});
+      console.warn(
+        `[SECURITY AUDIT] Unauthorized request to admin area from IP: ${clientIp} on path: ${path}`
+      );
 
       return withCsp(NextResponse.rewrite(new URL('/not-found', request.url), { status: 404 }));
     }

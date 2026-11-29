@@ -92,9 +92,10 @@ export async function handleInboundVerificationMessage({
     return { success: false, action: 'verification_code_not_found' };
   }
 
-  // 4. Owner / Admin Account Exclusion Check
+  // 4. Owner / Admin Account Exclusion Check (configurable via BLOCK_OWNER_WHATSAPP_LINKING)
+  const blockOwner = process.env.BLOCK_OWNER_WHATSAPP_LINKING === 'true';
   const ownerEmail = process.env.OWNER_EMAIL?.trim().toLowerCase();
-  if (ownerEmail) {
+  if (blockOwner && ownerEmail) {
     const { data: authUser } = await supabase.auth.admin.getUserById(verif.user_id);
     if (authUser?.user?.email?.trim().toLowerCase() === ownerEmail) {
       logger.error('Security alert: Owner account attempted WhatsApp verification via webhook', {

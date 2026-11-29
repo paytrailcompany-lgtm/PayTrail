@@ -550,6 +550,15 @@ describe('Phase 5: Reminder Engine Integration & Daily Health Check Cron', () =>
   });
 
   describe('4. Automated Reminder Engine Cron (/api/cron/reminders)', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-11-29T12:00:00+05:30'));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     it('dispatches WhatsApp template via BYO connection and stores connection_id and cost_type', async () => {
       const connId = 'conn-3333-3333-3333-333333333333';
       const userId = 'user-3333-3333-3333-333333333333';

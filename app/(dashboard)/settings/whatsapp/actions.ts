@@ -78,15 +78,17 @@ export async function startWhatsAppVerificationAction(input: {
       return { error: 'Your session has expired. Please sign in again.' };
     }
 
-    // 2. Owner / Admin Account Exclusion Guard
+    // 2. Owner / Admin Account Notice (configurable via BLOCK_OWNER_WHATSAPP_LINKING)
+    const blockOwner = process.env.BLOCK_OWNER_WHATSAPP_LINKING === 'true';
     const ownerEmail = process.env.OWNER_EMAIL?.trim().toLowerCase();
     const userEmail = user.email?.trim().toLowerCase();
-    if (ownerEmail && userEmail === ownerEmail) {
-      logger.warn('Owner attempted to link WhatsApp number. Blocked by security policy.', {
+    if (blockOwner && ownerEmail && userEmail === ownerEmail) {
+      logger.warn('Owner attempted to link WhatsApp number. Blocked by BLOCK_OWNER_WHATSAPP_LINKING policy.', {
         userId: user.id,
       });
       return {
-        error: 'Administrative and owner accounts cannot link WhatsApp numbers for security-sensitive operations.',
+        error:
+          'Administrative and owner accounts cannot link WhatsApp numbers for security-sensitive operations.',
       };
     }
 
