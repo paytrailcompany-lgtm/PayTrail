@@ -1,0 +1,165 @@
+'use client';
+
+import * as React from 'react';
+import { Eye, EyeOff, Check, Circle } from 'lucide-react';
+
+interface PasswordFieldProps {
+  id?: string;
+  name?: string;
+  label?: string;
+  autoComplete?: string;
+  required?: boolean;
+  error?: string;
+  showChecklist?: boolean;
+  value?: string;
+  onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  placeholder?: string;
+}
+
+export function PasswordField({
+  id = 'password',
+  name = 'password',
+  label = 'Password',
+  autoComplete = 'new-password',
+  required = true,
+  error,
+  showChecklist = true,
+  value: controlledValue,
+  onChange,
+  placeholder = 'Create a secure password',
+}: PasswordFieldProps) {
+  const [internalValue, setInternalValue] = React.useState('');
+  const [isVisible, setIsVisible] = React.useState(false);
+
+  const value = controlledValue !== undefined ? controlledValue : internalValue;
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (controlledValue === undefined) {
+      setInternalValue(e.target.value);
+    }
+    if (onChange) {
+      onChange(e);
+    }
+  };
+
+  const hasLength = value.length >= 8;
+  const hasUpper = /[A-Z]/.test(value);
+  const hasNumber = /[0-9]/.test(value);
+
+  let strengthScore = 0;
+  if (hasLength) strengthScore++;
+  if (hasUpper) strengthScore++;
+  if (hasNumber) strengthScore++;
+
+  const getStrengthBarWidth = () => {
+    if (!value) return '0%';
+    if (strengthScore === 1) return '33%';
+    if (strengthScore === 2) return '66%';
+    return '100%';
+  };
+
+  const getStrengthColor = () => {
+    if (strengthScore === 1) return 'bg-red-500';
+    if (strengthScore === 2) return 'bg-amber-500';
+    return 'bg-emerald-500';
+  };
+
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+        {label}
+      </label>
+
+      <div className="relative">
+        <input
+          id={id}
+          name={name}
+          type={isVisible ? 'text' : 'password'}
+          autoComplete={autoComplete}
+          required={required}
+          value={value}
+          onChange={handleChange}
+          placeholder={placeholder}
+          aria-describedby={showChecklist ? `${id}-checklist` : undefined}
+          aria-invalid={Boolean(error)}
+          className={`w-full h-12 pl-3.5 pr-11 rounded-xl border ${
+            error
+              ? 'border-red-500 focus:ring-red-500/20'
+              : 'border-[#E5E2DC] dark:border-[#262626] focus:ring-[#FF5A1F]/30 focus:border-[#FF5A1F]'
+          } bg-transparent text-base text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none focus:ring-2 transition-all shadow-2xs`}
+        />
+
+        <button
+          type="button"
+          onClick={() => setIsVisible((prev) => !prev)}
+          aria-label={isVisible ? 'Hide password' : 'Show password'}
+          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors cursor-pointer p-1 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/40"
+        >
+          {isVisible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+        </button>
+      </div>
+
+      {showChecklist && value.length > 0 && (
+        <div id={`${id}-checklist`} className="space-y-2 pt-1 animate-in fade-in duration-200">
+          {/* Strength Bar */}
+          <div className="w-full bg-zinc-200 dark:bg-zinc-800 h-1 rounded-full overflow-hidden">
+            <div
+              className={`h-full ${getStrengthColor()} transition-all duration-300`}
+              style={{ width: getStrengthBarWidth() }}
+            />
+          </div>
+
+          {/* Interactive Requirement Checklist (Icon + Text) */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+            <span
+              className={`flex items-center gap-1 ${
+                hasLength
+                  ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                  : 'text-zinc-500 dark:text-zinc-400'
+              }`}
+            >
+              {hasLength ? (
+                <Check className="w-3.5 h-3.5 text-emerald-500" strokeWidth={3} />
+              ) : (
+                <Circle className="w-3 h-3 text-zinc-400 stroke-[2]" />
+              )}
+              <span>8 or more characters</span>
+            </span>
+
+            <span
+              className={`flex items-center gap-1 ${
+                hasUpper
+                  ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                  : 'text-zinc-500 dark:text-zinc-400'
+              }`}
+            >
+              {hasUpper ? (
+                <Check className="w-3.5 h-3.5 text-emerald-500" strokeWidth={3} />
+              ) : (
+                <Circle className="w-3 h-3 text-zinc-400 stroke-[2]" />
+              )}
+              <span>One uppercase letter</span>
+            </span>
+
+            <span
+              className={`flex items-center gap-1 ${
+                hasNumber
+                  ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                  : 'text-zinc-500 dark:text-zinc-400'
+              }`}
+            >
+              {hasNumber ? (
+                <Check className="w-3.5 h-3.5 text-emerald-500" strokeWidth={3} />
+              ) : (
+                <Circle className="w-3 h-3 text-zinc-400 stroke-[2]" />
+              )}
+              <span>One number</span>
+            </span>
+          </div>
+        </div>
+      )}
+
+      {error && <p className="text-xs text-red-500 font-medium pt-0.5">{error}</p>}
+    </div>
+  );
+}

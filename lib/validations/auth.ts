@@ -24,8 +24,9 @@ export const signupSchema = z
     businessName: z
       .string()
       .trim()
-      .min(2, 'Business or brand display name is required')
-      .max(100, 'Business name is too long'),
+      .max(100, 'Business name is too long')
+      .optional()
+      .or(z.literal('')),
     email: z
       .string()
       .trim()

@@ -4,17 +4,13 @@ import * as React from 'react';
 import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useActionState } from 'react';
 import { loginAction } from '../actions';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { GoogleSignInButton } from '@/components/auth/google-button';
-import { ThemeToggle } from '@/components/shared/theme-toggle';
-import { ArrowRight, ShieldCheck, Loader2 } from 'lucide-react';
+import { AuthHeader } from '@/components/auth/auth-header';
+import { AuthBrandPanel } from '@/components/auth/auth-brand-panel';
+import { PasswordField } from '@/components/auth/password-field';
+import { ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 
 function AuthErrorBanner() {
   const searchParams = useSearchParams();
@@ -34,111 +30,120 @@ function AuthErrorBanner() {
   }
 
   return (
-    <Alert variant="destructive" className="py-2.5">
-      <AlertDescription className="text-sm">{message}</AlertDescription>
-    </Alert>
+    <div
+      role="alert"
+      aria-live="assertive"
+      className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs font-medium flex items-start gap-2.5"
+    >
+      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+      <p className="leading-relaxed">{message}</p>
+    </div>
   );
 }
 
-export default function LoginPage() {
+function LoginForm() {
   const [state, formAction, isPending] = useActionState(loginAction, null);
   const isPlaceholderConfig =
     !process.env.NEXT_PUBLIC_SUPABASE_URL ||
     process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder');
 
   return (
-    <div className="min-h-dvh flex flex-col justify-center py-8 sm:py-12 px-4 sm:px-6 lg:px-8 bg-background text-foreground relative">
-      <div className="absolute top-4 right-4">
-        <ThemeToggle variant="dropdown" />
-      </div>
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        {/* Brand Header */}
-        <Link href="/" className="flex flex-col items-center justify-center gap-2 mb-6 group">
-          <div className="size-14 rounded-2xl bg-white border-2 border-foreground shadow-hard flex items-center justify-center p-1 group-hover:-translate-y-0.5 transition-transform overflow-hidden">
-            <Image
-              src="/images/logo-mark.webp"
-              alt="PayTrail Logo"
-              width={48}
-              height={48}
-              priority
-              className="w-full h-full object-contain"
-            />
-          </div>
-          <span className="font-display text-2xl font-black tracking-tight text-foreground">
-            PayTrail
-          </span>
-        </Link>
+    <div className="min-h-dvh flex flex-col bg-[#FAF7F2] dark:bg-[#0A0A0A] text-zinc-900 dark:text-zinc-50 transition-colors">
+      {/* Top Bar */}
+      <AuthHeader currentAction="signup" />
 
-        <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs bg-white dark:bg-zinc-900">
-          <CardHeader className="space-y-1 pb-4">
-            <CardTitle className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-              Sign in to your account
-            </CardTitle>
-            <CardDescription className="text-sm text-zinc-500 dark:text-zinc-400">
-              Manage your creator brand deals and track milestone payouts.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
+      {/* Main Container: Split screen on desktop, single column on mobile */}
+      <main className="flex-1 flex flex-col lg:flex-row w-full">
+        {/* Left Half: Brand panel (Desktop >= 1024px) */}
+        <AuthBrandPanel
+          headline="Welcome back to your creator desk."
+          subhead="Track brand milestones, monitor live receivables, and ensure every deal is settled on time."
+        />
+
+        {/* Right Half: Form Container */}
+        <section
+          aria-label="Account Login Form"
+          className="w-full lg:w-1/2 flex items-center justify-center p-4 sm:p-8 lg:p-12 xl:p-16"
+        >
+          <div className="w-full max-w-[440px] bg-white dark:bg-[#141414] rounded-2xl border border-[#E5E2DC] dark:border-[#262626] p-6 sm:p-8 shadow-sm space-y-6">
+            {/* Header */}
+            <div className="space-y-1.5">
+              <h1 className="text-2xl sm:text-3xl font-bold font-display tracking-tight text-zinc-900 dark:text-zinc-50">
+                Sign in to PayTrail
+              </h1>
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                Enter your credentials or continue with Google.
+              </p>
+            </div>
+
+            {/* Supabase Placeholder Warning */}
             {isPlaceholderConfig && (
-              <Alert className="border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300 py-2.5">
-                <AlertDescription className="text-xs leading-relaxed">
-                  <strong>Configuration Required:</strong> Supabase keys are currently set to placeholders in <code className="font-mono text-[11px] bg-amber-100 dark:bg-amber-900 px-1 py-0.5 rounded">.env.local</code>. Connect your Supabase project URL and anon key to enable live creator authentication.
-                </AlertDescription>
-              </Alert>
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs leading-relaxed">
+                <strong>Configuration Notice:</strong> Supabase keys are currently set to placeholders in <code className="font-mono text-[11px] bg-amber-100 dark:bg-amber-900/60 px-1 py-0.5 rounded">.env.local</code>. Connect your Supabase project URL and anon key to enable live creator authentication.
+              </div>
             )}
 
             <Suspense fallback={null}>
               <AuthErrorBanner />
             </Suspense>
 
+            {/* Server Error Alert */}
             {state?.error && (
-              <Alert variant="destructive" className="py-2.5">
-                <AlertDescription className="text-sm">{state.error}</AlertDescription>
-              </Alert>
+              <div
+                role="alert"
+                aria-live="assertive"
+                className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs font-medium flex items-start gap-2.5"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <p className="leading-relaxed">{state.error}</p>
+              </div>
             )}
 
+            {/* 1. Continue with Google */}
             <GoogleSignInButton mode="signin" />
 
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-zinc-200 dark:border-zinc-800" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-white dark:bg-zinc-900 px-2 text-zinc-400">
-                  Or continue with email
-                </span>
-              </div>
+            {/* 2. Divider "or" */}
+            <div className="relative flex items-center justify-center my-4" aria-hidden="true">
+              <div className="w-full border-t border-[#E5E2DC] dark:border-[#262626]" />
+              <span className="absolute px-3 bg-white dark:bg-[#141414] text-xs font-medium text-zinc-400 dark:text-zinc-500 uppercase tracking-wider">
+                or
+              </span>
             </div>
 
+            {/* 3. Form */}
             <form action={formAction} className="space-y-4">
+              {/* Email */}
               <div className="space-y-1.5">
-                <Label htmlFor="email" className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <label
+                  htmlFor="email"
+                  className="block text-xs font-medium text-zinc-600 dark:text-zinc-400"
+                >
                   Email address
-                </Label>
-                <Input
+                </label>
+                <input
                   id="email"
                   name="email"
                   type="email"
                   autoComplete="email"
                   required
-                  placeholder="name@domain.com"
-                  className="h-11 md:h-10 text-base md:text-sm"
+                  placeholder="name@example.com"
+                  aria-invalid={Boolean(state?.fieldErrors?.email)}
+                  aria-describedby={state?.fieldErrors?.email ? 'email-error' : undefined}
+                  className="w-full h-12 px-3.5 rounded-xl border border-[#E5E2DC] dark:border-[#262626] focus:ring-2 focus:ring-[#FF5A1F]/30 focus:border-[#FF5A1F] bg-transparent text-base text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none transition-all shadow-2xs"
                 />
                 {state?.fieldErrors?.email && (
-                  <p className="text-xs text-red-600 dark:text-red-400">
+                  <p id="email-error" className="text-xs text-red-600 dark:text-red-400">
                     {state.fieldErrors.email[0]}
                   </p>
                 )}
               </div>
 
+              {/* Password */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label
-                    htmlFor="password"
-                    className="text-xs font-medium text-zinc-700 dark:text-zinc-300"
-                  >
+                  <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
                     Password
-                  </Label>
+                  </span>
                   <Link
                     href="/forgot-password"
                     className="text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 underline underline-offset-4"
@@ -146,60 +151,59 @@ export default function LoginPage() {
                     Forgot password?
                   </Link>
                 </div>
-                <Input
+                <PasswordField
                   id="password"
                   name="password"
-                  type="password"
+                  label=""
                   autoComplete="current-password"
                   required
-                  placeholder="••••••••"
-                  className="h-11 md:h-10 text-base md:text-sm"
+                  placeholder="••••••••••••"
+                  showChecklist={false}
+                  error={state?.fieldErrors?.password?.[0]}
                 />
-                {state?.fieldErrors?.password && (
-                  <p className="text-xs text-red-600 dark:text-red-400">
-                    {state.fieldErrors.password[0]}
-                  </p>
-                )}
               </div>
 
-              <Button
+              {/* Submit Button */}
+              <button
                 type="submit"
                 disabled={isPending}
-                className="w-full h-11 md:h-10 text-base md:text-sm font-medium bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 transition-colors"
+                className="w-full h-12 rounded-xl bg-[#FF5A1F] hover:bg-[#E04810] text-[#0A0A0A] font-bold text-sm tracking-wide transition-all shadow-sm active:scale-[0.99] disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2"
               >
                 {isPending ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Signing in...
+                    <Loader2 className="w-4 h-4 animate-spin text-[#0A0A0A]" />
+                    <span>Signing in...</span>
                   </>
                 ) : (
                   <>
-                    Sign in
-                    <ArrowRight className="ml-1.5 h-4 w-4" />
+                    <span>Sign in to account</span>
+                    <ArrowRight className="w-4 h-4 stroke-[2.5]" />
                   </>
                 )}
-              </Button>
+              </button>
             </form>
 
-            <div className="pt-2 text-center text-xs text-zinc-500 dark:text-zinc-400">
+            {/* Bottom Link */}
+            <div className="pt-3 border-t border-[#E5E2DC] dark:border-[#262626] text-center text-xs text-zinc-500 dark:text-zinc-400">
               Don&apos;t have an account?{' '}
               <Link
                 href="/signup"
-                className="font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-4 hover:text-zinc-700"
+                className="font-semibold text-zinc-900 dark:text-zinc-100 hover:underline"
               >
                 Create one now
               </Link>
             </div>
-          </CardContent>
-        </Card>
-
-        {/* Security badge note */}
-        <div className="mt-6 flex items-center justify-center gap-1.5 text-xs text-zinc-500">
-          <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-500" />
-          <span>Secured with Supabase Row Level Security & TLS encryption</span>
-        </div>
-      </div>
+          </div>
+        </section>
+      </main>
     </div>
   );
 }
 
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-dvh bg-[#FAF7F2] dark:bg-[#0A0A0A]" />}>
+      <LoginForm />
+    </Suspense>
+  );
+}

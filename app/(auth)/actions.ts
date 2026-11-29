@@ -209,7 +209,7 @@ export async function signupAction(
       emailRedirectTo: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/auth/callback`,
       data: {
         full_name: fullName,
-        business_name: businessName,
+        business_name: businessName || fullName || '',
         intended_plan: plan,
         intended_billing: billing,
         is_adult_confirmed: true,

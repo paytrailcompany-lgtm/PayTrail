@@ -152,3 +152,16 @@ Because technical implementations must align with legal interpretations, we requ
   2. What platform liability does PayTrail incur if an individual creator abuses their WhatsApp connection (e.g. sending spam or violating WhatsApp Commerce Policy), resulting in Meta suspending that creator's WABA or IP blocks?
 * **Proposed Technical Default:** Provide an owner emergency per-connection kill switch in `/admin/whatsapp` to instantly revoke and purge credentials, enforce strict rate limits per creator, and restrict outbound messages to pre-approved utility templates only.
 * **Lawyer Decision Required:** *What contractual indemnities must be included in PayTrail's Terms of Service regarding user-provided API credentials and Meta policy compliance?*
+
+---
+
+### Question 14: Pre-OAuth Statutory Consent Interception for Federated Identity (Google Sign-In)
+
+* **Context:** PayTrail offers 1-click "Continue with Google" OAuth registration. Under Section 5, Section 6, and Section 9 (Age Gating) of the DPDP Act, 2023, affirmative consent and age verification must precede the processing of personal data.
+* **Legal Ambiguity:**
+  1. When a user clicks "Continue with Google", their browser leaves PayTrail to authenticate with Google. Can statutory consent be lawfully obtained via a pre-flight interstitial modal ("Confirm to continue") on PayTrail prior to redirecting to Google?
+  2. Does this pre-flight consent record lawfully cover the subsequent ingestion of Google profile data (email, full name, avatar) upon return to the `/auth/callback` handler, or must consent be re-affirmed post-authentication?
+* **Proposed Technical Default:**
+  * If either required confirmation (18+ age verification or Terms/Privacy acceptance) is un-ticked when the user clicks "Continue with Google", an accessible interstitial dialog ("Confirm to continue") appears requiring both checkboxes before Google OAuth commences.
+  * The `/auth/callback` route commits immutable records to `public.consent_records` with `channel: 'signup_google'`.
+* **Lawyer Decision Required:** *Does this pre-OAuth modal interception satisfy Section 6 and Section 9 requirements for third-party federated identity sign-ups under the DPDP Rules, 2025?*

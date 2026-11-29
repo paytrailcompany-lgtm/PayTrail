@@ -2,21 +2,25 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useActionState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { signupAction } from '../actions';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { GoogleSignInButton } from '@/components/auth/google-button';
-import { ThemeToggle } from '@/components/shared/theme-toggle';
-import { ArrowRight, CheckCircle2, ShieldCheck, Loader2, Sparkles, Lock } from 'lucide-react';
-import { PRICING_PLANS, normalizePlanId, type PlanId } from '@/lib/plans';
-import { PlainNoticeSummary } from '@/components/dpdp/notice-summary';
+import { GoogleSignInButton, startGoogleOAuth } from '@/components/auth/google-button';
+import { AuthHeader } from '@/components/auth/auth-header';
+import { AuthBrandPanel } from '@/components/auth/auth-brand-panel';
+import { DataNoticeSheet } from '@/components/auth/data-notice-sheet';
+import { GoogleConsentModal } from '@/components/auth/google-consent-modal';
+import { PasswordField } from '@/components/auth/password-field';
+import { PRICING_PLANS, normalizePlanId } from '@/lib/plans';
+import {
+  CheckCircle2,
+  AlertCircle,
+  Sparkles,
+  Loader2,
+  ArrowRight,
+  ChevronDown,
+  ShieldCheck,
+} from 'lucide-react';
 
 function SignupForm() {
   const [state, formAction, isPending] = useActionState(signupAction, null);
@@ -26,313 +30,414 @@ function SignupForm() {
   const billing = searchParams.get('billing') === 'yearly' ? 'yearly' : 'monthly';
   const planInfo = PRICING_PLANS[planId];
 
+  // Consent states
+  const [isAdultChecked, setIsAdultChecked] = React.useState(false);
+  const [termsChecked, setTermsChecked] = React.useState(false);
+  const [clientConsentError, setClientConsentError] = React.useState<string | null>(null);
+
+  // Modals and Drawers
+  const [isNoticeOpen, setIsNoticeOpen] = React.useState(false);
+  const [isGoogleModalOpen, setIsGoogleModalOpen] = React.useState(false);
+
+  // Refs for focusing unchecked boxes
+  const adultCheckboxRef = React.useRef<HTMLInputElement>(null);
+  const termsCheckboxRef = React.useRef<HTMLInputElement>(null);
+
   const isPlaceholderConfig =
     !process.env.NEXT_PUBLIC_SUPABASE_URL ||
     process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder');
 
+  const handleFormSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    setClientConsentError(null);
+    if (!isAdultChecked) {
+      e.preventDefault();
+      setClientConsentError('Please confirm that you are 18 years of age or older.');
+      adultCheckboxRef.current?.focus();
+      return;
+    }
+    if (!termsChecked) {
+      e.preventDefault();
+      setClientConsentError('Please accept the Terms of Service and Privacy Notice to proceed.');
+      termsCheckboxRef.current?.focus();
+      return;
+    }
+  };
+
+  const handleBeforeGoogleSignIn = (): boolean => {
+    if (isAdultChecked && termsChecked) {
+      return true;
+    }
+    setIsGoogleModalOpen(true);
+    return false;
+  };
+
+  const handleGoogleModalConfirm = async () => {
+    setIsAdultChecked(true);
+    setTermsChecked(true);
+    setIsGoogleModalOpen(false);
+    await startGoogleOAuth();
+  };
+
   return (
-    <div className="min-h-dvh flex flex-col justify-center py-8 sm:py-12 px-4 sm:px-6 lg:px-8 bg-background text-foreground relative">
-      <div className="absolute top-4 right-4">
-        <ThemeToggle variant="dropdown" />
-      </div>
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        {/* Brand Header */}
-        <Link href="/" className="flex flex-col items-center justify-center gap-2 mb-6 group">
-          <div className="size-14 rounded-2xl bg-white border-2 border-foreground shadow-hard flex items-center justify-center p-1 group-hover:-translate-y-0.5 transition-transform overflow-hidden">
-            <Image
-              src="/images/logo-mark.webp"
-              alt="PayTrail Logo"
-              width={48}
-              height={48}
-              priority
-              className="w-full h-full object-contain"
-            />
-          </div>
-          <span className="font-display text-2xl font-black tracking-tight text-foreground">
-            PayTrail
-          </span>
-        </Link>
+    <div className="min-h-dvh flex flex-col bg-[#FAF7F2] dark:bg-[#0A0A0A] text-zinc-900 dark:text-zinc-50 transition-colors">
+      {/* Top Bar */}
+      <AuthHeader currentAction="login" />
 
-        {planId !== 'free' && (
-          <div className="mb-4 p-3 rounded-xl border-2 border-brand/50 bg-brand-tint text-brand-dark flex items-center justify-between text-xs font-semibold shadow-xs">
-            <div className="flex items-center gap-2">
-              <Sparkles className="size-4 text-brand-dark" />
-              <span>
-                Selected: <strong>{planInfo.name} Plan</strong> (
-                {billing === 'yearly' ? `${planInfo.priceYearlyFormatted}/yr` : `${planInfo.priceMonthlyFormatted}/mo`}
-                )
-              </span>
+      {/* Main Container: Split screen on desktop, single column on mobile */}
+      <main className="flex-1 flex flex-col lg:flex-row w-full">
+        {/* Left Half: Brand panel (Desktop >= 1024px) */}
+        <AuthBrandPanel
+          headline="Get paid for every brand deal."
+          subhead="Track milestones, generate GST-compliant invoices with direct UPI links, and send automatic payment reminders."
+        />
+
+        {/* Right Half: Form Container */}
+        <section
+          aria-label="Account Registration Form"
+          className="w-full lg:w-1/2 flex items-center justify-center p-4 sm:p-8 lg:p-12 xl:p-16"
+        >
+          <div className="w-full max-w-[440px] bg-white dark:bg-[#141414] rounded-2xl border border-[#E5E2DC] dark:border-[#262626] p-6 sm:p-8 shadow-sm space-y-6">
+            {/* Header & Subtitle */}
+            <div className="space-y-1.5">
+              {planId !== 'free' && (
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FF5A1F]/10 border border-[#FF5A1F]/20 text-[#0A0A0A] dark:text-[#FF5A1F] text-xs font-semibold mb-2">
+                  <Sparkles className="w-3.5 h-3.5 text-[#FF5A1F]" />
+                  <span>
+                    Selected: <strong>{planInfo.name}</strong> (
+                    {billing === 'yearly'
+                      ? `${planInfo.priceYearlyFormatted}/yr`
+                      : `${planInfo.priceMonthlyFormatted}/mo`}
+                    )
+                  </span>
+                  <Link href="/#pricing" className="ml-1 underline text-[11px] hover:opacity-80">
+                    Change
+                  </Link>
+                </div>
+              )}
+              <h1 className="text-2xl sm:text-3xl font-bold font-display tracking-tight text-zinc-900 dark:text-zinc-50">
+                Create your PayTrail account
+              </h1>
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                Free plan. No card needed.
+              </p>
             </div>
-            <Link href="/#pricing" className="text-[11px] underline font-medium">
-              Change
-            </Link>
-          </div>
-        )}
 
-        <Card variant="neo" className="p-6">
-          <CardHeader className="space-y-1 pb-4 p-0">
-            <CardTitle className="text-xl font-bold font-display tracking-tight text-foreground">
-              Create your creator account
-            </CardTitle>
-            <CardDescription className="text-sm text-muted-foreground">
-              Never chase a brand for money again. Get started in under 2 minutes.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4 p-0 pt-4">
             {state?.success ? (
-              <Alert className="border-emerald-300 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/50 py-4">
-                <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                <AlertTitle className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">
-                  Confirmation link sent
-                </AlertTitle>
-                <AlertDescription className="text-xs text-emerald-800 dark:text-emerald-300 mt-1">
-                  We have sent a verification email to your address. Please check your inbox and click the confirmation link to begin onboarding.
-                </AlertDescription>
-              </Alert>
+              <div
+                role="status"
+                aria-live="polite"
+                className="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-900 dark:text-emerald-200 space-y-2 animate-in fade-in duration-300"
+              >
+                <div className="flex items-center gap-2.5">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <h2 className="text-sm font-bold">Confirmation link sent</h2>
+                </div>
+                <p className="text-xs text-emerald-800 dark:text-emerald-300 leading-relaxed">
+                  We sent a verification email to your address. Please check your inbox and click the confirmation link to begin onboarding.
+                </p>
+              </div>
             ) : (
               <>
+                {/* Supabase Placeholder Warning */}
                 {isPlaceholderConfig && (
-                  <Alert className="border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300 py-2.5">
-                    <AlertDescription className="text-xs leading-relaxed">
-                      <strong>Configuration Required:</strong> Supabase keys are currently set to placeholders in <code className="font-mono text-[11px] bg-amber-100 dark:bg-amber-900 px-1 py-0.5 rounded">.env.local</code>. Connect your Supabase project URL and anon key to enable live creator registration.
-                    </AlertDescription>
-                  </Alert>
+                  <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs leading-relaxed">
+                    <strong>Configuration Notice:</strong> Supabase keys are currently set to placeholders in <code className="font-mono text-[11px] bg-amber-100 dark:bg-amber-900/60 px-1 py-0.5 rounded">.env.local</code>. Connect your Supabase project URL and anon key to enable live registration.
+                  </div>
                 )}
 
+                {/* Server Error Alert */}
                 {state?.error && (
-                  <Alert variant="destructive" className="py-2.5">
-                    <AlertDescription className="text-sm">{state.error}</AlertDescription>
-                  </Alert>
+                  <div
+                    role="alert"
+                    aria-live="assertive"
+                    className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs font-medium flex items-start gap-2.5"
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <p className="leading-relaxed">{state.error}</p>
+                  </div>
                 )}
 
-                <GoogleSignInButton mode="signup" />
+                {/* Client-side Validation Error Alert */}
+                {clientConsentError && (
+                  <div
+                    role="alert"
+                    aria-live="assertive"
+                    className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs font-medium flex items-start gap-2.5"
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <p className="leading-relaxed">{clientConsentError}</p>
+                  </div>
+                )}
 
-                <div className="relative">
-                  <div className="absolute inset-0 flex items-center">
-                    <span className="w-full border-t border-border" />
-                  </div>
-                  <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-card px-2 text-muted-foreground font-mono">
-                      Or register with email
-                    </span>
-                  </div>
+                {/* 1. Continue with Google */}
+                <GoogleSignInButton
+                  mode="signup"
+                  label="Continue with Google"
+                  onBeforeSignIn={handleBeforeGoogleSignIn}
+                />
+
+                {/* 2. Divider "or" */}
+                <div className="relative flex items-center justify-center my-4" aria-hidden="true">
+                  <div className="w-full border-t border-[#E5E2DC] dark:border-[#262626]" />
+                  <span className="absolute px-3 bg-white dark:bg-[#141414] text-xs font-medium text-zinc-400 dark:text-zinc-500 uppercase tracking-wider">
+                    or
+                  </span>
                 </div>
 
-                {/* DPDP Section 5 Pre-Collection Notice Summary */}
-                <PlainNoticeSummary className="my-2" />
-
-                <form action={formAction} className="space-y-4">
-                  {/* Hidden inputs to pass selected plan and billing cycle */}
+                {/* 3. Signup Form */}
+                <form action={formAction} onSubmit={handleFormSubmit} className="space-y-4">
                   <input type="hidden" name="plan" value={planId} />
                   <input type="hidden" name="billing" value={billing} />
 
+                  {/* Full Name */}
                   <div className="space-y-1.5">
-                    <Label htmlFor="fullName" className="text-xs font-semibold text-foreground">
-                      Legal full name
-                    </Label>
-                    <Input
+                    <label
+                      htmlFor="fullName"
+                      className="block text-xs font-medium text-zinc-600 dark:text-zinc-400"
+                    >
+                      Full name
+                    </label>
+                    <input
                       id="fullName"
                       name="fullName"
                       type="text"
                       autoComplete="name"
                       required
                       placeholder="e.g. Rohan Sharma"
-                      className="h-11 md:h-10 text-base md:text-sm"
+                      aria-invalid={Boolean(state?.fieldErrors?.fullName)}
+                      aria-describedby={state?.fieldErrors?.fullName ? 'fullName-error' : undefined}
+                      className="w-full h-12 px-3.5 rounded-xl border border-[#E5E2DC] dark:border-[#262626] focus:ring-2 focus:ring-[#FF5A1F]/30 focus:border-[#FF5A1F] bg-transparent text-base text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none transition-all shadow-2xs"
                     />
                     {state?.fieldErrors?.fullName && (
-                      <p className="text-xs text-destructive">
+                      <p id="fullName-error" className="text-xs text-red-600 dark:text-red-400">
                         {state.fieldErrors.fullName[0]}
                       </p>
                     )}
                   </div>
 
+                  {/* Email Address */}
                   <div className="space-y-1.5">
-                    <Label htmlFor="businessName" className="text-xs font-semibold text-foreground">
-                      Creator / Business display name
-                    </Label>
-                    <Input
-                      id="businessName"
-                      name="businessName"
-                      type="text"
-                      required
-                      placeholder="e.g. Rohan Studio / @rohancreates"
-                      className="h-11 md:h-10 text-base md:text-sm"
-                    />
-                    {state?.fieldErrors?.businessName && (
-                      <p className="text-xs text-destructive">
-                        {state.fieldErrors.businessName[0]}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="email" className="text-xs font-semibold text-foreground">
-                      Email address
-                    </Label>
-                    <Input
+                    <label
+                      htmlFor="email"
+                      className="block text-xs font-medium text-zinc-600 dark:text-zinc-400"
+                    >
+                      Email
+                    </label>
+                    <input
                       id="email"
                       name="email"
                       type="email"
                       autoComplete="email"
                       required
-                      placeholder="creator@gmail.com"
-                      className="h-11 md:h-10 text-base md:text-sm"
+                      placeholder="name@example.com"
+                      aria-invalid={Boolean(state?.fieldErrors?.email)}
+                      aria-describedby={state?.fieldErrors?.email ? 'email-error' : undefined}
+                      className="w-full h-12 px-3.5 rounded-xl border border-[#E5E2DC] dark:border-[#262626] focus:ring-2 focus:ring-[#FF5A1F]/30 focus:border-[#FF5A1F] bg-transparent text-base text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none transition-all shadow-2xs"
                     />
                     {state?.fieldErrors?.email && (
-                      <p className="text-xs text-destructive">
+                      <p id="email-error" className="text-xs text-red-600 dark:text-red-400">
                         {state.fieldErrors.email[0]}
                       </p>
                     )}
                   </div>
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="password" className="text-xs font-semibold text-foreground">
-                      Password (min. 8 chars, 1 uppercase, 1 number)
-                    </Label>
-                    <Input
-                      id="password"
-                      name="password"
-                      type="password"
-                      autoComplete="new-password"
-                      required
-                      placeholder="••••••••••••"
-                      className="h-11 md:h-10 text-base md:text-sm"
-                    />
-                    {state?.fieldErrors?.password && (
-                      <p className="text-xs text-destructive">
-                        {state.fieldErrors.password[0]}
-                      </p>
-                    )}
-                  </div>
+                  {/* Password with live checklist & strength indicator */}
+                  <PasswordField
+                    id="password"
+                    name="password"
+                    label="Password"
+                    autoComplete="new-password"
+                    required
+                    placeholder="Create a secure password"
+                    error={state?.fieldErrors?.password?.[0]}
+                    showChecklist={true}
+                  />
 
-                  {/* DPDP Act 2023: Unbundled Consents & Age Gating */}
-                  <div className="space-y-3 pt-2 pb-1 border-t border-border">
-                    {/* Mandatory: 18+ Age Gating (Section 9) */}
+                  {/* Mandatory Confirmations */}
+                  <div className="space-y-3 pt-2 pb-1 border-t border-[#E5E2DC] dark:border-[#262626]">
+                    {/* 18+ Confirmation */}
                     <div className="space-y-1">
-                      <label htmlFor="isAdult" className="flex items-start gap-2 cursor-pointer text-xs leading-relaxed text-foreground select-none">
+                      <label
+                        htmlFor="isAdult"
+                        className="flex items-start gap-2.5 cursor-pointer text-xs text-zinc-700 dark:text-zinc-300 select-none"
+                      >
                         <input
+                          ref={adultCheckboxRef}
                           id="isAdult"
                           name="isAdult"
                           type="checkbox"
-                          required
-                          className="mt-0.5 size-4 rounded border-2 border-foreground/40 text-brand focus:ring-brand accent-brand shrink-0 cursor-pointer"
+                          checked={isAdultChecked}
+                          onChange={(e) => {
+                            setIsAdultChecked(e.target.checked);
+                            if (clientConsentError) setClientConsentError(null);
+                          }}
+                          className="mt-0.5 w-4 h-4 rounded border border-zinc-400 dark:border-zinc-600 text-[#FF5A1F] focus:ring-[#FF5A1F] accent-[#FF5A1F] cursor-pointer shrink-0"
                         />
-                        <span>
-                          <strong className="text-foreground">I am 18 years of age or older.</strong> I confirm I am legally competent to enter into contracts under the Indian Contract Act, 1872 and DPDP Act, 2023.
-                        </span>
+                        <span className="leading-snug">I'm 18 or older.</span>
                       </label>
                       {state?.fieldErrors?.isAdult && (
-                        <p className="text-xs text-destructive pl-6">
+                        <p className="text-xs text-red-600 dark:text-red-400 pl-6">
                           {state.fieldErrors.isAdult[0]}
                         </p>
                       )}
                     </div>
 
-                    {/* Mandatory: Terms & Privacy Notice Acceptance (Section 5 & 6) */}
+                    {/* Terms & Privacy Notice Acceptance */}
                     <div className="space-y-1">
-                      <label htmlFor="acceptTermsAndPrivacy" className="flex items-start gap-2 cursor-pointer text-xs leading-relaxed text-foreground select-none">
+                      <label
+                        htmlFor="acceptTermsAndPrivacy"
+                        className="flex items-start gap-2.5 cursor-pointer text-xs text-zinc-700 dark:text-zinc-300 select-none"
+                      >
                         <input
+                          ref={termsCheckboxRef}
                           id="acceptTermsAndPrivacy"
                           name="acceptTermsAndPrivacy"
                           type="checkbox"
-                          required
-                          className="mt-0.5 size-4 rounded border-2 border-foreground/40 text-brand focus:ring-brand accent-brand shrink-0 cursor-pointer"
+                          checked={termsChecked}
+                          onChange={(e) => {
+                            setTermsChecked(e.target.checked);
+                            if (clientConsentError) setClientConsentError(null);
+                          }}
+                          className="mt-0.5 w-4 h-4 rounded border border-zinc-400 dark:border-zinc-600 text-[#FF5A1F] focus:ring-[#FF5A1F] accent-[#FF5A1F] cursor-pointer shrink-0"
                         />
-                        <span>
-                          I have read the Plain-Language Notice Summary and accept the{' '}
-                          <Link href="/terms" target="_blank" className="font-semibold text-foreground underline hover:text-brand">
+                        <span className="leading-snug">
+                          I agree to the{' '}
+                          <Link
+                            href="/terms"
+                            target="_blank"
+                            className="font-semibold text-zinc-900 dark:text-zinc-100 underline hover:text-[#FF5A1F]"
+                          >
                             Terms of Service
                           </Link>{' '}
-                          and{' '}
-                          <Link href="/privacy" target="_blank" className="font-semibold text-foreground underline hover:text-brand">
+                          and have read the{' '}
+                          <Link
+                            href="/privacy"
+                            target="_blank"
+                            className="font-semibold text-zinc-900 dark:text-zinc-100 underline hover:text-[#FF5A1F]"
+                          >
                             Privacy Notice
-                          </Link>.
+                          </Link>
+                          .
                         </span>
                       </label>
                       {state?.fieldErrors?.acceptTermsAndPrivacy && (
-                        <p className="text-xs text-destructive pl-6">
+                        <p className="text-xs text-red-600 dark:text-red-400 pl-6">
                           {state.fieldErrors.acceptTermsAndPrivacy[0]}
                         </p>
                       )}
                     </div>
 
-                    {/* Optional 1: WhatsApp Notifications (Never pre-ticked!) */}
-                    <label htmlFor="optInWhatsApp" className="flex items-start gap-2 cursor-pointer text-xs leading-relaxed text-muted-foreground hover:text-foreground select-none">
-                      <input
-                        id="optInWhatsApp"
-                        name="optInWhatsApp"
-                        type="checkbox"
-                        className="mt-0.5 size-4 rounded border-2 border-foreground/30 text-brand focus:ring-brand accent-brand shrink-0 cursor-pointer"
-                      />
-                      <span>
-                        <span className="font-semibold text-foreground">(Optional)</span> Receive automated WhatsApp deal milestone alerts and voice-logging updates.
-                      </span>
-                    </label>
+                    {/* Drawer Side-Sheet Trigger */}
+                    <div className="pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setIsNoticeOpen(true)}
+                        className="text-xs font-medium text-[#FF5A1F] hover:underline focus:outline-none cursor-pointer"
+                      >
+                        What data we collect and why →
+                      </button>
+                    </div>
 
-                    {/* Optional 2: Marketing Emails (Never pre-ticked!) */}
-                    <label htmlFor="optInMarketing" className="flex items-start gap-2 cursor-pointer text-xs leading-relaxed text-muted-foreground hover:text-foreground select-none">
-                      <input
-                        id="optInMarketing"
-                        name="optInMarketing"
-                        type="checkbox"
-                        className="mt-0.5 size-4 rounded border-2 border-foreground/30 text-brand focus:ring-brand accent-brand shrink-0 cursor-pointer"
-                      />
-                      <span>
-                        <span className="font-semibold text-foreground">(Optional)</span> Receive occasional creator growth tips and product updates via email.
-                      </span>
-                    </label>
+                    {/* Collapsible Optional Preferences */}
+                    <details className="group rounded-xl border border-[#E5E2DC] dark:border-[#262626] p-3 text-xs bg-zinc-50/50 dark:bg-zinc-900/30">
+                      <summary className="flex items-center justify-between cursor-pointer font-medium text-zinc-600 dark:text-zinc-400 select-none list-none">
+                        <span>Optional preferences</span>
+                        <ChevronDown className="w-3.5 h-3.5 transition-transform duration-200 group-open:rotate-180 text-zinc-400" />
+                      </summary>
+                      <div className="pt-3 space-y-2.5 border-t border-[#E5E2DC] dark:border-[#262626] mt-2.5">
+                        <label
+                          htmlFor="optInWhatsApp"
+                          className="flex items-start gap-2.5 cursor-pointer text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 select-none"
+                        >
+                          <input
+                            id="optInWhatsApp"
+                            name="optInWhatsApp"
+                            type="checkbox"
+                            className="mt-0.5 w-4 h-4 rounded border border-zinc-400 dark:border-zinc-600 text-[#FF5A1F] focus:ring-[#FF5A1F] accent-[#FF5A1F] cursor-pointer shrink-0"
+                          />
+                          <span className="leading-snug">
+                            Send me WhatsApp alerts about deal milestones
+                          </span>
+                        </label>
+
+                        <label
+                          htmlFor="optInMarketing"
+                          className="flex items-start gap-2.5 cursor-pointer text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 select-none"
+                        >
+                          <input
+                            id="optInMarketing"
+                            name="optInMarketing"
+                            type="checkbox"
+                            className="mt-0.5 w-4 h-4 rounded border border-zinc-400 dark:border-zinc-600 text-[#FF5A1F] focus:ring-[#FF5A1F] accent-[#FF5A1F] cursor-pointer shrink-0"
+                          />
+                          <span className="leading-snug">Product updates by email</span>
+                        </label>
+
+                        <p className="text-[11px] text-zinc-400 dark:text-zinc-500 pt-0.5">
+                          Optional — you can change these anytime in account settings.
+                        </p>
+                      </div>
+                    </details>
                   </div>
 
-                  <Button
+                  {/* Primary Submit Button */}
+                  <button
                     type="submit"
-                    variant="brand"
                     disabled={isPending}
-                    className="w-full h-11 text-sm font-bold gap-2"
+                    className="w-full h-12 rounded-xl bg-[#FF5A1F] hover:bg-[#E04810] text-[#0A0A0A] font-bold text-sm tracking-wide transition-all shadow-sm active:scale-[0.99] disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2"
                   >
                     {isPending ? (
                       <>
-                        <Loader2 className="size-4 animate-spin" />
+                        <Loader2 className="w-4 h-4 animate-spin text-[#0A0A0A]" />
                         <span>Creating account...</span>
                       </>
                     ) : (
                       <>
-                        <span>{planId === 'free' ? 'Create Free Account' : `Get Started with ${planInfo.name}`}</span>
-                        <ArrowRight className="size-4" />
+                        <span>
+                          {planId === 'free' ? 'Create free account' : `Get Started with ${planInfo.name}`}
+                        </span>
+                        <ArrowRight className="w-4 h-4 stroke-[2.5]" />
                       </>
                     )}
-                  </Button>
+                  </button>
                 </form>
               </>
             )}
 
-            <div className="pt-2 text-center text-xs text-muted-foreground border-t border-border">
+            {/* Bottom Navigation */}
+            <div className="pt-3 border-t border-[#E5E2DC] dark:border-[#262626] text-center text-xs text-zinc-500 dark:text-zinc-400">
               Already have an account?{' '}
               <Link
                 href="/login"
-                className="font-semibold text-foreground hover:underline"
+                className="font-semibold text-zinc-900 dark:text-zinc-100 hover:underline"
               >
-                Sign in here
+                Log in
               </Link>
             </div>
-          </CardContent>
-        </Card>
-
-        <div className="mt-6 flex items-center justify-center gap-4 text-xs text-muted-foreground">
-          <div className="flex items-center gap-1.5">
-            <ShieldCheck className="size-4 text-emerald-600" />
-            <span>Bank-grade 256-bit encryption</span>
           </div>
-          <span>•</span>
-          <span>Cancel anytime</span>
-        </div>
-      </div>
+        </section>
+      </main>
+
+      {/* Side-Sheet: Data Notice Summary */}
+      <DataNoticeSheet
+        isOpen={isNoticeOpen}
+        onClose={() => setIsNoticeOpen(false)}
+        initialLocale="en"
+      />
+
+      {/* Google Consent Interstitial Modal */}
+      <GoogleConsentModal
+        isOpen={isGoogleModalOpen}
+        onClose={() => setIsGoogleModalOpen(false)}
+        onConfirm={handleGoogleModalConfirm}
+      />
     </div>
   );
 }
 
 export default function SignupPage() {
   return (
-    <Suspense fallback={<div className="min-h-dvh bg-background" />}>
+    <Suspense fallback={<div className="min-h-dvh bg-[#FAF7F2] dark:bg-[#0A0A0A]" />}>
       <SignupForm />
     </Suspense>
   );

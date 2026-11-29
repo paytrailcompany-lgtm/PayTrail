@@ -7,25 +7,40 @@ import { Loader2 } from 'lucide-react';
 
 interface GoogleSignInButtonProps {
   mode?: 'signin' | 'signup';
+  label?: string;
+  onBeforeSignIn?: () => boolean | Promise<boolean>;
+  className?: string;
 }
 
-export function GoogleSignInButton({ mode = 'signin' }: GoogleSignInButtonProps) {
+export async function startGoogleOAuth() {
+  const supabase = createClient();
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  return supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: `${origin}/auth/callback`,
+    },
+  });
+}
+
+export function GoogleSignInButton({
+  mode = 'signin',
+  label,
+  onBeforeSignIn,
+  className,
+}: GoogleSignInButtonProps) {
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   const handleGoogleSignIn = async () => {
     try {
+      if (onBeforeSignIn) {
+        const canProceed = await onBeforeSignIn();
+        if (!canProceed) return;
+      }
       setLoading(true);
       setError(null);
-      const supabase = createClient();
-      const origin = window.location.origin;
-
-      const { error: signInError } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo: `${origin}/auth/callback`,
-        },
-      });
+      const { error: signInError } = await startGoogleOAuth();
 
       if (signInError) {
         setError(signInError.message);
@@ -42,7 +57,10 @@ export function GoogleSignInButton({ mode = 'signin' }: GoogleSignInButtonProps)
       <Button
         type="button"
         variant="outline"
-        className="w-full h-11 md:h-10 font-medium text-sm rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs transition-all hover:border-zinc-300 dark:hover:border-zinc-700 active:scale-[0.99] cursor-pointer"
+        className={
+          className ||
+          'w-full h-12 font-medium text-sm rounded-xl border border-[#E5E2DC] dark:border-[#262626] bg-white dark:bg-[#1A1A1A] hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-2xs transition-all hover:border-zinc-300 dark:hover:border-zinc-700 active:scale-[0.99] cursor-pointer'
+        }
         onClick={handleGoogleSignIn}
         disabled={loading}
       >
@@ -68,7 +86,7 @@ export function GoogleSignInButton({ mode = 'signin' }: GoogleSignInButtonProps)
             />
           </svg>
         )}
-        <span>{mode === 'signup' ? 'Sign up with Google' : 'Continue with Google'}</span>
+        <span>{label || (mode === 'signup' ? 'Sign up with Google' : 'Continue with Google')}</span>
       </Button>
 
       {error && (
