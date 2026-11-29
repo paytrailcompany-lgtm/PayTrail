@@ -241,6 +241,12 @@ export async function startWhatsAppVerificationAction(input: {
 
     if (insertError || !inserted) {
       logger.error('Failed to create whatsapp_verifications row', insertError);
+      if (insertError?.message?.includes('permission denied')) {
+        return {
+          error:
+            'SUPABASE_SERVICE_ROLE_KEY on Vercel is set to your Publishable Key (sb_publishable_...) instead of your Secret Role Key (sb_secret_...). Please update SUPABASE_SERVICE_ROLE_KEY in Vercel Settings > Environment Variables.',
+        };
+      }
       const detail = insertError?.message ? `: ${insertError.message}` : '';
       return { error: `Failed to start verification session${detail}. Please try again.` };
     }
