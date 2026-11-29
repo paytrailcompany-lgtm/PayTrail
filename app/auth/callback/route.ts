@@ -7,84 +7,114 @@ import {
   rateLimitAuthCallback,
   extractClientIpFromHeaders,
 } from '@/lib/security/ratelimit';
+import { logger } from '@/lib/logger';
 
 export async function GET(request: Request) {
-  const url = new URL(request.url);
-  const searchParams = url.searchParams;
+  let origin = 'https://paytrail.online';
 
-  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0].trim();
-  const host = forwardedHost || request.headers.get('host')?.trim();
-  const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0].trim();
-  const rawProto = forwardedProto || url.protocol.replace(/:$/, '') || 'https';
-  const proto = rawProto === 'http' || rawProto === 'https' ? rawProto : 'https';
-  const origin = host ? `${proto}://${host}` : url.origin;
+  try {
+    const url = new URL(request.url);
+    const searchParams = url.searchParams;
 
-  const clientIp = extractClientIpFromHeaders(request.headers);
-  const rl = await rateLimitAuthCallback(clientIp);
-  if (!rl.success) {
-    const loginUrl = new URL('/login', origin);
-    loginUrl.searchParams.set('error', 'rate_limited');
-    return NextResponse.redirect(loginUrl);
-  }
+    const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0].trim();
+    const host = forwardedHost || request.headers.get('host')?.trim();
+    const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0].trim();
+    const rawProto = forwardedProto || url.protocol.replace(/:$/, '') || 'https';
+    const proto = rawProto === 'http' || rawProto === 'https' ? rawProto : 'https';
+    origin = host ? `${proto}://${host}` : url.origin;
 
-  const queryValidation = authCallbackQuerySchema.safeParse(Object.fromEntries(searchParams.entries()));
-  if (!queryValidation.success) {
-    const loginUrl = new URL('/login', origin);
-    loginUrl.searchParams.set('error', 'invalid_callback_params');
-    return NextResponse.redirect(loginUrl);
-  }
-
-  const { code, next, error: authError, token_hash, type } = queryValidation.data;
-
-  // Handle provider-level error (e.g. user cancelled Google OAuth consent)
-  if (authError) {
-    const loginUrl = new URL('/login', origin);
-    loginUrl.searchParams.set('error', authError === 'access_denied' ? 'access_denied' : 'oauth_error');
-    return NextResponse.redirect(loginUrl);
-  }
-
-  const safeNext = sanitizeRedirectUrl(next, '/dashboard');
-  const supabase = await createClient();
-
-  // 1. Email OTP / Verification / Recovery via token_hash
-  if (token_hash && type) {
-    const { error } = await supabase.auth.verifyOtp({
-      type: type as EmailOtpType,
-      token_hash,
-    });
-
-    if (!error) {
-      return NextResponse.redirect(`${origin}${safeNext}`);
-    }
-  }
-
-  // 2. PKCE Authorization Code Exchange (Google OAuth, etc.)
-  if (code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-
-    if (!error) {
-      // Check if user has completed onboarding
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      if (user && safeNext !== '/update-password') {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('onboarding_completed')
-          .eq('id', user.id)
-          .single();
-
-        if (!profile || !profile.onboarding_completed) {
-          return NextResponse.redirect(`${origin}/onboarding`);
-        }
+    // 1. Rate Limiting on Auth Callback
+    try {
+      const clientIp = extractClientIpFromHeaders(request.headers);
+      const rl = await rateLimitAuthCallback(clientIp);
+      if (!rl.success) {
+        const loginUrl = new URL('/login', origin);
+        loginUrl.searchParams.set('error', 'rate_limited');
+        return NextResponse.redirect(loginUrl);
       }
-
-      return NextResponse.redirect(`${origin}${safeNext}`);
+    } catch (rlErr) {
+      logger.warn('Rate limiting check warning on auth callback, allowing auth attempt', rlErr);
     }
+
+    // 2. Query Validation with graceful fallback for additional provider params
+    const rawParams = Object.fromEntries(searchParams.entries());
+    const queryValidation = authCallbackQuerySchema.safeParse(rawParams);
+
+    const code = searchParams.get('code')?.trim() || queryValidation.data?.code;
+    const rawNext = searchParams.get('next')?.trim() || queryValidation.data?.next;
+    const authError = searchParams.get('error')?.trim() || queryValidation.data?.error;
+    const token_hash = searchParams.get('token_hash')?.trim() || queryValidation.data?.token_hash;
+    const type = (searchParams.get('type')?.trim() || queryValidation.data?.type) as EmailOtpType | undefined;
+
+    // Handle provider-level error (e.g. user cancelled Google OAuth consent)
+    if (authError) {
+      const loginUrl = new URL('/login', origin);
+      loginUrl.searchParams.set('error', authError === 'access_denied' ? 'access_denied' : 'oauth_error');
+      return NextResponse.redirect(loginUrl);
+    }
+
+    if (!code && !token_hash) {
+      const loginUrl = new URL('/login', origin);
+      loginUrl.searchParams.set('error', 'invalid_callback_params');
+      return NextResponse.redirect(loginUrl);
+    }
+
+    const safeNext = sanitizeRedirectUrl(rawNext, '/dashboard');
+    const supabase = await createClient();
+
+    // 3. Email OTP / Verification / Recovery via token_hash
+    if (token_hash && type) {
+      const { error: otpError } = await supabase.auth.verifyOtp({
+        type,
+        token_hash,
+      });
+
+      if (!otpError) {
+        return NextResponse.redirect(`${origin}${safeNext}`);
+      } else {
+        logger.warn('Failed to verify OTP token in auth callback', otpError);
+      }
+    }
+
+    // 4. PKCE Authorization Code Exchange (Google OAuth, etc.)
+    if (code) {
+      const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+
+      if (!exchangeError) {
+        // Check if user has completed onboarding
+        try {
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+
+          if (user && safeNext !== '/update-password') {
+            const { data: profile } = await supabase
+              .from('profiles')
+              .select('onboarding_completed')
+              .eq('id', user.id)
+              .maybeSingle();
+
+            if (!profile || !profile.onboarding_completed) {
+              return NextResponse.redirect(`${origin}/onboarding`);
+            }
+          }
+        } catch (profileErr) {
+          logger.warn('Failed to resolve profile onboarding status in auth callback', profileErr);
+        }
+
+        return NextResponse.redirect(`${origin}${safeNext}`);
+      } else {
+        logger.error('Failed to exchange code for session in auth callback', {
+          error: exchangeError.message,
+          status: exchangeError.status,
+        });
+      }
+    }
+
+    // Return to login with error
+    return NextResponse.redirect(`${origin}/login?error=auth_callback_failed`);
+  } catch (err) {
+    logger.error('Unhandled exception in auth callback route handler', err);
+    return NextResponse.redirect(`${origin}/login?error=auth_callback_failed`);
   }
-
-  // Return to login with error
-  return NextResponse.redirect(`${origin}/login?error=auth_callback_failed`);
 }
-

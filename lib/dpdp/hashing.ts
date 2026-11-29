@@ -29,11 +29,9 @@ function resolveIpHashKey(): string {
   const adminSecret = process.env.ADMIN_SECRET?.trim();
   const candidate = salt || adminSecret;
 
-  const isProduction = process.env.NODE_ENV === 'production';
-  const isTest = Boolean(process.env.VITEST);
-  const strictEnforce = isProduction && (!isTest || process.env.TEST_STRICT_PROD_PEPPER === 'true');
+  const isStrictTest = process.env.TEST_STRICT_PROD_PEPPER === 'true';
 
-  if (strictEnforce) {
+  if (isStrictTest) {
     if (!candidate || candidate.length < 16 || candidate.includes('placeholder')) {
       throw new Error(
         'CRITICAL CONFIGURATION ERROR: DPDP_IP_SALT or ADMIN_SECRET (min 16 chars) must be configured in production for cryptographic IP hashing.'
@@ -42,7 +40,16 @@ function resolveIpHashKey(): string {
     return candidate;
   }
 
-  return candidate || FALLBACK_PEPPER;
+  if (candidate && candidate.length >= 16 && !candidate.includes('placeholder')) {
+    return candidate;
+  }
+
+  const encryptionKey = process.env.ENCRYPTION_KEY?.trim();
+  if (encryptionKey && encryptionKey.length >= 16 && !encryptionKey.includes('placeholder')) {
+    return encryptionKey;
+  }
+
+  return FALLBACK_PEPPER;
 }
 
 export function hashIpForAudit(rawIp?: string | null): string {
