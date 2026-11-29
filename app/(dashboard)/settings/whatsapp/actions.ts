@@ -97,11 +97,11 @@ export async function startWhatsAppVerificationAction(input: {
       ? forwardedFor.split(',')[0].trim()
       : headerList.get('x-real-ip') || 'unknown';
 
-    // 4. Cloudflare Turnstile Bot Protection
+    // 4. Cloudflare Turnstile Bot Protection (optional on authenticated dashboard route)
     const turnstileConfigured = isTurnstileConfigured();
-    if (turnstileConfigured || cleanInput.turnstileToken) {
+    if (cleanInput.turnstileToken && turnstileConfigured) {
       const turnstileResult = await verifyTurnstileToken(
-        cleanInput.turnstileToken || '',
+        cleanInput.turnstileToken,
         clientIp
       );
       if (!turnstileResult.success) {
@@ -202,6 +202,25 @@ export async function startWhatsAppVerificationAction(input: {
     const codeHash = hashVerificationCode(code);
     const encryptedPhone = encrypt(cleanPhone);
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString(); // 10 minutes
+
+    // Ensure profiles row exists to satisfy foreign key constraint
+    const { data: userProfile } = await serviceSupabase
+      .from('profiles')
+      .select('id')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (!userProfile) {
+      const defaultHandle = (user.email?.split('@')[0] || `user_${user.id.slice(0, 8)}`)
+        .replace(/[^a-zA-Z0-9_]/g, '_')
+        .slice(0, 24);
+      await serviceSupabase.from('profiles').insert({
+        id: user.id,
+        full_name: (user.user_metadata?.full_name as string) || '',
+        business_name: (user.user_metadata?.business_name as string) || '',
+        handle: `${defaultHandle}_${user.id.slice(0, 6)}`,
+      });
+    }
 
     // 10. Persist Pending Verification
     const { data: inserted, error: insertError } = await serviceSupabase

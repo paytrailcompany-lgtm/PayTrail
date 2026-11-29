@@ -24,7 +24,6 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { TurnstileWidget } from '@/components/get-paid/turnstile-widget';
 import { WhatsAppIcon } from '@/components/shared/social-icons';
 import {
   startWhatsAppVerificationAction,
@@ -73,7 +72,6 @@ export function WhatsAppSettingsForm({
     isInitiallyConnected ? 'verified' : 'not_connected'
   );
   const [phone, setPhone] = useState('+91 ');
-  const [turnstileToken, setTurnstileToken] = useState<string>('');
   const [isPending, startTransition] = useTransition();
 
   const [activeVerification, setActiveVerification] = useState<ActiveVerification | null>(null);
@@ -155,7 +153,6 @@ export function WhatsAppSettingsForm({
     startTransition(async () => {
       const res = await startWhatsAppVerificationAction({
         phone: cleanPhone,
-        turnstileToken,
       });
 
       if (res.error) {
@@ -290,11 +287,6 @@ export function WhatsAppSettingsForm({
               <p className="text-[11px] text-muted-foreground leading-relaxed">
                 Include country code (+91 for India). We use cryptographic ownership verification via an inbound message from your WhatsApp app.
               </p>
-            </div>
-
-            {/* Cloudflare Turnstile Challenge */}
-            <div className="pt-1">
-              <TurnstileWidget onVerify={(token) => setTurnstileToken(token)} />
             </div>
 
             {/* Statutory Messaging Consent & Privacy Explanation */}
