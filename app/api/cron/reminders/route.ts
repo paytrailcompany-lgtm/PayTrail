@@ -11,9 +11,15 @@ import {
   type EngineContact,
   type SentReminderRecord,
 } from '@/lib/reminder-engine';
-import { sendReminderEmail } from '@/lib/resend';
-import { decrypt, safeDecryptBankDetails } from '@/lib/security/encryption';
+import { sendReminderEmail, sendWhatsAppAttentionEmail } from '@/lib/resend';
+import { decrypt, decryptWhatsAppSecret, safeDecryptBankDetails } from '@/lib/security/encryption';
 import { sendSecurityAlert } from '@/lib/security/alerts';
+import { getWhatsAppProvider } from '@/lib/whatsapp/providers';
+import {
+  RECOMMENDED_TEMPLATES,
+  buildTemplateParameters,
+  mapOffsetDaysToReminderStep,
+} from '@/lib/whatsapp/templates';
 import {
   sendWabaTemplateMessage,
   buildWabaTemplateParameters,
@@ -174,31 +180,94 @@ async function handleCronRun(request: NextRequest) {
       new Set(milestones.map((m) => m.deals?.user_id).filter(Boolean))
     ) as string[];
 
-    const wabaMap = new Map<string, {
+    interface UnifiedWabaConnection {
       id: string;
       user_id: string;
       phone_number_id: string;
       waba_id: string;
+      display_phone_number: string;
       encrypted_access_token: string;
-      connection_status: string;
-      settings?: {
-        auto_send?: boolean;
-        fallback_to_email?: boolean;
-        quiet_hours_start?: string;
-        quiet_hours_end?: string;
-      } | null;
-    }>();
+      isByo: boolean;
+      auto_send: boolean;
+      fallback_to_email: boolean;
+      quiet_hours_start: string;
+      quiet_hours_end: string;
+    }
+
+    const wabaMap = new Map<string, UnifiedWabaConnection>();
     const profilesMap = new Map<string, ProfileRecord>();
     if (userIds.length > 0) {
-      const { data: wabaRows } = await supabase
-        .from('creator_waba_connections')
-        .select('*')
+      // 1. Fetch BYO WABA connections (Dual-table architecture)
+      const { data: byoRows } = await supabase
+        .from('whatsapp_connections')
+        .select('id, user_id, phone_number_id, waba_id, display_phone_number, status')
         .in('user_id', userIds)
-        .eq('connection_status', 'connected');
+        .eq('status', 'connected');
 
-      (wabaRows || []).forEach((row) => {
-        wabaMap.set(row.user_id, row as unknown as NonNullable<ReturnType<typeof wabaMap.get>>);
+      const byoConnectionIds = (byoRows || []).map((r) => r.id);
+      const secretsMap = new Map<string, string>();
+
+      if (byoConnectionIds.length > 0) {
+        const { data: secretRows } = await supabase
+          .from('whatsapp_connection_secrets')
+          .select('connection_id, encrypted_access_token')
+          .in('connection_id', byoConnectionIds);
+
+        (secretRows || []).forEach((s) => {
+          secretsMap.set(s.connection_id, s.encrypted_access_token);
+        });
+      }
+
+      (byoRows || []).forEach((row) => {
+        const encryptedToken = secretsMap.get(row.id);
+        if (encryptedToken) {
+          wabaMap.set(row.user_id, {
+            id: row.id,
+            user_id: row.user_id,
+            phone_number_id: row.phone_number_id,
+            waba_id: row.waba_id,
+            display_phone_number: row.display_phone_number || '',
+            encrypted_access_token: encryptedToken,
+            isByo: true,
+            auto_send: true,
+            fallback_to_email: true,
+            quiet_hours_start: '20:00',
+            quiet_hours_end: '09:00',
+          });
+        }
       });
+
+      // 2. Fetch legacy creator_waba_connections as backward-compatible fallback
+      const unmappedUserIds = userIds.filter((uid) => !wabaMap.has(uid));
+      if (unmappedUserIds.length > 0) {
+        const { data: legacyRows } = await supabase
+          .from('creator_waba_connections')
+          .select('*')
+          .in('user_id', unmappedUserIds)
+          .eq('connection_status', 'connected');
+
+        (legacyRows || []).forEach((row) => {
+          const settings = (row.settings || {}) as {
+            auto_send?: boolean;
+            fallback_to_email?: boolean;
+            quiet_hours_start?: string;
+            quiet_hours_end?: string;
+          };
+          wabaMap.set(row.user_id, {
+            id: row.id,
+            user_id: row.user_id,
+            phone_number_id: row.phone_number_id,
+            waba_id: row.waba_id,
+            display_phone_number: row.phone_number || '',
+            encrypted_access_token: row.encrypted_access_token,
+            isByo: false,
+            auto_send: settings.auto_send ?? true,
+            fallback_to_email: settings.fallback_to_email ?? true,
+            quiet_hours_start: settings.quiet_hours_start || '20:00',
+            quiet_hours_end: settings.quiet_hours_end || '09:00',
+          });
+        });
+      }
 
       const { data: profileRows } = await supabase
         .from('profiles')
@@ -432,7 +501,57 @@ async function handleCronRun(request: NextRequest) {
 
           const hasWaQuota = typeof monthlyLimit === 'number' ? waCount < monthlyLimit : true;
 
-          if (isPlanEntitled && !hasWaQuota && !emailSentInThisStep && recipient.email) {
+          if (!wabaConnection && !emailSentInThisStep && recipient.email) {
+            // No WhatsApp connection: fall back to email so payment timeline is uninterrupted
+            logger.info('No active WhatsApp connection found for creator; falling back to email reminder', {
+              userId: deal.user_id,
+              milestoneId: m.id,
+            });
+            const fallbackResult = await sendReminderEmail({
+              recipient: {
+                name: recipient.name,
+                email: recipient.email,
+                role: recipient.role,
+              },
+              creator: {
+                full_name: creator?.full_name || 'Creator',
+                business_name: creator?.business_name || 'Creator Studio',
+                upi_id: creator?.upi_id || '',
+                bank_details: safeDecryptBankDetails(creator?.bank_details).value,
+              },
+              deal: {
+                id: deal.id,
+                campaign_name: deal.campaign_name,
+                deliverables: deal.deliverables,
+              },
+              milestone: {
+                id: m.id,
+                label: m.label,
+                custom_label: m.custom_label,
+                amount_paise: m.amount_paise,
+                due_date: m.due_date,
+                daysDiff,
+              },
+              invoice: invoice || null,
+              offsetDays: step.offset_days,
+            });
+
+            if (fallbackResult.success) {
+              sent += 1;
+              emailSentInThisStep = true;
+              await supabase.from('reminders').insert({
+                user_id: deal.user_id,
+                milestone_id: m.id,
+                contact_id: recipient.id,
+                channel: 'email',
+                template: step.template_id,
+                scheduled_for: today,
+                sent_at: new Date().toISOString(),
+                status: 'sent',
+                error: 'Fallback: No connected WhatsApp account found',
+              });
+            }
+          } else if (isPlanEntitled && !hasWaQuota && !emailSentInThisStep && recipient.email) {
             // Quota reached: fall back to email so payment timeline is uninterrupted
             logger.info('Creator WhatsApp reminder monthly quota reached; falling back to email', {
               userId: deal.user_id,
@@ -484,16 +603,9 @@ async function handleCronRun(request: NextRequest) {
               });
             }
           } else if (isPlanEntitled && hasWaQuota && wabaConnection) {
-            const settings = (wabaConnection.settings || {}) as {
-              auto_send?: boolean;
-              fallback_to_email?: boolean;
-              quiet_hours_start?: string;
-              quiet_hours_end?: string;
-            };
-
-            const autoSend = settings.auto_send ?? true;
-            const quietStart = settings.quiet_hours_start || '20:00';
-            const quietEnd = settings.quiet_hours_end || '09:00';
+            const autoSend = wabaConnection.auto_send ?? true;
+            const quietStart = wabaConnection.quiet_hours_start || '20:00';
+            const quietEnd = wabaConnection.quiet_hours_end || '09:00';
             const inQuietHours = isWithinQuietHours(currentISTTime, quietStart, quietEnd);
 
             const waRecipient = selectBestWhatsAppContact(contacts);
@@ -517,36 +629,87 @@ async function handleCronRun(request: NextRequest) {
               !isWaPhoneSuppressed &&
               !existingWaKeys.has(waIdempotencyKey)
             ) {
-              const waTemplate: WabaTemplateKey =
-                step.offset_days < 0
-                  ? 'upcoming_payment'
-                  : step.offset_days === 0
-                  ? 'payment_due_today'
-                  : 'overdue_payment';
-
               const brandName = deal.brands?.name || 'Brand Partner';
               const milestoneName = m.custom_label || m.label;
               const amountFormatted = (m.amount_paise / 100).toLocaleString('en-IN');
               const dueDateFormatted = m.due_date;
               const creatorName = creator?.full_name || creator?.business_name || 'Creator';
 
-              const waParams = buildWabaTemplateParameters(waTemplate, {
-                brandName,
-                milestoneName,
-                amountFormatted,
-                dueDate: dueDateFormatted,
-                invoiceNumber: invoice?.invoice_number || 'INV-PENDING',
-                creatorName,
-              });
+              let waResult: { success: boolean; messageId?: string; error?: string; errorCode?: number };
+              let usedTemplateName: string;
 
-              const token = decrypt(wabaConnection.encrypted_access_token);
-              const waResult = await sendWabaTemplateMessage({
-                phoneNumberId: wabaConnection.phone_number_id,
-                accessToken: token,
-                to: waRecipient.phone,
-                templateName: waTemplate,
-                bodyParameters: waParams,
-              });
+              if (wabaConnection.isByo) {
+                // BYO Provider flow
+                let token: string | null = null;
+                try {
+                  token = decryptWhatsAppSecret(wabaConnection.encrypted_access_token);
+                } catch {
+                  token = null;
+                }
+
+                if (!token) {
+                  waResult = { success: false, error: 'Failed to decrypt access token' };
+                  usedTemplateName = 'unknown';
+                  await supabase
+                    .from('whatsapp_connections')
+                    .update({ status: 'error', last_error: 'Failed to decrypt access token' })
+                    .eq('id', wabaConnection.id);
+                } else {
+                  const reminderStep = mapOffsetDaysToReminderStep(step.offset_days);
+                  const templateDef = RECOMMENDED_TEMPLATES[reminderStep];
+                  usedTemplateName = templateDef.templateName;
+
+                  const bodyParams = buildTemplateParameters(reminderStep, {
+                    brandName,
+                    milestoneName,
+                    amountFormatted,
+                    dueDate: dueDateFormatted,
+                    invoiceNumber: invoice?.invoice_number || 'INV-PENDING',
+                    creatorName,
+                  });
+
+                  const provider = getWhatsAppProvider('meta_cloud_byo');
+                  waResult = await provider.sendTemplate(
+                    {
+                      phoneNumberId: wabaConnection.phone_number_id,
+                      accessToken: token,
+                    },
+                    {
+                      to: waRecipient.phone,
+                      templateName: templateDef.templateName,
+                      languageCode: templateDef.language,
+                      bodyParameters: bodyParams,
+                    }
+                  );
+                }
+              } else {
+                // Legacy single-number / Phase 14 flow
+                const waTemplate: WabaTemplateKey =
+                  step.offset_days < 0
+                    ? 'upcoming_payment'
+                    : step.offset_days === 0
+                    ? 'payment_due_today'
+                    : 'overdue_payment';
+                usedTemplateName = waTemplate;
+
+                const waParams = buildWabaTemplateParameters(waTemplate, {
+                  brandName,
+                  milestoneName,
+                  amountFormatted,
+                  dueDate: dueDateFormatted,
+                  invoiceNumber: invoice?.invoice_number || 'INV-PENDING',
+                  creatorName,
+                });
+
+                const token = decrypt(wabaConnection.encrypted_access_token);
+                waResult = await sendWabaTemplateMessage({
+                  phoneNumberId: wabaConnection.phone_number_id,
+                  accessToken: token,
+                  to: waRecipient.phone,
+                  templateName: waTemplate,
+                  bodyParameters: waParams,
+                });
+              }
 
               await supabase.from('whatsapp_reminder_logs').insert({
                 user_id: deal.user_id,
@@ -554,11 +717,13 @@ async function handleCronRun(request: NextRequest) {
                 milestone_id: m.id,
                 invoice_id: invoice?.id || null,
                 contact_id: waRecipient.id,
+                connection_id: wabaConnection.isByo ? wabaConnection.id : null,
+                cost_type: 'creator_direct',
                 meta_message_id: waResult.messageId || null,
                 recipient_phone: waRecipient.phone,
                 recipient_name: waRecipient.name || null,
                 brand_name: brandName,
-                template_name: waTemplate,
+                template_name: usedTemplateName,
                 idempotency_key: waIdempotencyKey,
                 status: waResult.success ? 'sent' : 'failed',
                 error_message: waResult.error || null,
@@ -587,10 +752,38 @@ async function handleCronRun(request: NextRequest) {
                   `Failed sending WhatsApp for milestone ${m.id}: ${waResult.error || 'Unknown'}`
                 );
 
-                // Fallback to email if WhatsApp failed and channel was exclusively WhatsApp
+                // If error indicates revoked/expired token on BYO connection, flag connection and alert creator
+                if (
+                  wabaConnection.isByo &&
+                  (waResult.errorCode === 190 ||
+                    waResult.error?.includes('access token') ||
+                    waResult.error?.includes('OAuthException') ||
+                    waResult.error?.includes('Session has expired'))
+                ) {
+                  await supabase
+                    .from('whatsapp_connections')
+                    .update({ status: 'error', last_error: waResult.error || 'Token expired or revoked' })
+                    .eq('id', wabaConnection.id);
+
+                  try {
+                    const { data: userData } = await supabase.auth.admin.getUserById(deal.user_id);
+                    if (userData?.user?.email) {
+                      await sendWhatsAppAttentionEmail({
+                        recipientEmail: userData.user.email,
+                        recipientName: creator?.full_name || 'Creator',
+                        displayPhoneNumber: wabaConnection.display_phone_number,
+                        errorMessage: waResult.error,
+                      });
+                    }
+                  } catch (e) {
+                    logger.error('Failed to notify creator about WhatsApp failure', e);
+                  }
+                }
+
+                // Fallback to email if WhatsApp failed and channel allowed email fallback
                 if (
                   !emailSentInThisStep &&
-                  settings.fallback_to_email !== false &&
+                  wabaConnection.fallback_to_email !== false &&
                   recipient.email
                 ) {
                   const fallbackResult = await sendReminderEmail({
@@ -633,7 +826,7 @@ async function handleCronRun(request: NextRequest) {
                       scheduled_for: today,
                       sent_at: new Date().toISOString(),
                       status: 'sent',
-                      error: 'Fallback from failed WhatsApp reminder',
+                      error: `Fallback from failed WhatsApp reminder (${waResult.error || 'Unknown'})`,
                     });
                   }
                 }

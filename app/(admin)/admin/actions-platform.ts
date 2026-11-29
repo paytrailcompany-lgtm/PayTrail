@@ -499,3 +499,102 @@ export async function saveStudioHookAction(hook: {
   revalidatePath('/studio/hooks');
   return { success: true };
 }
+
+const revokeWhatsAppConnectionSchema = z
+  .object({
+    connectionId: z.string().trim().uuid('Invalid connection ID.'),
+    reason: z
+      .string()
+      .trim()
+      .min(3, 'Revocation reason must be at least 3 characters.')
+      .max(500, 'Reason cannot exceed 500 characters.'),
+  })
+  .strict();
+
+/**
+ * Emergency Admin Action: Forcibly revoke a creator's Bring-Your-Own WhatsApp connection.
+ * Requires fresh MFA. Immediately halts all outbound WhatsApp reminders from that number,
+ * deletes stored API tokens from secure secrets storage, transitions status to 'revoked',
+ * and records an immutable audit log entry.
+ */
+export async function revokeWhatsAppConnectionAction(
+  connectionId: string,
+  reason: string
+): Promise<{ error?: string; success?: boolean }> {
+  const parsed = revokeWhatsAppConnectionSchema.safeParse({ connectionId, reason });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || 'Invalid revocation parameters.' };
+  }
+  const { connectionId: validConnId, reason: validReason } = parsed.data;
+
+  const adminCtx = await assertFreshMfaForSensitiveAction();
+  const supabase = createServiceClient();
+
+  // 1. Check existing connection
+  const { data: conn, error: fetchErr } = await supabase
+    .from('whatsapp_connections')
+    .select('id, user_id, phone_number_id, display_phone_number, status')
+    .eq('id', validConnId)
+    .maybeSingle();
+
+  if (fetchErr || !conn) {
+    return { error: 'Target WhatsApp connection not found.' };
+  }
+
+  // 2. Transition status to 'revoked'
+  const { error: updateErr } = await supabase
+    .from('whatsapp_connections')
+    .update({
+      status: 'revoked',
+      last_error: `Revoked by administrator: ${validReason}`,
+    })
+    .eq('id', validConnId);
+
+  if (updateErr) {
+    return createSafeActionError(
+      'revokeWhatsAppConnectionAction',
+      updateErr,
+      'Failed to revoke WhatsApp connection.'
+    );
+  }
+
+  // 3. Remove connection secrets from secure storage to ensure zero token replay
+  await supabase
+    .from('whatsapp_connection_secrets')
+    .delete()
+    .eq('connection_id', validConnId);
+
+  const headerList = await headers();
+  const clientIp =
+    headerList.get('x-real-ip')?.trim() ||
+    headerList.get('x-forwarded-for')?.split(',')[0].trim() ||
+    'unknown';
+
+  // 4. Audit Log
+  await logAuditEvent({
+    userId: adminCtx.user.id,
+    action: 'whatsapp_connection_revoked',
+    entityType: 'whatsapp_connection',
+    entityId: validConnId,
+    metadata: {
+      targetUserId: conn.user_id,
+      phoneNumberId: conn.phone_number_id,
+      reason: validReason,
+      previousStatus: conn.status,
+    },
+  });
+
+  // 5. Admin Security Alert
+  await sendAdminSecurityAlert({
+    type: 'ADMIN_SETTINGS_CHANGED',
+    severity: 'MEDIUM',
+    title: 'Creator WhatsApp Connection Revoked by Administrator',
+    targetUser: conn.user_id,
+    reason: validReason,
+    ip: clientIp,
+  });
+
+  revalidatePath('/admin/whatsapp');
+  revalidatePath('/settings/integrations/whatsapp');
+  return { success: true };
+}

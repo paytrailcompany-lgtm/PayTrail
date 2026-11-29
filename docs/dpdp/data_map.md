@@ -122,14 +122,16 @@ PayTrail operates as a **Data Fiduciary** for Indian content creators and busine
 - **Access Control:** Storage bucket is private; files are fetched strictly via short-lived signed URLs (15-minute TTL) or verified tokenized guest access.
 - **Sub-processors Involved:** Supabase Storage.
 
-### Flow 5: Payment Follow-ups & Milestone Reminders
-- **Pathways:** Daily automated cron (`/api/cron/reminders`) and Orkes Conductor workflow (`paytrail_milestone_reminder_flow`).
-- **Data Dispatched:** Brand contact `name`, `email`, `phone`, creator business name, outstanding amount, signed invoice link.
-- **Gateways:**
-  - Email: Dispatched via Resend API (`api.resend.com`).
-  - WhatsApp: Dispatched via Meta WhatsApp Cloud API (`graph.facebook.com/v21.0`).
-- **Logging:** Delivery metadata and idempotency timestamps recorded in `whatsapp_reminder_logs` and `email_log`.
-- **Sub-processors Involved:** Vercel (Cron trigger), Orkes Cloud (Conductor engine), Resend (Email), Meta Platforms (WhatsApp).
+### Flow 5: Payment Follow-ups & Bring-Your-Own WhatsApp Reminders
+- **Pathways:** Daily automated cron (`/api/cron/reminders`), daily connection health check (`/api/cron/whatsapp-health`), and dynamic per-connection webhooks (`/api/webhooks/whatsapp/[connectionId]`).
+- **Data Dispatched:** Brand contact `name`, `email`, `phone`, creator business name, outstanding milestone amount, signed invoice link.
+- **Bring-Your-Own WhatsApp Architecture:**
+  - Creators connect their own Meta WhatsApp Business Account (WABA) credentials via `Settings > Integrations > WhatsApp`.
+  - Utility reminder templates (`pt_rem_upcoming_due`, `pt_rem_due_today`, `pt_rem_overdue_first`, `pt_rem_overdue_second`) are dispatched from the creator's registered business number and billed directly by Meta Platforms to the creator (`cost_type: 'creator_direct'`).
+  - **Secret Storage Isolation:** API tokens and App Secrets are stored in `whatsapp_connection_secrets` with zero client-role privileges, encrypted with AES-256-GCM. Public metadata (`whatsapp_connections`) exposes only status, display phone number, and quality rating.
+  - **DPDP Section 6 Opt-Out Compliance:** Inbound "STOP" keywords immediately halt WhatsApp reminders and add the phone hash to `global_suppression_list`. Inbound "START" restores opt-in status.
+  - **Fail-Safe Email Fallback:** Email reminders via Resend (`api.resend.com`) serve as the default baseline. If a creator has no WABA connection, exceeds monthly quota, or Meta access token is revoked, reminders seamlessly dispatch via email so brand follow-ups are never interrupted.
+- **Sub-processors Involved:** Meta Platforms Inc / Meta Platforms Ireland (WhatsApp Cloud API v22.0), Resend (Email), Vercel (Cron triggers), Orkes Cloud (Conductor telemetry).
 
 ### Flow 6: WhatsApp Voice Deal Logging & Conversational Webhook
 - **Pathways:** `/api/whatsapp/webhook` (Meta Graph API).

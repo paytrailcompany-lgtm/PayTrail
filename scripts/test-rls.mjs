@@ -217,6 +217,18 @@ async function runRLSTestSuite() {
   assert(groupBMigrationSql.includes('REVOKE ALL ON FUNCTION public.increment_studio_usage(UUID, TEXT, DATE, INT) FROM PUBLIC, anon, authenticated;'), 'Phase 2 Group B restricts increment_studio_usage to service_role');
   assert(groupBMigrationSql.includes('REVOKE SELECT ON public.creator_link_pages FROM anon;'), 'Phase 2 Group B revokes anon table scan on creator_link_pages');
 
+  // BYO-WABA Migration Policy Integrity Checks (Phase 1)
+  console.log('Verifying BYO-WABA Connections & Secrets Migration Policies...');
+  const byoWaMigrationPath = path.join(import.meta.dirname, '../db/migrations/20261129_whatsapp_byo_connections.sql');
+  const byoWaMigrationSql = fs.readFileSync(byoWaMigrationPath, 'utf8');
+  assert(byoWaMigrationSql.includes('ALTER TABLE public.whatsapp_connections ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on whatsapp_connections');
+  assert(byoWaMigrationSql.includes('ALTER TABLE public.whatsapp_connection_secrets ENABLE ROW LEVEL SECURITY;'), 'RLS enabled on whatsapp_connection_secrets');
+  assert(byoWaMigrationSql.includes('REVOKE ALL ON TABLE public.whatsapp_connection_secrets FROM anon, authenticated, public;'), 'whatsapp_connection_secrets fully revoked from public/client roles');
+  assert(byoWaMigrationSql.includes('GRANT ALL ON TABLE public.whatsapp_connection_secrets TO service_role;'), 'whatsapp_connection_secrets granted only to service_role');
+  assert(byoWaMigrationSql.includes('uq_whatsapp_connections_phone_number_id'), 'phone_number_id globally unique constraint defined');
+  assert(byoWaMigrationSql.includes('uq_active_whatsapp_connection_per_user'), 'One active connection per user unique partial index defined');
+  assert(byoWaMigrationSql.includes('auth.uid() = user_id'), 'Creator user isolation policy defined on whatsapp_connections');
+
   console.log('\nSECTION 2: Unauthenticated Access Isolation Tests...');
   // Core Tables
   const { data: anonProfiles, error: anonProfErr } = await anonClient.from('profiles').select('*').limit(5);
@@ -276,6 +288,28 @@ async function runRLSTestSuite() {
 
   const { data: anonWaVerif } = await anonClient.from('whatsapp_verifications').select('*').limit(5);
   assert(!anonWaVerif || anonWaVerif.length === 0, 'Unauthenticated client cannot read whatsapp_verifications (0 rows or blocked)');
+
+  // BYO-WABA Connections & Secrets Tables (Unauthenticated)
+  const { data: anonByoWa } = await anonClient.from('whatsapp_connections').select('*').limit(5);
+  assert(!anonByoWa || anonByoWa.length === 0, 'Unauthenticated client cannot read whatsapp_connections (0 rows or blocked)');
+
+  const { data: anonByoSecrets } = await anonClient.from('whatsapp_connection_secrets').select('*').limit(5);
+  assert(!anonByoSecrets || anonByoSecrets.length === 0, 'Unauthenticated client cannot read whatsapp_connection_secrets (revoked/blocked)');
+
+  const { error: anonByoWaInsertErr } = await anonClient.from('whatsapp_connections').insert({
+    user_id: '00000000-0000-0000-0000-000000000000',
+    phone_number_id: 'fake_phone_id',
+    waba_id: 'fake_waba_id',
+  });
+  assert(Boolean(anonByoWaInsertErr), 'Unauthenticated client CANNOT insert into whatsapp_connections');
+
+  const { error: anonByoSecInsertErr } = await anonClient.from('whatsapp_connection_secrets').insert({
+    connection_id: '00000000-0000-0000-0000-000000000000',
+    encrypted_access_token: 'fake',
+    token_last4: '0000',
+    webhook_verify_token: 'fake',
+  });
+  assert(Boolean(anonByoSecInsertErr), 'Unauthenticated client CANNOT insert into whatsapp_connection_secrets');
 
   // Verify write protection on guides
   const { error: guideInsertErr } = await anonClient.from('studio_guides').insert({
@@ -490,6 +524,53 @@ async function runRLSTestSuite() {
       });
       const { data: wabaReadB } = await clientB.from('creator_waba_connections').select('*').eq('user_id', userA.id);
       assert(!wabaReadB || wabaReadB.length === 0, "User B CANNOT read User A's encrypted WABA credentials");
+
+      // BYO-WABA Connections & Secrets Two-User Isolation (Phase 1)
+      const byoConnRes = await serviceClient.from('whatsapp_connections').insert({
+        user_id: userA.id,
+        phone_number_id: `phone_${runTimestamp}`,
+        waba_id: `waba_${runTimestamp}`,
+        display_phone_number: '+919876543210',
+        verified_name: 'Alice Business',
+        status: 'connected',
+      }).select('id').single();
+
+      if (byoConnRes.data?.id) {
+        const connId = byoConnRes.data.id;
+        await serviceClient.from('whatsapp_connection_secrets').insert({
+          connection_id: connId,
+          encrypted_access_token: 'v1:mock:enc:token',
+          token_last4: '4F2A',
+          encrypted_app_secret: 'v1:mock:enc:secret',
+          app_secret_last4: '9B1C',
+          webhook_verify_token: 'mock_verify_token_32chars_long',
+        });
+
+        // User A can read own connection metadata
+        const { data: connReadA } = await clientA.from('whatsapp_connections').select('*').eq('id', connId);
+        assert(Boolean(connReadA && connReadA.length === 1), 'User A CAN read own whatsapp_connections row');
+
+        // User B CANNOT read User A connection
+        const { data: connReadB } = await clientB.from('whatsapp_connections').select('*').eq('id', connId);
+        assert(!connReadB || connReadB.length === 0, "User B CANNOT read User A's whatsapp_connections");
+
+        // User B CANNOT mutate User A connection
+        const { data: connUpdB } = await clientB.from('whatsapp_connections').update({ verified_name: 'Hijacked' }).eq('id', connId).select();
+        assert(!connUpdB || connUpdB.length === 0, "User B CANNOT update User A's whatsapp_connections");
+
+        const { data: connDelB } = await clientB.from('whatsapp_connections').delete().eq('id', connId).select();
+        assert(!connDelB || connDelB.length === 0, "User B CANNOT delete User A's whatsapp_connections");
+
+        // Neither User A nor User B can read whatsapp_connection_secrets directly via client SDK
+        const { data: secReadA } = await clientA.from('whatsapp_connection_secrets').select('*').eq('connection_id', connId);
+        assert(!secReadA || secReadA.length === 0, 'User A CANNOT read secrets directly via client SDK (server-only)');
+
+        const { data: secReadB } = await clientB.from('whatsapp_connection_secrets').select('*').eq('connection_id', connId);
+        assert(!secReadB || secReadB.length === 0, 'User B CANNOT read secrets directly via client SDK (server-only)');
+
+        // Cleanup
+        await serviceClient.from('whatsapp_connections').delete().eq('id', connId);
+      }
 
       // Private Invoices Storage Bucket Isolation
       const pdfPathA = `${userA.id}/rls_${runTimestamp}.pdf`;

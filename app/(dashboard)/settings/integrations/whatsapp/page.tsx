@@ -2,10 +2,10 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { getWabaConnectionAction } from './actions';
-import { WabaLandingCard } from '@/components/settings/whatsapp/waba-landing-card';
-import { WabaDashboardCard } from '@/components/settings/whatsapp/waba-dashboard-card';
-import { WabaTemplatesCard } from '@/components/settings/whatsapp/waba-templates-card';
+import { WabaWizard } from '@/components/settings/whatsapp/waba-wizard';
+import { WabaConnectedCard } from '@/components/settings/whatsapp/waba-connected-card';
 import { ChevronRight, Settings } from 'lucide-react';
+import type { WhatsAppConnectionPublicView } from '@/lib/whatsapp/types';
 
 export const metadata = {
   title: 'WhatsApp Business Integration | PayTrail',
@@ -23,8 +23,35 @@ export default async function WhatsAppIntegrationPage() {
     redirect('/login');
   }
 
-  const { isConnected, connection, templates, userPlan, canAccess } =
+  const { isConnected, connection, templates, userPlan, canAccess, publicView } =
     await getWabaConnectionAction();
+
+  const activeConnection: WhatsAppConnectionPublicView | null =
+    publicView ||
+    (connection
+      ? {
+          id: connection.id,
+          userId: user.id,
+          status: (connection.connectionStatus as 'connected') || 'connected',
+          phoneNumberId: connection.phoneNumberId,
+          wabaId: connection.wabaId,
+          appId: null,
+          displayPhoneNumber: connection.phoneNumber,
+          verifiedName: connection.verifiedName || connection.businessName,
+          qualityRating: (connection.qualityRating as 'GREEN') || 'GREEN',
+          tokenLast4: connection.tokenLast4 || '••••',
+          appSecretLast4: connection.appSecretLast4 || null,
+          webhookCallbackUrl:
+            connection.webhookCallbackUrl ||
+            `https://paytrail.online/api/webhooks/whatsapp/${connection.id}`,
+          lastVerifiedAt: connection.lastVerifiedAt,
+          lastWebhookAt: null,
+          lastError: null,
+          consentAcknowledgedAt: null,
+          consentNoticeVersion: null,
+          createdAt: connection.lastVerifiedAt,
+        }
+      : null);
 
   return (
     <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -40,13 +67,16 @@ export default async function WhatsAppIntegrationPage() {
         <span className="text-foreground font-semibold">WhatsApp Business</span>
       </div>
 
-      {/* Main View: Landing or Connected Dashboard */}
-      {!isConnected || !connection ? (
-        <WabaLandingCard userPlan={userPlan} canAccess={canAccess} />
+      {/* Main View: 6-Step Setup Wizard OR Connected Dashboard Card */}
+      {!isConnected || !activeConnection ? (
+        <WabaWizard
+          userPlan={userPlan}
+          canAccess={canAccess}
+          initialConnection={activeConnection}
+        />
       ) : (
         <div className="space-y-8">
-          <WabaDashboardCard connection={connection} />
-          <WabaTemplatesCard templates={templates} />
+          <WabaConnectedCard connection={activeConnection} templates={templates} />
         </div>
       )}
     </div>

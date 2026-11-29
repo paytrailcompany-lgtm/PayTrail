@@ -1866,6 +1866,8 @@ CREATE TABLE IF NOT EXISTS public.whatsapp_reminder_logs (
     sent_at TIMESTAMPTZ,
     delivered_at TIMESTAMPTZ,
     read_at TIMESTAMPTZ,
+    connection_id UUID REFERENCES public.whatsapp_connections(id) ON DELETE SET NULL,
+    cost_type TEXT NOT NULL DEFAULT 'creator_direct' CHECK (cost_type IN ('creator_direct', 'platform')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
@@ -2528,3 +2530,86 @@ CREATE POLICY "Deny all client access to dpdp_breach_incidents"
   ON public.dpdp_breach_incidents
   FOR ALL
   USING (false);
+
+-- ==============================================================================
+-- 23. BRING-YOUR-OWN WHATSAPP (BYO-WABA) CONNECTIONS & SECRETS TABLES
+-- ==============================================================================
+
+CREATE TABLE IF NOT EXISTS public.whatsapp_connections (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'draft' CHECK (
+        status IN ('draft', 'connected', 'error', 'revoked', 'disconnected')
+    ),
+    phone_number_id TEXT NOT NULL,
+    waba_id TEXT NOT NULL,
+    app_id TEXT,
+    display_phone_number TEXT NOT NULL DEFAULT '',
+    verified_name TEXT,
+    quality_rating TEXT DEFAULT 'GREEN' CHECK (
+        quality_rating IN ('GREEN', 'YELLOW', 'RED', 'UNKNOWN')
+    ),
+    last_verified_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    last_webhook_at TIMESTAMPTZ,
+    last_error TEXT,
+    consent_acknowledged_at TIMESTAMPTZ,
+    consent_notice_version TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    CONSTRAINT uq_whatsapp_connections_phone_number_id UNIQUE (phone_number_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_whatsapp_connections_user_id 
+    ON public.whatsapp_connections (user_id);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_active_whatsapp_connection_per_user 
+    ON public.whatsapp_connections (user_id) 
+    WHERE status != 'disconnected';
+
+CREATE TRIGGER set_whatsapp_connections_updated_at
+    BEFORE UPDATE ON public.whatsapp_connections
+    FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+ALTER TABLE public.whatsapp_connections ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can view own whatsapp connection"
+    ON public.whatsapp_connections FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+CREATE POLICY "Service role full access on whatsapp_connections"
+    ON public.whatsapp_connections FOR ALL
+    TO service_role
+    USING (true)
+    WITH CHECK (true);
+
+REVOKE INSERT, UPDATE, DELETE ON TABLE public.whatsapp_connections FROM authenticated, anon, public;
+
+CREATE TABLE IF NOT EXISTS public.whatsapp_connection_secrets (
+    connection_id UUID PRIMARY KEY REFERENCES public.whatsapp_connections(id) ON DELETE CASCADE,
+    encrypted_access_token TEXT NOT NULL,
+    token_key_version TEXT NOT NULL DEFAULT 'v1',
+    token_last4 TEXT NOT NULL,
+    encrypted_app_secret TEXT,
+    app_secret_key_version TEXT DEFAULT 'v1',
+    app_secret_last4 TEXT,
+    webhook_verify_token TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE TRIGGER set_whatsapp_connection_secrets_updated_at
+    BEFORE UPDATE ON public.whatsapp_connection_secrets
+    FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+ALTER TABLE public.whatsapp_connection_secrets ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE public.whatsapp_connection_secrets FROM anon, authenticated, public;
+GRANT ALL ON TABLE public.whatsapp_connection_secrets TO service_role;
+
+CREATE POLICY "Service role only access on whatsapp_connection_secrets"
+    ON public.whatsapp_connection_secrets FOR ALL
+    TO service_role
+    USING (true)
+    WITH CHECK (true);
+

@@ -844,3 +844,138 @@ PayTrail Technologies | privacy@notifications.paytrail.online
     return { success: false, error: errorMsg };
   }
 }
+
+export interface WhatsAppAttentionEmailParams {
+  recipientEmail: string;
+  recipientName?: string | null;
+  displayPhoneNumber?: string | null;
+  errorMessage?: string | null;
+}
+
+/**
+ * Dispatches an alert email to the creator when their Bring-Your-Own WhatsApp
+ * Business Account connection fails health check or encounters an invalid token.
+ * Informs the creator that automated reminders will safely use email fallback,
+ * and provides a link to reconnect their Meta credentials.
+ */
+export async function sendWhatsAppAttentionEmail(
+  params: WhatsAppAttentionEmailParams
+): Promise<EmailSendResult> {
+  const apiKey = process.env.RESEND_API_KEY;
+  const fromEmail =
+    process.env.RESEND_FROM_EMAIL ||
+    'PayTrail Security & Alerts <security@notifications.paytrail.online>';
+
+  const subject = '[Action Required] Your WhatsApp Business Connection Needs Attention';
+  const safeSubject = sanitizeEmailHeader(subject);
+  const safeName = escapeHtml(params.recipientName || 'Creator');
+  const safePhone = escapeHtml(params.displayPhoneNumber || 'WhatsApp Business Number');
+  const safeError = escapeHtml(params.errorMessage || 'Access token expired or permission revoked');
+
+  const rawAppUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.paytrail.online';
+  const appUrl = sanitizeHttpUrl(rawAppUrl) || 'https://www.paytrail.online';
+  const settingsUrl = `${appUrl}/settings/integrations/whatsapp`;
+  const safeSettingsUrl = escapeHtml(settingsUrl);
+
+  const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>${safeSubject}</title>
+</head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #09090b; margin: 0; padding: 24px 12px; color: #f4f4f5;">
+  <div style="max-width: 600px; margin: 0 auto; background-color: #18181b; border: 1px solid #27272a; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.5);">
+    <div style="padding: 24px 32px; border-bottom: 1px solid #27272a; background-color: #09090b;">
+      <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #f59e0b; font-family: monospace;">CONNECTION ALERT</div>
+      <div style="font-size: 18px; font-weight: 700; color: #ffffff; margin-top: 4px;">WhatsApp Account Disconnected</div>
+    </div>
+    <div style="padding: 32px;">
+      <p style="font-size: 14px; color: #d4d4d8; margin-top: 0;">Hi ${safeName},</p>
+      <p style="font-size: 14px; color: #d4d4d8; line-height: 1.6;">
+        During our daily automated health check, we could not connect to your Meta WhatsApp Business Account for <strong>${safePhone}</strong>.
+      </p>
+      
+      <div style="background-color: #27272a; border-left: 4px solid #ef4444; border-radius: 4px; padding: 14px 16px; margin: 20px 0;">
+        <div style="font-size: 11px; font-weight: 700; color: #a1a1aa; text-transform: uppercase; margin-bottom: 4px;">Meta Reported Issue</div>
+        <div style="font-size: 13px; color: #fca5a5; font-family: monospace;">${safeError}</div>
+      </div>
+
+      <div style="background-color: #09090b; border: 1px solid #27272a; border-radius: 8px; padding: 16px; margin: 20px 0;">
+        <div style="font-size: 13px; font-weight: 600; color: #10b981; margin-bottom: 4px;">&check; Your Brand Reminders Are Protected</div>
+        <p style="font-size: 13px; color: #a1a1aa; margin: 0; line-height: 1.5;">
+          PayTrail has automatically switched all scheduled payment follow-ups to <strong>Email Reminders</strong>. None of your brand payment milestones will be skipped or delayed.
+        </p>
+      </div>
+
+      <p style="font-size: 14px; color: #d4d4d8; line-height: 1.6;">
+        To resume WhatsApp reminders from your business number, please reconnect or generate a new System User Token in your Meta Business Suite.
+      </p>
+
+      <div style="margin: 28px 0; text-align: center;">
+        <a href="${safeSettingsUrl}" style="background-color: #2563eb; color: #ffffff; padding: 12px 24px; border-radius: 8px; font-size: 14px; font-weight: 600; text-decoration: none; display: inline-block;">
+          Manage WhatsApp Connection &rarr;
+        </a>
+      </div>
+    </div>
+    <div style="padding: 16px 32px; background-color: #09090b; border-top: 1px solid #27272a; font-size: 11px; color: #71717a; text-align: center;">
+      PayTrail &bull; Automatic Fallback Active &bull; Zero Message Interruption
+    </div>
+  </div>
+</body>
+</html>
+  `.trim();
+
+  const text = `
+PayTrail Connection Alert: WhatsApp Account Disconnected
+Account: ${params.displayPhoneNumber || 'WhatsApp Business Number'}
+
+Hi ${params.recipientName || 'Creator'},
+
+During our daily automated health check, we could not connect to your Meta WhatsApp Business Account for ${params.displayPhoneNumber || 'your configured number'}.
+
+Meta Reported Issue:
+${params.errorMessage || 'Access token expired or permission revoked'}
+
+YOUR BRAND REMINDERS ARE PROTECTED:
+PayTrail has automatically switched all scheduled payment follow-ups to Email Reminders. None of your brand payment milestones will be skipped or delayed.
+
+To resume WhatsApp reminders from your business number, reconnect or refresh your token:
+${settingsUrl}
+
+PayTrail Security & Alerts | security@notifications.paytrail.online
+  `.trim();
+
+  if (!apiKey || apiKey === 're_123' || apiKey.startsWith('mock_') || process.env.NODE_ENV === 'test') {
+    return {
+      success: true,
+      messageId: `simulated-wa-attention-${Date.now()}`,
+      mock: true,
+    };
+  }
+
+  try {
+    const resend = new Resend(apiKey);
+    const { data, error } = await resend.emails.send({
+      from: fromEmail,
+      to: [params.recipientEmail],
+      subject: safeSubject,
+      html,
+      text,
+    });
+
+    if (error) {
+      logger.error('[Resend WhatsApp Attention Alert Error]', error);
+      return { success: false, error: error.message };
+    }
+
+    return {
+      success: true,
+      messageId: data?.id,
+      mock: false,
+    };
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : 'WhatsApp attention email dispatch error';
+    return { success: false, error: errorMsg };
+  }
+}

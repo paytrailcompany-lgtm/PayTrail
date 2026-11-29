@@ -33,6 +33,14 @@ export type WhatsAppReminderLogStatus =
   | 'failed'
   | 'cancelled';
 export type ReminderChannel = 'email' | 'whatsapp' | 'email_whatsapp';
+export type WhatsAppByoConnectionStatus =
+  | 'draft'
+  | 'connected'
+  | 'error'
+  | 'revoked'
+  | 'disconnected';
+export type WhatsAppCostType = 'creator_direct' | 'platform';
+export type WhatsAppQualityRating = 'GREEN' | 'YELLOW' | 'RED' | 'UNKNOWN';
 
 export interface WabaConnectionSettings {
   auto_send: boolean;
@@ -1150,6 +1158,8 @@ export interface Database {
           milestone_id: string;
           invoice_id: string | null;
           contact_id: string | null;
+          connection_id: string | null;
+          cost_type: WhatsAppCostType;
           meta_message_id: string | null;
           recipient_phone: string;
           recipient_name: string | null;
@@ -1173,6 +1183,8 @@ export interface Database {
           milestone_id: string;
           invoice_id?: string | null;
           contact_id?: string | null;
+          connection_id?: string | null;
+          cost_type?: WhatsAppCostType;
           meta_message_id?: string | null;
           recipient_phone: string;
           recipient_name?: string | null;
@@ -1196,6 +1208,8 @@ export interface Database {
           milestone_id?: string;
           invoice_id?: string | null;
           contact_id?: string | null;
+          connection_id?: string | null;
+          cost_type?: WhatsAppCostType;
           meta_message_id?: string | null;
           recipient_phone?: string;
           recipient_name?: string | null;
@@ -1209,6 +1223,102 @@ export interface Database {
           sent_at?: string | null;
           delivered_at?: string | null;
           read_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      whatsapp_connections: {
+        Row: {
+          id: string;
+          user_id: string;
+          status: WhatsAppByoConnectionStatus;
+          phone_number_id: string;
+          waba_id: string;
+          app_id: string | null;
+          display_phone_number: string;
+          verified_name: string | null;
+          quality_rating: WhatsAppQualityRating | null;
+          last_verified_at: string;
+          last_webhook_at: string | null;
+          last_error: string | null;
+          consent_acknowledged_at: string | null;
+          consent_notice_version: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          status?: WhatsAppByoConnectionStatus;
+          phone_number_id: string;
+          waba_id: string;
+          app_id?: string | null;
+          display_phone_number?: string;
+          verified_name?: string | null;
+          quality_rating?: WhatsAppQualityRating | null;
+          last_verified_at?: string;
+          last_webhook_at?: string | null;
+          last_error?: string | null;
+          consent_acknowledged_at?: string | null;
+          consent_notice_version?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          status?: WhatsAppByoConnectionStatus;
+          phone_number_id?: string;
+          waba_id?: string;
+          app_id?: string | null;
+          display_phone_number?: string;
+          verified_name?: string | null;
+          quality_rating?: WhatsAppQualityRating | null;
+          last_verified_at?: string;
+          last_webhook_at?: string | null;
+          last_error?: string | null;
+          consent_acknowledged_at?: string | null;
+          consent_notice_version?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      whatsapp_connection_secrets: {
+        Row: {
+          connection_id: string;
+          encrypted_access_token: string;
+          token_key_version: string;
+          token_last4: string;
+          encrypted_app_secret: string | null;
+          app_secret_key_version: string | null;
+          app_secret_last4: string | null;
+          webhook_verify_token: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          connection_id: string;
+          encrypted_access_token: string;
+          token_key_version?: string;
+          token_last4: string;
+          encrypted_app_secret?: string | null;
+          app_secret_key_version?: string | null;
+          app_secret_last4?: string | null;
+          webhook_verify_token: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          connection_id?: string;
+          encrypted_access_token?: string;
+          token_key_version?: string;
+          token_last4?: string;
+          encrypted_app_secret?: string | null;
+          app_secret_key_version?: string | null;
+          app_secret_last4?: string | null;
+          webhook_verify_token?: string;
           created_at?: string;
           updated_at?: string;
         };

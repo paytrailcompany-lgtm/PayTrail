@@ -279,3 +279,43 @@ export function safeDecryptBankDetails(data: unknown): SafeDecryptResult<BankDet
   return safeDecryptWith(() => decryptBankDetails(data));
 }
 
+/**
+ * Encrypts a Meta WhatsApp access token or app secret with AES-256-GCM.
+ * Extracts the trailing 4 characters for safe identification in UI and logs.
+ */
+export function encryptWhatsAppSecret(secret: string): {
+  encrypted: string;
+  last4: string;
+  keyVersion: string;
+} {
+  if (!secret || typeof secret !== 'string') {
+    throw new Error('Invalid secret provided for WhatsApp encryption');
+  }
+
+  const trimmed = secret.trim();
+  const last4 = trimmed.length >= 4 ? trimmed.slice(-4) : trimmed;
+  const encrypted = encrypt(trimmed);
+
+  return {
+    encrypted,
+    last4,
+    keyVersion: 'v1',
+  };
+}
+
+/**
+ * Decrypts a Meta WhatsApp access token or app secret.
+ */
+export function decryptWhatsAppSecret(encryptedSecret: string): string {
+  return decrypt(encryptedSecret);
+}
+
+/**
+ * Generates a cryptographically strong, high-entropy 32-character hex verification token
+ * for Meta WhatsApp per-connection Webhook handshakes.
+ */
+export function generateWebhookVerifyToken(): string {
+  return crypto.randomBytes(16).toString('hex');
+}
+
+

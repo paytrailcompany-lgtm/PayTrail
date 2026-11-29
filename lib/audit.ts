@@ -33,7 +33,13 @@ export type AuditAction =
   | 'admin_freeze_user'
   | 'admin_update_settings'
   | 'admin_unpublish_profile'
-  | 'admin_breach_incident';
+  | 'admin_breach_incident'
+  | 'whatsapp_connection_created'
+  | 'whatsapp_connection_tested'
+  | 'whatsapp_connection_replaced'
+  | 'whatsapp_connection_disconnected'
+  | 'whatsapp_connection_revoked'
+  | 'whatsapp_connection_error';
 
 const PROHIBITED_AUDIT_KEYS = [
   'pan',
@@ -50,6 +56,12 @@ const PROHIBITED_AUDIT_KEYS = [
   'token',
   'access_token',
   'refresh_token',
+  'app_secret',
+  'appsecret',
+  'verify_token',
+  'webhook_verify_token',
+  'encrypted_access_token',
+  'encrypted_app_secret',
   'password',
   'message_text',
   'message_body',
