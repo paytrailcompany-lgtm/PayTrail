@@ -86,6 +86,35 @@ export async function recordConsentAction({
       return { success: false, error: 'Failed to record consent preference.' };
     }
 
+    // If whatsapp_notifications consent is withdrawn, immediately sever active WABA connection and purge secrets
+    if (purpose === 'whatsapp_notifications' && status === 'withdrawn') {
+      try {
+        const { data: conn } = await serviceClient
+          .from('whatsapp_connections')
+          .select('id')
+          .eq('user_id', user.id)
+          .neq('status', 'disconnected')
+          .maybeSingle();
+
+        if (conn) {
+          await serviceClient
+            .from('whatsapp_connection_secrets')
+            .delete()
+            .eq('connection_id', conn.id);
+
+          await serviceClient
+            .from('whatsapp_connections')
+            .update({
+              status: 'disconnected',
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', conn.id);
+        }
+      } catch (waErr) {
+        logger.warn('Failed severing WhatsApp connection upon consent withdrawal', waErr);
+      }
+    }
+
     return { success: true };
   } catch (err) {
     logger.error('Exception recording consent', err, { userId: user.id, purpose });

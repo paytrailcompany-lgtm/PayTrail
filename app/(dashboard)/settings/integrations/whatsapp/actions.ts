@@ -377,7 +377,22 @@ export async function saveConnectionAction(
     return { success: false, error: 'Database error securing connection secrets.' };
   }
 
-  // 7. Log Audit Event (Never contains raw tokens or secrets)
+  // 7. Record statutory consent in consent_records if table is present
+  try {
+    await serviceDb.from('consent_records').insert({
+      user_id: user.id,
+      purpose: 'whatsapp_notifications',
+      status: 'granted',
+      notice_version: consentNoticeVersion || '2026.1',
+      channel: 'onboarding',
+      ip_hash: 'system_service_role',
+      user_agent: 'paytrail_waba_wizard',
+    });
+  } catch (consentErr) {
+    logger.warn('Failed recording consent_records row for WABA connection', { error: consentErr });
+  }
+
+  // 8. Log Audit Event (Never contains raw tokens or secrets)
   await logAuditEvent({
     userId: user.id,
     action: 'whatsapp_connection_created',
@@ -616,7 +631,22 @@ export async function disconnectConnectionAction(): Promise<{
     })
     .eq('id', conn.id);
 
-  // 3. Log Audit Event
+  // 3. Record statutory consent withdrawal in consent_records if table is present
+  try {
+    await serviceDb.from('consent_records').insert({
+      user_id: user.id,
+      purpose: 'whatsapp_notifications',
+      status: 'withdrawn',
+      notice_version: '2026.1',
+      channel: 'privacy_center',
+      ip_hash: 'system_service_role',
+      user_agent: 'paytrail_waba_disconnect',
+    });
+  } catch (consentErr) {
+    logger.warn('Failed recording consent_records withdrawal for WABA disconnect', { error: consentErr });
+  }
+
+  // 4. Log Audit Event
   await logAuditEvent({
     userId: user.id,
     action: 'whatsapp_connection_disconnected',

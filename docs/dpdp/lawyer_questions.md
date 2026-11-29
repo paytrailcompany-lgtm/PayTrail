@@ -118,3 +118,37 @@ Because technical implementations must align with legal interpretations, we requ
 * **Lawyer Decision Required:**
   1. *What is the exact statutory deadline notified under the DPDP Rules, 2025 for intimating the DPBI and affected Data Principals?*
   2. *Should PayTrail's terms specify that user notification may be delayed until immediate containment and forensic preservation are complete, to avoid alerting attackers or causing unwarranted panic?*
+
+---
+
+### Question 11: Third-Party Contact Consent in a "Bring-Your-Own WABA" Model (Sections 4, 6 & 7)
+
+* **Context:** PayTrail provides a "Bring-Your-Own WhatsApp Business Account" (BYO-WABA) integration where creators connect their own Meta Cloud API credentials (Phone Number ID, WABA ID, and System User Token). Automated milestone payment reminders are transmitted from the *creator's own verified business phone number* and billed by Meta Platforms directly to the creator.
+* **Legal Ambiguity:**
+  1. Under Section 2(i) and Section 2(k) of the DPDP Act, 2023, what is PayTrail's statutory role: does the creator act as the sole Data Fiduciary (with PayTrail serving strictly as a technical Data Processor executing automated cron schedules on their behalf), or does PayTrail remain a Joint Data Fiduciary?
+  2. If a brand representative files a grievance under Section 13 or an objection with the Data Protection Board regarding an unconsented WhatsApp reminder, does statutory liability attach directly to the creator whose business number transmitted the message, or does liability attach to PayTrail?
+* **Proposed Technical Default:**
+  * Mandate an affirmative statutory warranty and consent acknowledgement during connection setup (`consent_notice_version = '2026.1'`).
+  * Enforce automated inbound `STOP` suppression, immediately adding opting-out numbers to `global_suppression_list`.
+  * Maintain a transparent public opt-out desk (`/data-request/opt-out`).
+* **Lawyer Decision Required:** *Does this BYO-WABA architecture legally qualify PayTrail as a Data Processor under Section 8(2), and does the creator's affirmative warranty sufficiently insulate PayTrail from statutory penalties under Section 33?*
+
+---
+
+### Question 12: Cross-Border Transfers of Third-Party Data via User-Supplied API Credentials (Section 16)
+
+* **Context:** Transmitting WhatsApp payment reminders routes recipient phone numbers and deal descriptions to Meta Platforms servers (`graph.facebook.com`) in the United States and the European Union.
+* **Legal Ambiguity:** Section 16 restricts cross-border personal data transfers to notified countries. Because the creator connects their own Meta Developer App and directly executes WhatsApp Business Terms with Meta Platforms, is the cross-border transfer legally executed by the creator (using PayTrail as software), or by PayTrail as the initiating host?
+* **Proposed Technical Default:** Enforce authenticated TLS 1.3 in transit, restrict payloads to utility reminder templates, and log all dispatches in an immutable audit ledger without exposing secrets.
+* **Lawyer Decision Required:** *Does routing data through user-owned API credentials alter statutory cross-border compliance obligations under Section 16, or must PayTrail independently execute an enterprise Data Processing Agreement with Meta covering creator-supplied credentials?*
+
+---
+
+### Question 13: Meta Platform Terms for SaaS Multi-Tenant Token Intermediaries
+
+* **Context:** PayTrail securely stores API tokens from multiple creators to trigger scheduled background cron reminders while the creator is offline.
+* **Legal / Commercial Ambiguity:** Under Meta’s Developer Policies and Commercial Terms:
+  1. Does storing and utilizing creators' System User Access Tokens require PayTrail to register formally as a Meta Tech Provider (via Embedded Signup)?
+  2. What platform liability does PayTrail incur if an individual creator abuses their WhatsApp connection (e.g. sending spam or violating WhatsApp Commerce Policy), resulting in Meta suspending that creator's WABA or IP blocks?
+* **Proposed Technical Default:** Provide an owner emergency per-connection kill switch in `/admin/whatsapp` to instantly revoke and purge credentials, enforce strict rate limits per creator, and restrict outbound messages to pre-approved utility templates only.
+* **Lawyer Decision Required:** *What contractual indemnities must be included in PayTrail's Terms of Service regarding user-provided API credentials and Meta policy compliance?*

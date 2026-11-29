@@ -127,6 +127,39 @@ When an incident involves potential token or secret leakage, execute rotations i
   2. Click *Reset Password / Tokens*.
   3. Update `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
 
+### 7. Stored User Credentials Compromise (BYO WhatsApp Secrets)
+- **Incident Trigger**: Potential exposure of `whatsapp_connection_secrets`, unauthorized database access, or compromise of the platform `ENCRYPTION_KEY`.
+- **Severity Classification**:
+  - **SEV-1 (Critical)**: Master `ENCRYPTION_KEY` compromised; all stored creator access tokens potentially decipherable.
+  - **SEV-2 (High)**: Exposure of individual connection secrets or isolated creator tokens.
+- **Target Containment**: < 1 Hour.
+
+#### Immediate Containment Protocol:
+1. **Trigger Emergency Platform Kill Switch**:
+   Execute emergency revocation via Admin Portal (`/admin/whatsapp`) or direct database procedure:
+   ```sql
+   -- 1. Sever all active connections immediately
+   UPDATE public.whatsapp_connections 
+   SET status = 'revoked', 
+       last_error = 'EMERGENCY_SECURITY_REVOCATION: Stored credentials purged due to potential key exposure.'
+   WHERE status != 'revoked';
+
+   -- 2. Hard-purge all encrypted credentials from storage
+   DELETE FROM public.whatsapp_connection_secrets;
+   ```
+2. **Automatic Downstream Channel Failover**:
+   The reminder engine (`app/api/cron/reminders/route.ts`) immediately detects `status = 'revoked'` (or missing secret) and routes 100% of pending payment reminders to **Email fallback (Resend)**. No reminders are dropped.
+3. **Master Key Rotation (`ENCRYPTION_KEY`)**:
+   - Generate a new 256-bit symmetric key (`openssl rand -hex 32`).
+   - Register the old key fingerprint in `revokedKeyFingerprints` within `lib/security/encryption.ts` to fail closed against the revoked key.
+   - Update `ENCRYPTION_KEY` in Vercel environment variables and redeploy.
+4. **Creator Advisory & Token Invalidation Notice (Within 24 Hours)**:
+   - Dispatch Template B (Security Notice) via Resend to all creators who maintained active connections:
+     - Informs creators that their connection was severed as a statutory security precaution.
+     - Instructs creators to visit **Meta Business Manager > Users > System Users**, revoke their existing token, and generate a new token once PayTrail gives the all-clear.
+5. **Regulatory Intimation (DPBI)**:
+   - Draft incident record in `/admin/breach-register` detailing that credentials were encrypted with AES-256-GCM and purged upon detection before any unauthorized messages could be dispatched.
+
 ---
 
 ## 5. Regulatory Intimation Templates

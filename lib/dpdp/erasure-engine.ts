@@ -134,6 +134,8 @@ export async function executeAccountErasure(userId: string): Promise<ErasureExec
       supabase.from('whatsapp_messages').delete().eq('user_id', userId),
       supabase.from('creator_whatsapp_accounts').delete().eq('user_id', userId),
       supabase.from('creator_waba_connections').delete().eq('user_id', userId),
+      supabase.from('whatsapp_connections').delete().eq('user_id', userId),
+      supabase.from('whatsapp_reminder_logs').update({ recipient_phone: 'DELETED', recipient_name: 'DELETED' }).eq('user_id', userId),
       supabase.from('whatsapp_deal_sessions').delete().eq('user_id', userId),
       supabase.from('creator_link_pages').delete().eq('user_id', userId),
       supabase.from('user_policy_acceptances').delete().eq('user_id', userId),
