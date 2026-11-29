@@ -150,16 +150,19 @@ export async function saveToolInvoiceAsDealAction(
   const data = validation.data;
 
   // 3. Quota check against user's plan
+  const configuredOwnerId = process.env.OWNER_USER_ID?.trim();
+  const isOwner = Boolean(configuredOwnerId && user.id === configuredOwnerId);
+
   const { data: profile } = await supabase
     .from('profiles')
     .select('plan')
     .eq('id', user.id)
     .single();
 
-  const planId = normalizePlanId(profile?.plan);
+  const planId = isOwner ? 'pro' : normalizePlanId(profile?.plan);
   const planConfig = PRICING_PLANS[planId];
 
-  if (planConfig.limits.activeDeals !== 'unlimited') {
+  if (!isOwner && planConfig.limits.activeDeals !== 'unlimited') {
     const { count } = await supabase
       .from('deals')
       .select('id', { count: 'exact', head: true })

@@ -51,6 +51,11 @@ export function getCurrentPeriodStart(): string {
  * Retrieves the normalized creator plan from the database.
  */
 export async function getCreatorPlan(userId: string): Promise<NormalizedPlanId> {
+  const configuredOwnerId = process.env.OWNER_USER_ID?.trim();
+  if (configuredOwnerId && userId === configuredOwnerId) {
+    return 'pro';
+  }
+
   const supabase = createServiceClient();
   const { data: profile } = await supabase
     .from('profiles')
@@ -133,6 +138,11 @@ export async function checkAndConsumeStudioQuota(
   userId: string,
   feature: 'captions' | 'hashtags' | 'ideas'
 ): Promise<{ remaining: number; used: number; limit: number }> {
+  const configuredOwnerId = process.env.OWNER_USER_ID?.trim();
+  if (configuredOwnerId && userId === configuredOwnerId) {
+    return { remaining: 999999, used: 0, limit: 999999 };
+  }
+
   const plan = await getCreatorPlan(userId);
   const entitlements = getStudioEntitlements(plan);
 

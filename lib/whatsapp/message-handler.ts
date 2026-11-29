@@ -229,6 +229,9 @@ export async function processIncomingWhatsAppMessage(
   }
 
   // 5. Monthly Voice Deal Quota Check
+  const configuredOwnerId = process.env.OWNER_USER_ID?.trim();
+  const isOwner = Boolean(configuredOwnerId && account.user_id === configuredOwnerId);
+
   const { data: profile } = await supabase
     .from('profiles')
     .select('plan')
@@ -237,10 +240,10 @@ export async function processIncomingWhatsAppMessage(
 
   const planId = normalizePlanId(profile?.plan);
   const planLimits = PRICING_PLANS[planId].limits;
-  const quota = planLimits.whatsappVoiceDealsPerMonth;
+  const quota = isOwner ? 999999 : planLimits.whatsappVoiceDealsPerMonth;
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.paytrail.online';
 
-  if (quota <= 0) {
+  if (!isOwner && quota <= 0) {
     await sendWhatsAppTextMessage(
       phone,
       `🎙️ WhatsApp Voice Logging is available on Basic & Pro plans.\n\nYour current tier (${PRICING_PLANS[planId].name}) does not include voice deal extraction.\n\nUpgrade your plan to unlock: ${appUrl}/checkout?plan=basic`
@@ -259,7 +262,7 @@ export async function processIncomingWhatsAppMessage(
     .eq('user_id', account.user_id)
     .gte('created_at', startOfMonth.toISOString());
 
-  if (sessionCount !== null && sessionCount >= quota) {
+  if (!isOwner && sessionCount !== null && sessionCount >= quota) {
     await sendWhatsAppTextMessage(
       phone,
       `⚠️ Monthly Voice Deal Limit Reached\n\nYou have used your ${quota} voice deal logs for this month on the ${PRICING_PLANS[planId].name} plan.\n\nUpgrade to Pro for ${PRICING_PLANS.pro.limits.whatsappVoiceDealsPerMonth} logs/month at ${appUrl}/checkout?plan=pro`
