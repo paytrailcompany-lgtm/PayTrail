@@ -36,12 +36,26 @@ export function TurnstileWidget({ onVerify, className }: TurnstileWidgetProps) {
   );
 
   // Cloudflare test sitekey that always succeeds for local development & testing
-  const siteKey =
-    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || '1x00000000000000000000AA';
+  const rawSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
+  const isDummyKey =
+    !rawSiteKey ||
+    rawSiteKey.startsWith('1x000000') ||
+    rawSiteKey.startsWith('2x000000') ||
+    rawSiteKey.startsWith('3x000000') ||
+    rawSiteKey.toLowerCase().includes('placeholder') ||
+    rawSiteKey.toLowerCase().includes('your_');
+
+  const isProduction = process.env.NODE_ENV === 'production';
+  const siteKey = rawSiteKey || '1x00000000000000000000AA';
   const isTestSiteKey = siteKey === '1x00000000000000000000AA';
-  const isNonProdEnv = process.env.NODE_ENV !== 'production';
+  const isNonProdEnv = !isProduction;
 
   useEffect(() => {
+    // If running in production with no real Cloudflare Turnstile keys configured, do not load external script
+    if (isProduction && isDummyKey) {
+      return;
+    }
+
     // Only emit test bypass token in non-production environments when using a local dummy sitekey
     if (typeof window !== 'undefined' && isNonProdEnv) {
       const isLocal =
@@ -67,9 +81,13 @@ export function TurnstileWidget({ onVerify, className }: TurnstileWidgetProps) {
     } else if (!window.turnstile) {
       script.addEventListener('load', () => setLoaded(true));
     }
-  }, [isTestSiteKey, onVerify]);
+  }, [isProduction, isDummyKey, isTestSiteKey, isNonProdEnv, onVerify]);
 
   useEffect(() => {
+    if (isProduction && isDummyKey) {
+      return;
+    }
+
     if (typeof window !== 'undefined' && isNonProdEnv) {
       const isLocal =
         window.location.hostname === 'localhost' ||
@@ -112,7 +130,11 @@ export function TurnstileWidget({ onVerify, className }: TurnstileWidgetProps) {
         } catch {}
       }
     };
-  }, [loaded, siteKey, isTestSiteKey, isNonProdEnv, onVerify]);
+  }, [loaded, siteKey, isTestSiteKey, isNonProdEnv, isProduction, isDummyKey, onVerify]);
+
+  if (isProduction && isDummyKey) {
+    return null;
+  }
 
   return (
     <div className={className}>

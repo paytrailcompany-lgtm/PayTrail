@@ -50,184 +50,200 @@ export async function startWhatsAppVerificationAction(input: {
   turnstileToken?: string;
 }): Promise<WhatsAppActionResult> {
   await assertNotViewAsReadOnly();
-  const inputValidation = startVerificationSchema.safeParse(input);
-  if (!inputValidation.success) {
-    return {
-      error: inputValidation.error.issues[0]?.message || 'Invalid phone number format provided.',
-      fieldErrors: inputValidation.error.flatten().fieldErrors,
-    };
-  }
-  const cleanInput = inputValidation.data;
 
-  const supabase = await createClient();
+  try {
+    const rawPhone = input?.phone?.trim() || '';
+    const preNormalized = normalizeE164Phone(rawPhone);
 
-  // 1. Session Authentication Guard
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { error: 'Your session has expired. Please sign in again.' };
-  }
-
-  // 2. Owner / Admin Account Exclusion Guard
-  const ownerEmail = process.env.OWNER_EMAIL?.trim().toLowerCase();
-  const userEmail = user.email?.trim().toLowerCase();
-  if (ownerEmail && userEmail === ownerEmail) {
-    logger.warn('Owner attempted to link WhatsApp number. Blocked by security policy.', {
-      userId: user.id,
+    const inputValidation = startVerificationSchema.safeParse({
+      phone: preNormalized || rawPhone,
+      turnstileToken: input.turnstileToken,
     });
-    return {
-      error: 'Administrative and owner accounts cannot link WhatsApp numbers for security-sensitive operations.',
-    };
-  }
-
-  // 3. Client IP Extraction
-  const headerList = await headers();
-  const forwardedFor = headerList.get('x-forwarded-for');
-  const clientIp = forwardedFor
-    ? forwardedFor.split(',')[0].trim()
-    : headerList.get('x-real-ip') || 'unknown';
-
-  // 4. Cloudflare Turnstile Bot Protection
-  const turnstileConfigured = isTurnstileConfigured();
-  if (turnstileConfigured || cleanInput.turnstileToken) {
-    const turnstileResult = await verifyTurnstileToken(
-      cleanInput.turnstileToken || '',
-      clientIp
-    );
-    if (!turnstileResult.success) {
+    if (!inputValidation.success) {
       return {
-        error:
-          'Bot challenge verification failed. Please complete the security check and try again.',
+        error: inputValidation.error.issues[0]?.message || 'Invalid phone number format provided.',
+        fieldErrors: inputValidation.error.flatten().fieldErrors,
       };
     }
-  }
+    const cleanInput = inputValidation.data;
 
-  // 5. Phone Normalization & Validation (E.164)
-  const cleanPhone = normalizeE164Phone(cleanInput.phone);
-  const digitsOnly = cleanPhone.replace(/\D/g, '');
-  if (!cleanPhone || digitsOnly.length < 10 || digitsOnly.length > 15) {
+    const supabase = await createClient();
+
+    // 1. Session Authentication Guard
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return { error: 'Your session has expired. Please sign in again.' };
+    }
+
+    // 2. Owner / Admin Account Exclusion Guard
+    const ownerEmail = process.env.OWNER_EMAIL?.trim().toLowerCase();
+    const userEmail = user.email?.trim().toLowerCase();
+    if (ownerEmail && userEmail === ownerEmail) {
+      logger.warn('Owner attempted to link WhatsApp number. Blocked by security policy.', {
+        userId: user.id,
+      });
+      return {
+        error: 'Administrative and owner accounts cannot link WhatsApp numbers for security-sensitive operations.',
+      };
+    }
+
+    // 3. Client IP Extraction
+    const headerList = await headers();
+    const forwardedFor = headerList.get('x-forwarded-for');
+    const clientIp = forwardedFor
+      ? forwardedFor.split(',')[0].trim()
+      : headerList.get('x-real-ip') || 'unknown';
+
+    // 4. Cloudflare Turnstile Bot Protection
+    const turnstileConfigured = isTurnstileConfigured();
+    if (turnstileConfigured || cleanInput.turnstileToken) {
+      const turnstileResult = await verifyTurnstileToken(
+        cleanInput.turnstileToken || '',
+        clientIp
+      );
+      if (!turnstileResult.success) {
+        return {
+          error:
+            'Bot challenge verification failed. Please complete the security check and try again.',
+        };
+      }
+    }
+
+    // 5. Phone Normalization & Validation (E.164)
+    const cleanPhone = normalizeE164Phone(cleanInput.phone);
+    const digitsOnly = cleanPhone.replace(/\D/g, '');
+    if (!cleanPhone || digitsOnly.length < 10 || digitsOnly.length > 15) {
+      return {
+        error:
+          'Please enter a valid international mobile number with country code (e.g. +91 98765 43210).',
+      };
+    }
+
+    const numberHash = computePhoneNumberHash(cleanPhone);
+
+    // 6. Multi-Layer Shared Storage Rate Limiting (User, IP, Number)
+    const [userLimit, ipLimit, numLimit] = await Promise.all([
+      rateLimitWhatsAppVerification('user', user.id),
+      rateLimitWhatsAppVerification('ip', clientIp),
+      rateLimitWhatsAppVerification('number', numberHash),
+    ]);
+
+    if (!userLimit.success || !ipLimit.success || !numLimit.success) {
+      logger.warn('WhatsApp verification rate limit exceeded', {
+        userId: user.id,
+        ip: clientIp,
+        hasNumLimit: !numLimit.success,
+      });
+
+      await sendSecurityAlert({
+        type: 'RATE_LIMIT_SPIKE',
+        severity: 'HIGH',
+        source: 'whatsapp_verification_rate_limit',
+        userId: user.id,
+        ip: clientIp,
+        details: {
+          userExceeded: !userLimit.success,
+          ipExceeded: !ipLimit.success,
+          numExceeded: !numLimit.success,
+        },
+      });
+
+      return {
+        error:
+          'Too many verification attempts. Please wait a short while before trying again.',
+      };
+    }
+
+    const serviceSupabase = createServiceClient();
+
+    // 7. Check if Number is Already Linked to Another Account (Anti-Enumeration)
+    const { data: existingProfile } = await serviceSupabase
+      .from('profiles')
+      .select('id')
+      .eq('whatsapp_number_hash', numberHash)
+      .maybeSingle();
+
+    if (existingProfile && existingProfile.id !== user.id) {
+      logger.warn('WhatsApp linking attempted for number already owned elsewhere', {
+        requestingUserId: user.id,
+        ownerUserId: existingProfile.id,
+      });
+
+      await sendSecurityAlert({
+        type: 'RATE_LIMIT_SPIKE',
+        severity: 'MEDIUM',
+        source: 'whatsapp_duplicate_link_attempt',
+        userId: user.id,
+        ip: clientIp,
+        details: {
+          targetUserId: user.id,
+          numberHash: numberHash,
+        },
+      });
+
+      // Return generic error to prevent account enumeration
+      return {
+        error: 'Unable to verify this phone number. Please check the number and try again.',
+      };
+    }
+
+    // 8. Invalidate any Existing Pending Verifications for this User
+    await serviceSupabase
+      .from('whatsapp_verifications')
+      .update({ status: 'expired' })
+      .eq('user_id', user.id)
+      .eq('status', 'pending');
+
+    // 9. Generate Cryptographically Secure Code & Expiration
+    const code = generateVerificationCode(6);
+    const codeHash = hashVerificationCode(code);
+    const encryptedPhone = encrypt(cleanPhone);
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString(); // 10 minutes
+
+    // 10. Persist Pending Verification
+    const { data: inserted, error: insertError } = await serviceSupabase
+      .from('whatsapp_verifications')
+      .insert({
+        user_id: user.id,
+        number_hash: numberHash,
+        number_encrypted: encryptedPhone,
+        code_hash: codeHash,
+        expires_at: expiresAt,
+        status: 'pending',
+        attempts: 0,
+      })
+      .select('id')
+      .single();
+
+    if (insertError || !inserted) {
+      logger.error('Failed to create whatsapp_verifications row', insertError);
+      const detail = insertError?.message ? `: ${insertError.message}` : '';
+      return { error: `Failed to start verification session${detail}. Please try again.` };
+    }
+
+    // 11. Generate WhatsApp Deep Link & Desktop QR Code
+    const waUrl = buildVerificationWhatsAppUrl(code);
+    const qrDataUrl = await generateVerificationQrDataUrl(waUrl);
+
     return {
-      error:
-        'Please enter a valid international mobile number with country code (e.g. +91 98765 43210).',
+      success: true,
+      verificationId: inserted.id,
+      code,
+      waUrl,
+      qrDataUrl,
+      expiresAt,
+      maskedPhone: maskPhoneNumber(cleanPhone),
+    };
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : 'Unknown server exception';
+    logger.error('Unhandled exception in startWhatsAppVerificationAction', err);
+    return {
+      error: `Failed to start verification session: ${errorMsg}`,
     };
   }
-
-  const numberHash = computePhoneNumberHash(cleanPhone);
-
-  // 6. Multi-Layer Shared Storage Rate Limiting (User, IP, Number)
-  const [userLimit, ipLimit, numLimit] = await Promise.all([
-    rateLimitWhatsAppVerification('user', user.id),
-    rateLimitWhatsAppVerification('ip', clientIp),
-    rateLimitWhatsAppVerification('number', numberHash),
-  ]);
-
-  if (!userLimit.success || !ipLimit.success || !numLimit.success) {
-    logger.warn('WhatsApp verification rate limit exceeded', {
-      userId: user.id,
-      ip: clientIp,
-      hasNumLimit: !numLimit.success,
-    });
-
-    await sendSecurityAlert({
-      type: 'RATE_LIMIT_SPIKE',
-      severity: 'HIGH',
-      source: 'whatsapp_verification_rate_limit',
-      userId: user.id,
-      ip: clientIp,
-      details: {
-        userExceeded: !userLimit.success,
-        ipExceeded: !ipLimit.success,
-        numExceeded: !numLimit.success,
-      },
-    });
-
-    return {
-      error:
-        'Too many verification attempts. Please wait a short while before trying again.',
-    };
-  }
-
-  const serviceSupabase = createServiceClient();
-
-  // 7. Check if Number is Already Linked to Another Account (Anti-Enumeration)
-  const { data: existingProfile } = await serviceSupabase
-    .from('profiles')
-    .select('id')
-    .eq('whatsapp_number_hash', numberHash)
-    .maybeSingle();
-
-  if (existingProfile && existingProfile.id !== user.id) {
-    logger.warn('WhatsApp linking attempted for number already owned elsewhere', {
-      requestingUserId: user.id,
-      ownerUserId: existingProfile.id,
-    });
-
-    await sendSecurityAlert({
-      type: 'RATE_LIMIT_SPIKE',
-      severity: 'MEDIUM',
-      source: 'whatsapp_duplicate_link_attempt',
-      userId: user.id,
-      ip: clientIp,
-      details: {
-        targetUserId: user.id,
-        numberHash: numberHash,
-      },
-    });
-
-    // Return generic error to prevent account enumeration
-    return {
-      error: 'Unable to verify this phone number. Please check the number and try again.',
-    };
-  }
-
-  // 8. Invalidate any Existing Pending Verifications for this User
-  await serviceSupabase
-    .from('whatsapp_verifications')
-    .update({ status: 'expired' })
-    .eq('user_id', user.id)
-    .eq('status', 'pending');
-
-  // 9. Generate Cryptographically Secure Code & Expiration
-  const code = generateVerificationCode(6);
-  const codeHash = hashVerificationCode(code);
-  const encryptedPhone = encrypt(cleanPhone);
-  const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString(); // 10 minutes
-
-  // 10. Persist Pending Verification
-  const { data: inserted, error: insertError } = await serviceSupabase
-    .from('whatsapp_verifications')
-    .insert({
-      user_id: user.id,
-      number_hash: numberHash,
-      number_encrypted: encryptedPhone,
-      code_hash: codeHash,
-      expires_at: expiresAt,
-      status: 'pending',
-      attempts: 0,
-    })
-    .select('id')
-    .single();
-
-  if (insertError || !inserted) {
-    logger.error('Failed to create whatsapp_verifications row', insertError);
-    return { error: 'Failed to start verification session. Please try again.' };
-  }
-
-  // 11. Generate WhatsApp Deep Link & Desktop QR Code
-  const waUrl = buildVerificationWhatsAppUrl(code);
-  const qrDataUrl = await generateVerificationQrDataUrl(waUrl);
-
-  return {
-    success: true,
-    verificationId: inserted.id,
-    code,
-    waUrl,
-    qrDataUrl,
-    expiresAt,
-    maskedPhone: maskPhoneNumber(cleanPhone),
-  };
 }
 
 /**

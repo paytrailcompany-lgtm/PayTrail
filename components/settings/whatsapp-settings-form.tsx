@@ -138,9 +138,23 @@ export function WhatsAppSettingsForm({
     e.preventDefault();
     setErrorMessage(null);
 
+    // Auto-normalize phone number (remove spaces, hyphens, brackets; default Indian 10-digit to +91)
+    let cleanPhone = phone.trim().replace(/[\s\-()]/g, '');
+    if (!cleanPhone.startsWith('+')) {
+      if (cleanPhone.startsWith('91') && cleanPhone.length === 12) {
+        cleanPhone = `+${cleanPhone}`;
+      } else if (cleanPhone.length === 10) {
+        cleanPhone = `+91${cleanPhone}`;
+      } else if (cleanPhone.startsWith('0') && cleanPhone.length === 11) {
+        cleanPhone = `+91${cleanPhone.slice(1)}`;
+      } else {
+        cleanPhone = `+${cleanPhone}`;
+      }
+    }
+
     startTransition(async () => {
       const res = await startWhatsAppVerificationAction({
-        phone: phone.trim(),
+        phone: cleanPhone,
         turnstileToken,
       });
 
@@ -153,7 +167,7 @@ export function WhatsAppSettingsForm({
           waUrl: res.waUrl,
           qrDataUrl: res.qrDataUrl || '',
           expiresAt: res.expiresAt || new Date(Date.now() + 600000).toISOString(),
-          maskedPhone: res.maskedPhone || phone,
+          maskedPhone: res.maskedPhone || cleanPhone,
         });
         setSecondsLeft(600);
         setFlowState('waiting_for_message');
