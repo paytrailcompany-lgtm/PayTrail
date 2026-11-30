@@ -81,7 +81,7 @@ function LoginForm() {
       headerActionLabel={t.header.createAccount}
       currentLocale={locale}
       onLocaleChange={setLocale}
-      leftPanel={<AuthProductPreview strings={t.brandPanel} mascotPose="login" mascotAvailable={true} />}
+      leftPanel={<AuthProductPreview strings={t.brandPanel} />}
       mobileBanner={mobileBanner}
       cardAriaLabel="Log in to PayTrail"
     >
