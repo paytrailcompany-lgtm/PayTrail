@@ -49,13 +49,15 @@ export function AuthLayout({
         onLocaleChange={onLocaleChange}
       />
 
-      <main className="flex-1 grid grid-cols-1 lg:grid-cols-[55fr_45fr] min-h-0">
-        {/* Left Brand Panel (55% on desktop) */}
+      <main className="flex-1 grid grid-cols-1 lg:grid-cols-[55fr_45fr] lg:p-4 xl:p-5 lg:gap-5 min-h-0">
+        {/* Left Brand Panel (55% on desktop, rounded rectangle matching card) */}
         <section
           aria-label="PayTrail product overview"
-          className="hidden lg:flex relative flex-col justify-center bg-[var(--auth-bg-left)] px-8 xl:px-12 py-6 overflow-visible border-r border-[var(--auth-card-border)]"
+          className="hidden lg:flex relative flex-col justify-center bg-[var(--auth-bg-left)] rounded-[28px] sm:rounded-[32px] border border-[var(--auth-card-border)] shadow-[var(--auth-card-shadow)] px-8 xl:px-10 py-5 overflow-visible"
         >
-          <AuthBrushBackdrop />
+          <div className="absolute inset-0 rounded-[28px] sm:rounded-[32px] overflow-hidden pointer-events-none">
+            <AuthBrushBackdrop />
+          </div>
           <div className="relative z-10 w-full max-w-[600px] mx-auto">
             {leftPanel}
           </div>
@@ -64,7 +66,7 @@ export function AuthLayout({
         {/* Right Auth Panel (45% on desktop, 100% on tablet/mobile) */}
         <section
           aria-label={cardAriaLabel}
-          className="relative flex flex-col items-center justify-center px-4 sm:px-8 py-4 sm:py-6 lg:py-6 lg:overflow-y-auto pb-safe bg-[var(--auth-bg-base)]"
+          className="relative flex flex-col items-center justify-center px-4 sm:px-6 lg:px-2 py-4 sm:py-6 lg:py-2 lg:overflow-y-auto pb-safe bg-[var(--auth-bg-base)]"
         >
           {/* Optional compact mobile/tablet brand banner */}
           {mobileBanner && (
