@@ -26,12 +26,10 @@ export default async function AdminVerifyMfaPage() {
   const verifiedTotp = factorsData?.totp?.find((f) => f.status === 'verified');
 
   return (
-    <div className="flex-1 flex items-center justify-center p-4 sm:p-6 md:p-8">
-      <AdminMfaView
-        isEnrolled={Boolean(verifiedTotp)}
-        enrolledFactorId={verifiedTotp?.id}
-        userEmail={user.email || ''}
-      />
-    </div>
+    <AdminMfaView
+      isEnrolled={Boolean(verifiedTotp)}
+      enrolledFactorId={verifiedTotp?.id}
+      userEmail={user.email || ''}
+    />
   );
 }

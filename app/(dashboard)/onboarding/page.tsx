@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { OnboardingWizard } from '@/components/auth/onboarding-wizard';
+import { OnboardingShell } from '@/components/auth/onboarding-shell';
 
 export const metadata = {
   title: 'Onboarding | PayTrail',
@@ -42,9 +43,8 @@ export default async function OnboardingPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-background flex flex-col justify-center py-6 px-4">
+    <OnboardingShell>
       <OnboardingWizard initialData={initialData} />
-    </div>
+    </OnboardingShell>
   );
 }
-

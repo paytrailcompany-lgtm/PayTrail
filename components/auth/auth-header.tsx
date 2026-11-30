@@ -9,12 +9,14 @@ import { SUPPORTED_LOCALES, type Locale } from '@/lib/i18n/types';
 
 interface AuthHeaderProps {
   currentAction?: 'login' | 'signup';
+  actionLabel?: string;
   currentLocale?: Locale;
   onLocaleChange?: (locale: Locale) => void;
 }
 
 export function AuthHeader({
   currentAction = 'login',
+  actionLabel,
   currentLocale = 'en',
   onLocaleChange,
 }: AuthHeaderProps) {
@@ -29,7 +31,7 @@ export function AuthHeader({
   };
 
   return (
-    <header className="w-full border-b border-[#E5E2DC] dark:border-[#262626] px-4 sm:px-8 py-3.5 flex items-center justify-between bg-[#FAF7F2]/90 dark:bg-[#0A0A0A]/90 backdrop-blur-md sticky top-0 z-40 transition-colors">
+    <header className="w-full h-16 border-b border-[var(--auth-card-border)] px-4 sm:px-8 flex items-center justify-between bg-[var(--auth-header-bg)] backdrop-blur-md sticky top-0 z-40 transition-colors">
       <Link href="/" className="flex items-center gap-2.5 group">
         <div className="w-8 h-8 rounded-xl bg-[#0A0A0A] dark:bg-white flex items-center justify-center p-1.5 shadow-xs group-hover:scale-105 transition-transform overflow-hidden">
           <Image
@@ -45,7 +47,7 @@ export function AuthHeader({
         </span>
       </Link>
 
-      <div className="flex items-center gap-2.5 sm:gap-3">
+      <div className="flex items-center gap-2 sm:gap-2.5">
         {/* Top-Bar Language Selector */}
         <div className="relative flex items-center">
           <select
@@ -53,7 +55,7 @@ export function AuthHeader({
             aria-label="Select display language"
             value={locale}
             onChange={handleLocaleChange}
-            className="text-xs font-semibold px-2.5 py-1.5 rounded-xl border border-[#E5E2DC] dark:border-[#262626] bg-white dark:bg-[#141414] text-zinc-700 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/40 cursor-pointer shadow-2xs"
+            className="h-9 text-xs font-semibold px-3 rounded-full border border-[var(--auth-card-border)] bg-[var(--auth-card-bg)] text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/40 cursor-pointer shadow-2xs"
           >
             {SUPPORTED_LOCALES.map((loc) => (
               <option key={loc.code} value={loc.code}>
@@ -70,16 +72,16 @@ export function AuthHeader({
         {currentAction === 'login' ? (
           <Link
             href="/login"
-            className="text-xs font-semibold px-3 py-1.5 rounded-xl border border-[#E5E2DC] dark:border-[#262626] bg-white dark:bg-[#141414] text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors shadow-2xs"
+            className="h-9 inline-flex items-center whitespace-nowrap shrink-0 text-xs font-semibold px-3 sm:px-3.5 rounded-full border border-[var(--auth-card-border)] bg-[var(--auth-card-bg)] text-zinc-900 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors shadow-2xs"
           >
-            Log in
+            {actionLabel || 'Log in'}
           </Link>
         ) : (
           <Link
             href="/signup"
-            className="text-xs font-semibold px-3 py-1.5 rounded-xl bg-[#FF5A1F] hover:bg-[#E04810] text-[#0A0A0A] font-bold transition-colors shadow-2xs"
+            className="h-9 inline-flex items-center whitespace-nowrap shrink-0 text-xs px-3 sm:px-4 rounded-full bg-gradient-to-r from-[#FF5A1F] to-[#FF7A30] hover:brightness-105 text-[#0A0A0A] font-bold transition-all shadow-2xs"
           >
-            Sign up
+            {actionLabel || 'Sign up'}
           </Link>
         )}
       </div>

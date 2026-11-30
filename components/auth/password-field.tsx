@@ -73,14 +73,21 @@ export function PasswordField({
   return (
     <div className="space-y-1.5">
       {label ? (
-        <label htmlFor={id} className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+        <label
+          htmlFor={id}
+          className={`block font-medium ${
+            variant === 'pill'
+              ? 'text-sm text-zinc-900 dark:text-zinc-100'
+              : 'text-xs text-zinc-600 dark:text-zinc-400'
+          }`}
+        >
           {label}
         </label>
       ) : null}
 
       <div className="relative flex items-center">
         {icon && (
-          <div className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500 pointer-events-none flex items-center justify-center">
+          <div className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-600 dark:text-zinc-400 pointer-events-none flex items-center justify-center">
             {icon}
           </div>
         )}
@@ -96,22 +103,22 @@ export function PasswordField({
           aria-label={!label ? (placeholder || 'Password') : undefined}
           aria-describedby={showChecklist ? `${id}-checklist` : undefined}
           aria-invalid={Boolean(error)}
-          className={`w-full h-12 ${icon ? 'pl-11' : 'pl-3.5'} pr-11 ${
-            variant === 'pill' ? 'rounded-full' : 'rounded-xl'
-          } border ${
+          className={`w-full ${variant === 'pill' ? 'h-14 rounded-full' : 'h-12 rounded-xl'} ${
+            icon ? 'pl-11' : 'pl-3.5'
+          } pr-11 border ${
             error
-              ? 'border-red-500 focus:ring-red-500/20'
-              : 'border-[#E5E2DC] dark:border-[#262626] focus:ring-[#FF5A1F]/30 focus:border-[#FF5A1F]'
+              ? 'border-red-600 dark:border-red-500 focus:ring-red-500/30'
+              : 'border-[var(--auth-input-border,#E5E2DC)] focus:ring-[#FF5A1F] focus:border-[#FF5A1F]'
           } ${
             inputClassName || 'bg-transparent'
-          } text-base text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none focus:ring-2 transition-all shadow-2xs`}
+          } text-base text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:outline-none focus:ring-2 transition-all shadow-2xs`}
         />
 
         <button
           type="button"
           onClick={() => setIsVisible((prev) => !prev)}
           aria-label={isVisible ? 'Hide password' : 'Show password'}
-          className="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors cursor-pointer p-1 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/40"
+          className="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors cursor-pointer p-1.5 rounded-full focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]"
         >
           {isVisible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
         </button>
