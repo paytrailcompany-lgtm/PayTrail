@@ -35,14 +35,14 @@ export function AuthMascot({ pose, available = false }: AuthMascotProps) {
         <Image
           src={MASCOT_SRC[pose]}
           alt=""
-          width={320}
-          height={420}
+          width={682}
+          height={1024}
           priority={pose === 'login'}
-          className="w-[260px] xl:w-[300px] h-auto object-contain"
+          className="w-[185px] xl:w-[215px] h-auto object-contain drop-shadow-[0_14px_24px_rgba(10,10,10,0.18)]"
         />
       </div>
       {/* Soft Contact Shadow */}
-      <div className="w-40 h-3.5 rounded-full bg-black/15 dark:bg-black/45 blur-md -mt-2" />
+      <div className="w-36 h-3 rounded-full bg-black/15 dark:bg-black/45 blur-md -mt-2" />
     </div>
   );
 }

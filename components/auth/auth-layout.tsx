@@ -53,7 +53,7 @@ export function AuthLayout({
         {/* Left Brand Panel (55% on desktop) */}
         <section
           aria-label="PayTrail product overview"
-          className="hidden lg:flex relative flex-col justify-center bg-[var(--auth-bg-left)] px-8 xl:px-14 py-6 overflow-hidden border-r border-[var(--auth-card-border)]"
+          className="hidden lg:flex relative flex-col justify-center bg-[var(--auth-bg-left)] px-8 xl:px-12 py-6 overflow-visible border-r border-[var(--auth-card-border)]"
         >
           <AuthBrushBackdrop />
           <div className="relative z-10 w-full max-w-[600px] mx-auto">

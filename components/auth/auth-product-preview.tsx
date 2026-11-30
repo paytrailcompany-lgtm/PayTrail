@@ -34,7 +34,7 @@ export function AuthProductPreview({
       </div>
 
       {/* Product Preview Cluster */}
-      <div className="space-y-2.5">
+      <div className={`space-y-2.5 ${mascotAvailable ? 'lg:pr-28 xl:pr-32' : ''}`}>
         <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--auth-orange-text)]">
           <span className="size-2 rounded-full bg-[#FF5A1F]" aria-hidden="true" />
           <span>{strings.exampleDataLabel}</span>
@@ -148,7 +148,7 @@ export function AuthProductPreview({
       </div>
 
       {/* Three Short Benefit Lines */}
-      <ul className="space-y-2 text-[14px] text-zinc-800 dark:text-zinc-200">
+      <ul className={`space-y-2 text-[14px] text-zinc-800 dark:text-zinc-200 ${mascotAvailable ? 'lg:pr-40 xl:pr-44' : ''}`}>
         {[strings.benefit1, strings.benefit2, strings.benefit3].map((benefit) => (
           <li key={benefit} className="flex items-start gap-2.5 font-medium">
             <span className="mt-0.5 size-5 rounded-full bg-[#FF5A1F]/15 text-[var(--auth-orange-text)] flex items-center justify-center shrink-0">
@@ -164,9 +164,9 @@ export function AuthProductPreview({
         {strings.quietFooter}
       </p>
 
-      {/* Optional Transparent Mascot Cutout (hidden until transparent asset is provided) */}
+      {/* Optional Transparent Mascot Cutout overlapping the panel edge */}
       {mascotAvailable && (
-        <div className="hidden xl:block absolute -right-16 -bottom-6 z-20">
+        <div className="hidden lg:block absolute -right-14 xl:-right-20 -bottom-8 z-20">
           <AuthMascot pose={mascotPose} available={mascotAvailable} />
         </div>
       )}

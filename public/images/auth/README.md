@@ -18,5 +18,6 @@ This directory holds original, brand-safe mascot cutouts for the PayTrail authen
 - **Fallback:** While these transparent WebP assets are not yet present in `/public/images/auth/`, `AuthMascot` automatically hides the mascot and lets `AuthProductPreview` carry the left brand panel cleanly.
 
 ## Audit Notes
-- Legacy `/public/images/paytrail-creator.webp` contains a third-party fox logo and feathered rectangular edges — **never ship** on auth pages.
-- Uploaded `media_1795995637329_0fd33f6e.jpg` removed the fox logo but is a JPEG (`hasAlpha: false`) on a solid `#000000` background; awaiting a true transparent PNG/WebP export before enabling `AuthMascot`.
+- Legacy `/public/images/paytrail-creator.webp` (third-party fox logo) was removed.
+- `login.webp` (`682x1024`, ~68.7 KB, transparent WebP `hasAlpha: true`) was extracted from the user-provided fox-free creator mascot (`media_1795998892149_00312ef2.jpg`) with clean edge-flood transparency and anti-aliased boundary smoothing.
+- `signup.webp`, `forgot-password.webp`, and `neutral.webp` remain hidden (`mascotAvailable={false}`) until those poses are provided.
