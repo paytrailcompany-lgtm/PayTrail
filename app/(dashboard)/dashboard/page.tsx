@@ -123,20 +123,20 @@ export default async function DashboardPage() {
 
   return (
     <div className="max-w-7xl mx-auto w-full px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6 sm:space-y-8">
-      {/* Welcome Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b-2 border-foreground/15">
+      {/* Welcome Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-border/70">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-foreground">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
               Welcome back, {profile.full_name}
             </h1>
-            <Badge variant="outline" className="text-xs bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300">
+            <Badge variant="outline" className="text-xs bg-emerald-500/10 text-emerald-700 border-emerald-500/20 dark:text-emerald-300">
               <CheckCircle2 className="size-3 mr-1" />
-              Verified Creator
+              Verified creator
             </Badge>
           </div>
-          <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
-            {profile.business_name} • <span className="font-mono text-foreground font-semibold">@{profile.handle}</span>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {profile.business_name} · <span className="text-foreground/80 font-medium">@{profile.handle}</span>
           </p>
         </div>
 
@@ -144,33 +144,33 @@ export default async function DashboardPage() {
           <Link
             href="/deals/new"
             className={cn(
-              buttonVariants({ variant: 'brand', size: 'sm' }),
-              'w-full sm:w-auto justify-center font-semibold gap-1.5 min-h-[44px] md:min-h-9 h-11 md:h-9 text-base md:text-sm touch-manipulation'
+              buttonVariants({ variant: 'brand', size: 'default' }),
+              'w-full sm:w-auto justify-center rounded-full px-5 font-semibold gap-1.5 touch-manipulation'
             )}
           >
-            <PlusCircle className="size-4 sm:size-3.5" />
-            <span>New Brand Deal</span>
+            <PlusCircle className="size-4" />
+            <span>New brand deal</span>
           </Link>
         </div>
       </div>
 
-      {/* Financial Overview KPI Cards (Neo-brutalist cards on 8px grid) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
+      {/* Financial Overview KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
         {/* Total Outstanding */}
-        <Card variant="neo" className="p-4 sm:p-6 flex flex-col justify-between">
-          <div className="flex items-center justify-between pb-2">
-            <span className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground">
-              Total Outstanding
+        <Card variant="neo" className="p-5 sm:p-6 flex flex-col justify-between">
+          <div className="flex items-center justify-between pb-3">
+            <span className="text-[13px] font-medium text-muted-foreground">
+              Total outstanding
             </span>
-            <div className="size-7 rounded-lg bg-secondary border border-border flex items-center justify-center text-muted-foreground">
+            <div className="size-8 rounded-full bg-secondary/80 flex items-center justify-center text-muted-foreground">
               <Clock className="size-4" />
             </div>
           </div>
           <div className="space-y-1">
-            <div className="font-display text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight font-mono text-foreground truncate">
+            <div className="font-display text-2xl sm:text-3xl font-bold tracking-tight tabular-nums text-foreground truncate">
               {formatINR(kpis.totalOutstandingPaise)}
             </div>
-            <p className="text-xs text-muted-foreground font-mono">
+            <p className="text-xs text-muted-foreground">
               Across {kpis.activeDealsCount} active deal{kpis.activeDealsCount === 1 ? '' : 's'}
             </p>
           </div>
@@ -179,47 +179,47 @@ export default async function DashboardPage() {
         {/* Overdue */}
         <Card
           variant="neo"
-          className={`p-4 sm:p-6 flex flex-col justify-between ${
-            kpis.overdueCount > 0 ? 'bg-red-50/20 dark:bg-red-950/20 border-red-600' : ''
+          className={`p-5 sm:p-6 flex flex-col justify-between ${
+            kpis.overdueCount > 0 ? 'bg-red-500/[0.03] border-red-500/30' : ''
           }`}
         >
-          <div className="flex items-center justify-between pb-2">
-            <span className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground">
+          <div className="flex items-center justify-between pb-3">
+            <span className="text-[13px] font-medium text-muted-foreground">
               Overdue
             </span>
-            <div className="size-7 rounded-lg bg-red-100 dark:bg-red-950/80 border border-red-300 dark:border-red-800 flex items-center justify-center text-red-600">
+            <div className="size-8 rounded-full bg-red-500/10 flex items-center justify-center text-red-600 dark:text-red-400">
               <AlertCircle className="size-4" />
             </div>
           </div>
           <div className="space-y-1">
             <div
-              className={`font-display text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight font-mono truncate ${
-                kpis.overdueCount > 0 ? 'text-red-600' : 'text-foreground'
+              className={`font-display text-2xl sm:text-3xl font-bold tracking-tight tabular-nums truncate ${
+                kpis.overdueCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-foreground'
               }`}
             >
               {formatINR(kpis.totalOverduePaise)}
             </div>
-            <p className="text-xs text-muted-foreground font-mono">
+            <p className="text-xs text-muted-foreground">
               {kpis.overdueCount} milestone{kpis.overdueCount === 1 ? '' : 's'} past deadline
             </p>
           </div>
         </Card>
 
         {/* Collected This Month */}
-        <Card variant="neo" className="p-4 sm:p-6 flex flex-col justify-between sm:col-span-2 lg:col-span-1">
-          <div className="flex items-center justify-between pb-2">
-            <span className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground">
-              Collected This Month
+        <Card variant="neo" className="p-5 sm:p-6 flex flex-col justify-between sm:col-span-2 lg:col-span-1">
+          <div className="flex items-center justify-between pb-3">
+            <span className="text-[13px] font-medium text-muted-foreground">
+              Collected this month
             </span>
-            <div className="size-7 rounded-lg bg-emerald-100 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-800 flex items-center justify-center text-emerald-600">
+            <div className="size-8 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
               <CreditCard className="size-4" />
             </div>
           </div>
           <div className="space-y-1">
-            <div className="font-display text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight font-mono text-emerald-600 dark:text-emerald-400 truncate">
+            <div className="font-display text-2xl sm:text-3xl font-bold tracking-tight tabular-nums text-emerald-600 dark:text-emerald-400 truncate">
               {formatINR(kpis.collectedThisMonthPaise)}
             </div>
-            <p className="text-xs text-muted-foreground font-mono">
+            <p className="text-xs text-muted-foreground">
               Settled in bank / UPI this month
             </p>
           </div>
@@ -258,10 +258,10 @@ export default async function DashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Recent Deals */}
         <Card variant="neo" className="lg:col-span-2 p-6 space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b-2 border-border/80">
+          <div className="flex items-center justify-between pb-3 border-b border-border/70">
             <div>
-              <h3 className="font-display text-lg font-bold tracking-tight text-foreground">
-                Recent Brand Deals
+              <h3 className="font-display text-lg font-semibold tracking-tight text-foreground">
+                Recent brand deals
               </h3>
               <p className="text-xs text-muted-foreground">
                 Active sponsorships, delivery milestones, and settlement progress.
@@ -280,10 +280,10 @@ export default async function DashboardPage() {
 
         {/* Creator Identity & Compliance Snapshot */}
         <Card variant="neo" className="p-6 space-y-4">
-          <div className="pb-3 border-b-2 border-border/80">
-            <h3 className="font-display text-lg font-bold tracking-tight text-foreground flex items-center gap-2">
-              <ShieldCheck className="size-4 text-emerald-600" />
-              Creator Tax Identity
+          <div className="pb-3 border-b border-border/70">
+            <h3 className="font-display text-lg font-semibold tracking-tight text-foreground flex items-center gap-2">
+              <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
+              Creator tax identity
             </h3>
             <p className="text-xs text-muted-foreground">
               Verified legal profile for GST invoicing
@@ -291,39 +291,39 @@ export default async function DashboardPage() {
           </div>
 
           <div className="space-y-3 text-xs">
-            <div className="p-3.5 rounded-xl bg-secondary/60 border border-border space-y-1">
-              <span className="text-muted-foreground block uppercase font-mono text-[10px]">
-                Business Legal Name
+            <div className="p-3.5 rounded-xl bg-secondary/50 border border-border/60 space-y-1">
+              <span className="text-muted-foreground block text-[11px] font-medium">
+                Business legal name
               </span>
-              <span className="font-bold text-foreground block">
+              <span className="font-semibold text-foreground block text-sm">
                 {profile.business_name}
               </span>
               <span className="text-muted-foreground block">{profile.full_name}</span>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-secondary/60 border border-border space-y-1">
-              <span className="text-muted-foreground block uppercase font-mono text-[10px]">
-                Tax ID & Primary UPI
+            <div className="p-3.5 rounded-xl bg-secondary/50 border border-border/60 space-y-1">
+              <span className="text-muted-foreground block text-[11px] font-medium">
+                Tax ID &amp; primary UPI
               </span>
-              <span className="font-mono text-foreground font-semibold block">
+              <span className="text-foreground font-medium tabular-nums block">
                 PAN: {maskedPan}
               </span>
-              <span className="font-mono text-foreground font-semibold block break-all">
+              <span className="text-foreground font-medium block break-all">
                 UPI: {profile.upi_id}
               </span>
             </div>
 
             <Link
               href="/brands"
-              className="p-3.5 rounded-xl border-2 border-border hover:border-foreground/40 bg-card flex items-center justify-between transition-all shadow-xs group"
+              className="p-3.5 rounded-xl border border-border/80 hover:border-foreground/25 bg-card flex items-center justify-between transition-all hover:bg-secondary/40 group"
             >
               <div className="flex items-center gap-2">
                 <Building2 className="size-3.5 text-muted-foreground group-hover:text-foreground" />
                 <span className="text-xs font-semibold text-foreground">
-                  Brand Directory ({brandIds.length})
+                  Brand directory ({brandIds.length})
                 </span>
               </div>
-              <ArrowRight className="size-3 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
+              <ArrowRight className="size-3.5 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
             </Link>
           </div>
         </Card>

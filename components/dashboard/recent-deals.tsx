@@ -73,26 +73,24 @@ export function RecentDeals({ deals, milestones }: RecentDealsProps) {
                   {deal.brands?.name || 'Brand'}
                 </span>
                 <span>•</span>
-                <span className="inline-flex items-center gap-1 font-mono">
+                <span className="inline-flex items-center gap-1">
                   <Calendar className="size-3 text-muted-foreground" />
                   {formatDate(deal.deal_date)}
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center justify-between sm:justify-end gap-6 text-right">
+            <div className="flex items-center justify-between sm:justify-end gap-5 text-right">
               <div>
-                <span className="text-xs font-bold font-mono text-foreground block">
+                <span className="text-sm font-semibold tabular-nums text-foreground block">
                   {formatINR(deal.total_amount_paise)}
                 </span>
-                <span className="text-[10px] text-muted-foreground font-mono">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {percentPaid}% collected ({formatINR(totalPaid)})
                 </span>
               </div>
 
-              <div className="size-7 rounded-lg border border-border flex items-center justify-center text-muted-foreground group-hover:text-foreground group-hover:border-foreground group-hover:translate-x-0.5 transition-all">
-                <ArrowRight className="size-3.5" />
-              </div>
+              <ArrowRight className="size-4 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
             </div>
           </Link>
         );

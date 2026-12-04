@@ -9,13 +9,13 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground hover:bg-primary/90 border border-foreground/10 active:translate-y-px",
+          "bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs active:translate-y-px",
         brand:
-          "bg-brand text-brand-foreground font-semibold shadow-hard hover:bg-brand-hover hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0 active:translate-y-0 border-2 border-foreground transition-transform",
+          "bg-gradient-to-b from-[#FF662E] to-[#FF5A1F] text-[#0A0A0A] font-semibold shadow-sm hover:brightness-105 hover:-translate-y-px active:translate-y-0 transition-all",
         neo:
-          "bg-card text-foreground font-semibold shadow-hard hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0 active:translate-y-0 border-2 border-foreground transition-transform",
+          "bg-card text-foreground font-medium border border-border/80 shadow-xs hover:bg-secondary/70 hover:border-foreground/20 active:translate-y-px transition-all",
         outline:
-          "border-2 border-border hover:border-foreground/40 bg-background text-foreground hover:bg-muted active:translate-y-px",
+          "border border-border/80 hover:border-foreground/25 bg-background text-foreground hover:bg-secondary/60 active:translate-y-px",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-muted border border-border/80 active:translate-y-px",
         ghost:

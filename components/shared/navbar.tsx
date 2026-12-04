@@ -168,7 +168,7 @@ export function Navbar({ user, profile }: NavbarProps) {
         {/* ========================================================================= */}
         <nav
           aria-label="Main Navigation"
-          className="hidden md:flex items-center gap-1 p-1 rounded-xl bg-secondary/40 dark:bg-white/[0.03] border border-border/60 dark:border-white/[0.06] shadow-xs"
+          className="hidden md:flex items-center gap-1 p-1 rounded-full bg-secondary/60 dark:bg-white/[0.04] border border-border/60 dark:border-white/[0.06]"
         >
           {VISIBLE_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -180,9 +180,9 @@ export function Navbar({ user, profile }: NavbarProps) {
                 href={item.href}
                 prefetch={true}
                 className={cn(
-                  'group relative flex items-center gap-1.5 lg:gap-2 px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150 whitespace-nowrap select-none',
+                  'group relative flex items-center gap-1.5 lg:gap-2 px-3 lg:px-3.5 py-1.5 rounded-full text-xs font-medium transition-all duration-150 whitespace-nowrap select-none',
                   active
-                    ? 'bg-card dark:bg-[#181818] text-foreground font-semibold shadow-xs border border-border/80 dark:border-white/[0.1]'
+                    ? 'bg-card dark:bg-[#1A1A1A] text-foreground font-semibold shadow-xs border border-border/70 dark:border-white/[0.08]'
                     : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70 dark:hover:bg-white/[0.04]'
                 )}
               >
@@ -196,20 +196,6 @@ export function Navbar({ user, profile }: NavbarProps) {
                 />
                 <span className="hidden lg:inline">{t(`nav.${item.id}`) || item.label}</span>
                 <span className="inline lg:hidden">{item.shortLabel}</span>
-
-                {/* Studio Pill Indicator */}
-                {item.isStudio && (
-                  <span
-                    className={cn(
-                      'hidden xl:inline-block ml-0.5 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-widest leading-none border transition-colors',
-                      active
-                        ? 'bg-brand text-brand-foreground border-transparent shadow-xs'
-                        : 'bg-brand/10 text-brand border-brand/30 dark:bg-brand/15 dark:border-brand/40'
-                    )}
-                  >
-                    {t('nav.studioPill') || 'STUDIO'}
-                  </span>
-                )}
               </Link>
             );
           })}

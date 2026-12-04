@@ -19,9 +19,9 @@ function Card({
       data-variant={variant}
       className={cn(
         "group/card flex flex-col overflow-hidden rounded-2xl bg-card text-card-foreground text-sm transition-all",
-        variant === "default" && "border border-border shadow-xs",
-        variant === "neo" && "border-2 border-foreground shadow-hard bg-card",
-        variant === "ticket" && "receipt-ticket shadow-hard rounded-2xl",
+        variant === "default" && "border border-border/80 shadow-xs",
+        variant === "neo" && "border border-border/80 shadow-[var(--shadow-hard)] bg-card",
+        variant === "ticket" && "receipt-ticket shadow-[var(--shadow-hard)] rounded-2xl",
         variant === "flat" && "border border-border/60 bg-muted/40",
         size === "default" && "p-6 gap-4",
         size === "sm" && "p-4 gap-3",

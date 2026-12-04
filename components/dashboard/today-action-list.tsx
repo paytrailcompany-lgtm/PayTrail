@@ -54,19 +54,19 @@ export function TodayActionList({ items }: TodayActionListProps) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="rounded-2xl border border-border/80 bg-card shadow-xs divide-y divide-border/70 overflow-hidden">
       {items.map((item) => {
         let badgeColor = 'bg-secondary text-secondary-foreground border-border';
         let Icon = Clock;
 
         if (item.type === 'disputed') {
-          badgeColor = 'bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/60 dark:text-orange-300';
+          badgeColor = 'bg-orange-500/10 text-orange-700 border-orange-500/20 dark:text-orange-300';
           Icon = AlertTriangle;
         } else if (item.type === 'overdue') {
-          badgeColor = 'bg-red-50 text-red-800 border-red-200 dark:bg-red-950/60 dark:text-red-300';
+          badgeColor = 'bg-red-500/10 text-red-700 border-red-500/20 dark:text-red-300';
           Icon = AlertCircle;
         } else if (item.type === 'due_today') {
-          badgeColor = 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300';
+          badgeColor = 'bg-amber-500/10 text-amber-800 border-amber-500/20 dark:text-amber-300';
           Icon = Clock;
         } else if (item.type === 'missing_finance_contact') {
           badgeColor = 'bg-muted text-muted-foreground border-border';
@@ -76,26 +76,26 @@ export function TodayActionList({ items }: TodayActionListProps) {
         return (
           <div
             key={item.id}
-            className="p-4 rounded-xl border-2 border-border/80 bg-card shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all hover:border-foreground/30"
+            className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-secondary/40 transition-colors"
           >
-            <div className="flex items-start gap-3">
+            <div className="flex items-start gap-3.5">
               <div
-                className={`mt-0.5 size-8 rounded-lg border flex items-center justify-center shrink-0 ${badgeColor}`}
+                className={`mt-0.5 size-8 rounded-full border flex items-center justify-center shrink-0 ${badgeColor}`}
               >
                 <Icon className="size-4" />
               </div>
 
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-bold font-display text-foreground">
+                  <span className="text-sm font-semibold text-foreground">
                     {item.brandName}
                   </span>
-                  <span className="text-[11px] text-muted-foreground">•</span>
+                  <span className="text-xs text-muted-foreground">·</span>
                   <span className="text-xs text-foreground/80 font-medium">
                     {item.campaignName}
                   </span>
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider border ${badgeColor}`}
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-medium capitalize border ${badgeColor}`}
                   >
                     {item.type.replace(/_/g, ' ')}
                   </span>
@@ -104,7 +104,7 @@ export function TodayActionList({ items }: TodayActionListProps) {
                 <p className="text-xs text-muted-foreground leading-relaxed">{item.description}</p>
 
                 {item.amountPaise !== undefined && (
-                  <div className="text-xs font-mono font-bold text-foreground pt-0.5">
+                  <div className="text-xs font-semibold tabular-nums text-foreground pt-0.5">
                     Amount: {formatINR(item.amountPaise)}
                   </div>
                 )}
@@ -116,7 +116,7 @@ export function TodayActionList({ items }: TodayActionListProps) {
                 href={item.actionUrl}
                 className={cn(
                   buttonVariants({ variant: 'neo', size: 'sm' }),
-                  'text-xs font-semibold gap-1'
+                  'rounded-full px-4 text-xs font-semibold gap-1.5'
                 )}
               >
                 <span>Take action</span>
