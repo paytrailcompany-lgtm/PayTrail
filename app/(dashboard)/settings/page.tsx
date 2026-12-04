@@ -9,11 +9,10 @@ import { DEFAULT_REMINDER_STEPS } from '@/lib/reminder-engine';
 import { type ReminderStepConfig } from '@/lib/validations/settings';
 import { safeDecryptPan, safeDecryptGstin, safeDecryptBankDetails } from '@/lib/security/encryption';
 import { maskPAN, maskBankAccount } from '@/lib/logger';
-import { Settings, ShieldCheck, Database, KeyRound, Globe, ArrowRight, MessageSquare, CreditCard } from 'lucide-react';
+import { Settings, ShieldCheck, Database, Globe, ArrowRight, MessageSquare, CreditCard, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { buttonVariants } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { HoverInfo } from '@/components/ui/hover-info';
 
 export const metadata = {
   title: 'Settings | PayTrail',
@@ -130,168 +129,149 @@ export default async function SettingsPage() {
           <PrivacySettingsCard />
         </div>
 
-        {/* Right Column: Security, Account & Plan Information (1 Col) */}
+        {/* Right Column: Clean Apple-style Connected Services & Security (1 Col) */}
         <div className="space-y-6">
-          {/* Subscription & Billing Card */}
-          <Card className="border-2 border-foreground bg-card shadow-hard">
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <CreditCard className="size-4 text-brand" />
-                  Subscription &amp; Billing
-                </CardTitle>
-                <span className="font-mono text-[10px] uppercase font-black px-2 py-0.5 rounded bg-brand text-brand-foreground border border-foreground/20">
-                  {profile.plan || 'Free'}
-                </span>
-              </div>
-              <CardDescription className="text-xs text-muted-foreground mt-1">
-                Manage your plan tier, Razorpay renewal cycle, and download GST receipts.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="pt-0 space-y-3">
-              <Link
-                href="/settings/billing"
-                className={cn(
-                  buttonVariants({ variant: 'brand', size: 'sm' }),
-                  'w-full font-bold text-xs justify-center gap-1.5 shadow-hard border-2 border-foreground min-h-[40px]'
-                )}
-              >
-                Manage Subscription
-                <ArrowRight className="size-3.5" />
-              </Link>
-            </CardContent>
-          </Card>
-
-          {/* Public Get Paid Page Card */}
-          <Card className="border-2 border-brand/30 bg-card shadow-soft">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
-                <Globe className="size-4 text-brand" />
-                &quot;Get Paid&quot; Public Page
-              </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground">
-                Your portfolio, rate card &amp; direct UPI payment link
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Accept incoming brand sponsorship inquiries without exposing your private email, and share your verified packages.
+          <Card variant="neo" className="overflow-visible p-0 gap-0">
+            <div className="px-5 py-4 border-b border-border/70">
+              <h2 className="text-sm font-semibold text-foreground">
+                Plan &amp; connected tools
+              </h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Hover the info icon on any option to see details.
               </p>
-              <Link
-                href="/settings/get-paid"
-                className={cn(
-                  buttonVariants({ variant: 'brand', size: 'sm' }),
-                  'w-full font-bold text-xs gap-1.5 shadow-hard-orange'
-                )}
-              >
-                <span>Manage Public Page</span>
-                <ArrowRight className="size-3.5" />
-              </Link>
-            </CardContent>
-          </Card>
+            </div>
 
-          {/* Official WhatsApp Business Integration Card */}
-          <Card className="border border-emerald-500/30 bg-card shadow-soft overflow-hidden">
-            <div className="h-1 bg-[#25D366]" />
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <div className="size-5 rounded-md bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
-                    <svg className="size-3.5 fill-current" viewBox="0 0 24 24">
-                      <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2M12.05 3.67C14.25 3.67 16.31 4.53 17.87 6.09C19.42 7.65 20.28 9.72 20.28 11.92C20.28 16.46 16.58 20.15 12.04 20.15C10.56 20.15 9.11 19.76 7.85 19L7.55 18.83L4.43 19.65L5.26 16.61L5.06 16.29C4.24 14.99 3.8 13.47 3.8 11.91C3.81 7.37 7.5 3.67 12.05 3.67M8.53 7.33C8.37 7.33 8.1 7.39 7.87 7.64C7.65 7.89 7 8.5 7 9.71C7 10.93 7.89 12.1 8.01 12.27C8.14 12.44 9.76 14.94 12.24 16C12.83 16.26 13.28 16.41 13.65 16.53C14.24 16.72 14.78 16.69 15.2 16.63C15.68 16.56 16.66 16.03 16.87 15.45C17.07 14.87 17.07 14.37 17.01 14.27C16.95 14.17 16.79 14.11 16.55 13.99C16.3 13.86 15.09 13.27 14.86 13.19C14.64 13.1 14.47 13.06 14.31 13.3C14.15 13.55 13.67 14.11 13.53 14.27C13.38 14.44 13.24 14.46 13 14.34C12.75 14.21 11.97 13.96 11.04 13.13C10.32 12.48 9.83 11.68 9.71 11.44C9.59 11.19 9.7 11.06 9.82 10.94C9.93 10.83 10.07 10.65 10.2 10.5C10.32 10.35 10.36 10.25 10.44 10.08C10.53 9.92 10.48 9.77 10.42 9.65C10.36 9.53 9.87 8.33 9.67 7.84C9.47 7.37 9.27 7.43 9.12 7.43C8.97 7.42 8.81 7.42 8.65 7.42C8.61 7.42 8.57 7.37 8.53 7.33Z" />
-                    </svg>
+            <div className="divide-y divide-border/70">
+              {/* 1. Subscription & Billing */}
+              <div className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-secondary/40 transition-colors">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="size-8 rounded-full bg-brand/10 text-brand-dark dark:text-brand flex items-center justify-center shrink-0">
+                    <CreditCard className="size-4" />
                   </div>
-                  WhatsApp Business
-                </CardTitle>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-500">
-                  Meta WABA
-                </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-sm font-medium text-foreground">Subscription &amp; Billing</span>
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-brand/15 text-brand-dark dark:text-brand capitalize">
+                        {profile.plan || 'Free'}
+                      </span>
+                      <HoverInfo
+                        title="Subscription & Billing"
+                        content="Manage your plan tier, Razorpay renewal cycle, and download GST tax receipts."
+                        align="right"
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground truncate">Plan, renewals &amp; GST receipts</p>
+                  </div>
+                </div>
+                <Link
+                  href="/settings/billing"
+                  aria-label="Manage Subscription & Billing"
+                  className="size-8 rounded-full hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground shrink-0 transition-colors"
+                >
+                  <ChevronRight className="size-4" />
+                </Link>
               </div>
-              <CardDescription className="text-xs text-muted-foreground">
-                Automated payment reminders from your business number
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Connect your official Meta WhatsApp Business number to automatically remind brand finance teams when milestone payments become due.
-              </p>
-              <Link
-                href="/settings/integrations/whatsapp"
-                className={cn(
-                  buttonVariants({ variant: 'outline', size: 'sm' }),
-                  'w-full font-bold text-xs gap-1.5 hover:border-emerald-500/40 text-foreground'
-                )}
-              >
-                <span>Manage WhatsApp Business</span>
-                <ArrowRight className="size-3.5" />
-              </Link>
-            </CardContent>
+
+              {/* 2. Public Get Paid Page */}
+              <div className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-secondary/40 transition-colors">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="size-8 rounded-full bg-brand/10 text-brand-dark dark:text-brand flex items-center justify-center shrink-0">
+                    <Globe className="size-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-sm font-medium text-foreground">&quot;Get Paid&quot; Public Page</span>
+                      <HoverInfo
+                        title="Public Creator Page"
+                        content="Accept incoming brand sponsorship inquiries without exposing your private email, and share your verified rate card and UPI link."
+                        align="right"
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground truncate">Portfolio, rate card &amp; UPI link</p>
+                  </div>
+                </div>
+                <Link
+                  href="/settings/get-paid"
+                  aria-label="Manage Public Page"
+                  className="size-8 rounded-full hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground shrink-0 transition-colors"
+                >
+                  <ChevronRight className="size-4" />
+                </Link>
+              </div>
+
+              {/* 3. WhatsApp Business */}
+              <div className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-secondary/40 transition-colors">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="size-8 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <MessageSquare className="size-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-sm font-medium text-foreground">WhatsApp Business</span>
+                      <HoverInfo
+                        title="Meta WhatsApp Business"
+                        content="Connect your official Meta WhatsApp Business number to automatically remind brand finance teams when milestone payments become due."
+                        align="right"
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground truncate">Automated milestone reminders</p>
+                  </div>
+                </div>
+                <Link
+                  href="/settings/integrations/whatsapp"
+                  aria-label="Manage WhatsApp Business"
+                  className="size-8 rounded-full hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground shrink-0 transition-colors"
+                >
+                  <ChevronRight className="size-4" />
+                </Link>
+              </div>
+
+              {/* 4. WhatsApp Voice Assistant */}
+              <div className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-secondary/40 transition-colors">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="size-8 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <MessageSquare className="size-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-sm font-medium text-foreground">WhatsApp Voice Assistant</span>
+                      <HoverInfo
+                        title="Voice Deal Logging"
+                        content="Forward brand audio messages or speak a quick voice note in English, Hindi, or Hinglish to log draft deals automatically."
+                        align="right"
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground truncate">Log deals via voice notes</p>
+                  </div>
+                </div>
+                <Link
+                  href="/settings/whatsapp"
+                  aria-label="Configure WhatsApp Voice Assistant"
+                  className="size-8 rounded-full hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground shrink-0 transition-colors"
+                >
+                  <ChevronRight className="size-4" />
+                </Link>
+              </div>
+            </div>
           </Card>
 
-          {/* WhatsApp Assistant Card */}
-          <Card className="border-border bg-card shadow-soft">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
-                <MessageSquare className="size-4 text-emerald-600" />
-                WhatsApp Voice Assistant
-              </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground">
-                Log deals hands-free by speaking into WhatsApp
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Forward brand audio messages or speak a quick voice note in English, Hindi, or Hinglish to automatically log draft deals.
-              </p>
-              <Link
-                href="/settings/whatsapp"
-                className={cn(
-                  buttonVariants({ variant: 'outline', size: 'sm' }),
-                  'w-full font-semibold text-xs gap-1.5 hover:border-emerald-600/40'
-                )}
-              >
-                <span>Configure WhatsApp</span>
-                <ArrowRight className="size-3.5" />
-              </Link>
-            </CardContent>
-          </Card>
-
-          {/* Account Security Card */}
-          <Card className="border-border shadow-xs">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <ShieldCheck className="size-4 text-emerald-600" />
-                Data Protection & RLS Isolation
-              </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground">
-                Enterprise security standards
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3 text-xs text-muted-foreground leading-relaxed">
-              <div className="p-3 rounded-lg bg-secondary/60 border border-border space-y-1">
-                <div className="flex items-center gap-1.5 font-semibold text-foreground">
-                  <Database className="size-3 text-muted-foreground" />
-                  <span>Row-Level Security Active</span>
-                </div>
-                <p className="text-[11px] text-muted-foreground">
-                  Your deals, invoices, PAN, bank coordinates, and contacts are isolated to your authenticated account ID (<span className="font-mono">{user.id.slice(0, 8)}...</span>).
-                </p>
+          {/* Compact Account Security Card */}
+          <Card variant="neo" className="overflow-visible p-5 space-y-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
+                <span>Account protection</span>
               </div>
-
-              <div className="p-3 rounded-lg bg-secondary/60 border border-border space-y-1">
-                <div className="flex items-center gap-1.5 font-semibold text-foreground">
-                  <KeyRound className="size-3 text-muted-foreground" />
-                  <span>Authenticated Account</span>
-                </div>
-                <p className="text-[11px] text-muted-foreground font-mono">
-                  {user.email}
-                </p>
-              </div>
-
-              <div className="pt-2 text-[11px] text-muted-foreground">
-                Plan tier: <strong className="text-foreground uppercase font-mono">{profile.plan} Plan</strong>
-              </div>
-            </CardContent>
+              <HoverInfo
+                title="Row-Level Security Active"
+                content={`Your deals, invoices, PAN, bank coordinates, and contacts are isolated to your authenticated account (${user.email}) with ID ${user.id.slice(0, 8)}...`}
+                align="right"
+              />
+            </div>
+            <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+              <Database className="size-3.5 shrink-0" />
+              <span>Row-level isolation &amp; encrypted credentials active</span>
+            </p>
           </Card>
         </div>
       </div>
