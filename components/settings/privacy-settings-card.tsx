@@ -1,5 +1,7 @@
 'use client';
 
+import { HoverInfo } from '@/components/ui/hover-info';
+
 import * as React from 'react';
 import { useState } from 'react';
 import Link from 'next/link';
@@ -102,11 +104,16 @@ export function PrivacySettingsCard() {
   };
 
   return (
-    <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
+    <Card variant="neo" className="overflow-visible">
       <CardHeader>
         <CardTitle className="text-base font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
           <ShieldCheck className="size-4 text-emerald-600" />
           Data Rights & Privacy Management
+          <HoverInfo
+            title="DPDP Act Compliance"
+            content="Manage your personal data archive, export a machine-readable JSON copy, or request permanent account closure under Indian DPDP guidelines."
+            align="right"
+          />
         </CardTitle>
         <CardDescription className="text-xs text-zinc-500">
           Exercise your statutory data portability and erasure rights under India&apos;s Digital Personal Data Protection (DPDP) Act 2023.
@@ -115,7 +122,7 @@ export function PrivacySettingsCard() {
 
       <CardContent className="space-y-6">
         {/* Banner linking to full Privacy Center */}
-        <div className="p-4 rounded-xl bg-brand-tint border-2 border-brand/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-brand-dark">
+        <div className="p-4 rounded-xl rounded-2xl border border-border/80 bg-secondary/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-brand-dark">
           <div className="space-y-0.5">
             <span className="font-bold text-xs">Looking for granular consent controls or statutory rights?</span>
             <p className="text-[11px] text-brand-dark/80">Manage unbundled consents, nominate a representative, submit grievance tickets, or download CSV data archives.</p>
@@ -147,6 +154,11 @@ export function PrivacySettingsCard() {
             <div className="flex items-center gap-2 font-semibold text-xs text-zinc-900 dark:text-zinc-100">
               <FileJson className="size-3.5 text-zinc-500" />
               <span>Right to Data Portability (JSON Archive)</span>
+              <HoverInfo
+                title="JSON Data Export"
+                content="Downloads your profile, brands, deals, invoices, and audit logs as a portable JSON file."
+                align="left"
+              />
             </div>
             <p className="text-[11px] text-zinc-500 max-w-md leading-relaxed">
               Download an unencrypted, complete copy of all your creator data including profile, brand deals, milestones, tax invoices, payment records, and compliance audit logs.
@@ -180,6 +192,11 @@ export function PrivacySettingsCard() {
             <div className="flex items-center gap-2 font-semibold text-xs text-red-900 dark:text-red-300">
               <UserX className="size-3.5 text-red-600 dark:text-red-400" />
               <span>Right to Erasure & Account Closure</span>
+              <HoverInfo
+                title="Account Closure & Tax Retention"
+                content="Closes your workspace and scrubs personal profile data while preserving statutory tax and invoice records required under Section 44AA."
+                align="left"
+              />
             </div>
             <p className="text-[11px] text-zinc-600 dark:text-zinc-400 max-w-md leading-relaxed">
               Permanently delete active brand contacts, reminders, and payment coordinates. Tax invoices and receipts are archived in compliance with Section 44AA of the Indian Income-tax Act.

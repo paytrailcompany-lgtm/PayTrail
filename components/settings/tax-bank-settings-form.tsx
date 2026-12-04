@@ -1,5 +1,7 @@
 'use client';
 
+import { HoverInfo } from '@/components/ui/hover-info';
+
 import * as React from 'react';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -195,14 +197,21 @@ export function TaxBankSettingsForm({ initialData }: TaxBankSettingsFormProps) {
   };
 
   return (
-    <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
+    <Card variant="neo" className="overflow-visible">
       <CardHeader>
-        <CardTitle className="text-base font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-          <FileCheck className="size-4 text-zinc-500" />
-          Tax Identification & Settlement Coordinates
-        </CardTitle>
-        <CardDescription className="text-xs text-zinc-500">
-          Indian tax credentials for TDS compliance and direct banking coordinates for invoice remittance.
+        <div className="flex items-center justify-between gap-2">
+          <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+            <FileCheck className="size-4 text-muted-foreground" />
+            Tax Identification & Settlement Coordinates
+          </CardTitle>
+          <HoverInfo
+            title="Tax & Settlement Security"
+            content="PAN and bank account numbers are encrypted at rest with AES-256-GCM. Used for TDS compliance (Sec 194J/194C) and invoice remittance."
+            align="right"
+          />
+        </div>
+        <CardDescription className="text-xs text-muted-foreground">
+          Tax credentials for TDS compliance and banking coordinates for payouts.
         </CardDescription>
       </CardHeader>
 
@@ -299,7 +308,11 @@ export function TaxBankSettingsForm({ initialData }: TaxBankSettingsFormProps) {
                 </div>
                 {fieldErrors.pan && <p className="text-[11px] text-red-500">{fieldErrors.pan[0]}</p>}
                 <span className="text-[11px] text-zinc-400 block">
-                  Encrypted at rest with AES-256-GCM. Used for TDS compliance under Sec 194J/194C.
+                  <HoverInfo
+                title="PAN Encryption & TDS"
+                content="Encrypted at rest with AES-256-GCM. Used for TDS compliance under Sec 194J/194C."
+                align="left"
+              />
                 </span>
               </div>
 
@@ -367,7 +380,11 @@ export function TaxBankSettingsForm({ initialData }: TaxBankSettingsFormProps) {
               />
               {fieldErrors.upiId && <p className="text-[11px] text-red-500">{fieldErrors.upiId[0]}</p>}
               <span className="text-[11px] text-zinc-400 block">
-                Generates instant scannable payment QR code directly on all tax invoices.
+                <HoverInfo
+                title="Instant UPI QR"
+                content="Generates an instant scannable payment QR code directly on all tax invoices."
+                align="left"
+              />
               </span>
             </div>
           </div>
@@ -424,7 +441,11 @@ export function TaxBankSettingsForm({ initialData }: TaxBankSettingsFormProps) {
                   <p className="text-[11px] text-red-500">{fieldErrors.accountNumber[0]}</p>
                 )}
                 <span className="text-[11px] text-zinc-400 block">
-                  Encrypted at rest with AES-256-GCM. Unmasked access is logged.
+                  <HoverInfo
+                title="Account Number Encryption"
+                content="Encrypted at rest with AES-256-GCM. Unmasked access is logged."
+                align="left"
+              />
                 </span>
               </div>
 
@@ -531,7 +552,7 @@ export function TaxBankSettingsForm({ initialData }: TaxBankSettingsFormProps) {
               type="button"
               size="sm"
               disabled={isSubmitting}
-              className="w-full sm:w-auto min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-semibold bg-[#FF5A1F] hover:bg-[#e04810] text-white touch-manipulation"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-8 text-sm sm:text-xs font-semibold bg-[#FF5A1F] hover:bg-[#e04810] text-[#0A0A0A] font-semibold touch-manipulation"
               onClick={async () => {
                 setIsConfirmDialogOpen(false);
                 await executeSave();

@@ -1,5 +1,7 @@
 'use client';
 
+import { HoverInfo } from '@/components/ui/hover-info';
+
 import * as React from 'react';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -84,13 +86,18 @@ export function ReminderRulesForm({ initialSteps }: ReminderRulesFormProps) {
   };
 
   return (
-    <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
+    <Card variant="neo" className="overflow-visible">
       <CardHeader>
         <div className="flex items-center justify-between">
           <div className="space-y-1">
             <CardTitle className="text-base font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
               <Bell className="size-4 text-zinc-500" />
               Automated Follow-up Schedule & Engine Cadence
+              <HoverInfo
+                title="Automated Follow-up Cadence"
+                content="Configure when automated payment reminders are sent relative to each invoice due date. Disabled steps are skipped."
+                align="right"
+              />
             </CardTitle>
             <CardDescription className="text-xs text-zinc-500">
               PayTrail runs automated sweeps and dispatches polite follow-up emails directly to the sponsor&apos;s finance contact.
@@ -200,6 +207,11 @@ export function ReminderRulesForm({ initialSteps }: ReminderRulesFormProps) {
             <div className="flex items-center gap-1.5 font-semibold text-zinc-900 dark:text-zinc-100">
               <ShieldCheck className="size-3.5 text-emerald-600" />
               <span>Smart Engine Protection Rules Active</span>
+              <HoverInfo
+                title="Engine Protection Rules"
+                content="Reminders pause automatically once an invoice is marked Paid or Disputed, respect brand opt-out preferences, and never send duplicate notices for the same milestone."
+                align="left"
+              />
             </div>
             <ul className="list-disc list-inside text-[11px] text-zinc-500 space-y-0.5 pl-1">
               <li>Reminders halt instantly when a milestone is marked as paid.</li>

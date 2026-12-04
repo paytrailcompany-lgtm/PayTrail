@@ -1,5 +1,7 @@
 'use client';
 
+import { HoverInfo } from '@/components/ui/hover-info';
+
 import * as React from 'react';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -74,14 +76,21 @@ export function ProfileSettingsForm({ initialData }: ProfileSettingsFormProps) {
   };
 
   return (
-    <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
+    <Card variant="neo" className="overflow-visible">
       <CardHeader>
-        <CardTitle className="text-base font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-          <User className="size-4 text-zinc-500" />
-          Creator Identity & Business Details
-        </CardTitle>
-        <CardDescription className="text-xs text-zinc-500">
-          Your public handle, registered business name, and legal billing address for invoices.
+        <div className="flex items-center justify-between gap-2">
+          <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+            <User className="size-4 text-muted-foreground" />
+            Creator Identity & Business Details
+          </CardTitle>
+          <HoverInfo
+            title="Creator Identity & Billing Profile"
+            content="Your public handle, registered business name, and legal billing address appear on generated invoices and tax documents."
+            align="right"
+          />
+        </div>
+        <CardDescription className="text-xs text-muted-foreground">
+          Public handle, business name, and billing address for invoices.
         </CardDescription>
       </CardHeader>
 
@@ -162,9 +171,11 @@ export function ProfileSettingsForm({ initialData }: ProfileSettingsFormProps) {
               {fieldErrors.businessName && (
                 <p className="text-[11px] text-red-500">{fieldErrors.businessName[0]}</p>
               )}
-              <span className="text-[11px] text-zinc-400 block">
-                Printed prominently as the service provider on all invoices.
-              </span>
+              <HoverInfo
+                title="Business / Trade Name"
+                content="Printed prominently as the service provider on all invoices."
+                align="left"
+              />
             </div>
 
             {/* Timezone */}
@@ -206,9 +217,11 @@ export function ProfileSettingsForm({ initialData }: ProfileSettingsFormProps) {
             {fieldErrors.address && (
               <p className="text-[11px] text-red-500">{fieldErrors.address[0]}</p>
             )}
-            <span className="text-[11px] text-zinc-400 block">
-              Required for tax invoices and SAC code compliance.
-            </span>
+            <HoverInfo
+              title="Registered Billing Address"
+              content="Required for tax invoices and SAC code compliance."
+              align="left"
+            />
           </div>
         </CardContent>
 
