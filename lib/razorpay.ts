@@ -1,5 +1,6 @@
 import 'server-only';
-import crypto from 'crypto';
+import crypto from 'node:crypto';
+import Razorpay from 'razorpay';
 import { NormalizedPlanId, BillingCycle } from '@/lib/plans';
 import { logger } from '@/lib/logger';
 
@@ -7,44 +8,110 @@ export interface CreateSubscriptionResult {
   subscriptionId: string;
   planId: string;
   status: string;
-  isMock?: boolean;
+  shortUrl?: string;
+}
+
+export interface CreateOrderResult {
+  orderId: string;
+  amountPaise: number;
+  currency: string;
+  receipt: string;
+  status: string;
+}
+
+const PLACEHOLDER_MARKERS = ['placeholder', 'your_', 'plan_your_'];
+
+function isUnconfiguredValue(val: string | undefined): boolean {
+  if (!val || !val.trim()) return true;
+  const lower = val.trim().toLowerCase();
+  return PLACEHOLDER_MARKERS.some((marker) => lower.includes(marker));
+}
+
+/**
+ * Returns the public Razorpay Key ID (safe for browser Checkout initialization).
+ * Never returns RAZORPAY_KEY_SECRET.
+ */
+export function getRazorpayPublicKeyId(): string {
+  const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || process.env.RAZORPAY_KEY_ID;
+  if (isUnconfiguredValue(keyId) || !keyId!.startsWith('rzp_')) {
+    throw new Error('Razorpay public key ID is not configured.');
+  }
+  return keyId!.trim();
+}
+
+/**
+ * Initializes and returns an authenticated server-side Razorpay SDK instance.
+ */
+export function getRazorpayClient(): Razorpay {
+  const keyId = process.env.RAZORPAY_KEY_ID;
+  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+
+  if (isUnconfiguredValue(keyId) || isUnconfiguredValue(keySecret)) {
+    throw new Error('Razorpay server credentials (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET) are not configured.');
+  }
+
+  return new Razorpay({
+    key_id: keyId!.trim(),
+    key_secret: keySecret!.trim(),
+  });
 }
 
 /**
  * Resolves the configured Razorpay Plan ID from environment variables.
+ * Rejects missing or placeholder values so fake Plan IDs are never used.
  */
 export function getRazorpayPlanId(plan: NormalizedPlanId, billing: BillingCycle): string {
+  if (plan === 'free') {
+    throw new Error('Free plan does not have a Razorpay Plan ID.');
+  }
   const envKey = `RAZORPAY_PLAN_${plan.toUpperCase()}_${billing.toUpperCase()}`;
   const envVal = process.env[envKey];
 
-  if (envVal && !envVal.includes('placeholder')) {
-    return envVal;
+  if (!isUnconfiguredValue(envVal) && envVal!.trim().startsWith('plan_')) {
+    return envVal!.trim();
   }
 
-  // Graceful fallback for local test harness / staging
-  return `plan_test_${plan}_${billing}`;
-}
-
-function getRazorpayAuthHeader(): string {
-  const keyId = process.env.RAZORPAY_KEY_ID || '';
-  const keySecret = process.env.RAZORPAY_KEY_SECRET || '';
-  return 'Basic ' + Buffer.from(`${keyId}:${keySecret}`).toString('base64');
-}
-
-function isMockMode(): boolean {
-  const keyId = process.env.RAZORPAY_KEY_ID;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
-  return (
-    !keyId ||
-    !keySecret ||
-    keyId.includes('placeholder') ||
-    keySecret.includes('placeholder') ||
-    keyId.includes('mock')
-  );
+  throw new Error(`Missing or unconfigured Razorpay Plan ID for ${envKey}.`);
 }
 
 /**
- * Creates a recurring subscription in Razorpay (or mock in development).
+ * Creates a one-time Razorpay Order via the official SDK.
+ */
+export async function createRazorpayOrder(params: {
+  amountPaise: number;
+  currency?: string;
+  receipt: string;
+  notes?: Record<string, string>;
+}): Promise<CreateOrderResult> {
+  if (!Number.isInteger(params.amountPaise) || params.amountPaise <= 0) {
+    throw new Error('Order amount in paise must be a positive integer.');
+  }
+
+  const client = getRazorpayClient();
+  const order = await client.orders.create({
+    amount: params.amountPaise,
+    currency: params.currency || 'INR',
+    receipt: params.receipt.slice(0, 40),
+    notes: params.notes || {},
+  });
+
+  logger.info('[Razorpay] Order created', {
+    orderId: order.id,
+    amountPaise: order.amount,
+    currency: order.currency,
+  });
+
+  return {
+    orderId: order.id,
+    amountPaise: Number(order.amount),
+    currency: order.currency,
+    receipt: order.receipt || params.receipt,
+    status: order.status,
+  };
+}
+
+/**
+ * Creates a recurring subscription in Razorpay via the official SDK.
  */
 export async function createRazorpaySubscription(params: {
   plan: NormalizedPlanId;
@@ -53,26 +120,11 @@ export async function createRazorpaySubscription(params: {
   notes?: Record<string, string>;
 }): Promise<CreateSubscriptionResult> {
   const razorpayPlanId = getRazorpayPlanId(params.plan, params.billingCycle);
+  const client = getRazorpayClient();
 
-  // In local test mode without live keys, simulate subscription creation
-  if (isMockMode()) {
-    const mockSubId = `sub_test_${Date.now().toString(36)}_${crypto.randomBytes(4).toString('hex')}`;
-    logger.info('[Razorpay] Mock subscription created', {
-      mockSubId,
-      plan: params.plan,
-      billingCycle: params.billingCycle,
-    });
-    return {
-      subscriptionId: mockSubId,
-      planId: razorpayPlanId,
-      status: 'created',
-      isMock: true,
-    };
-  }
-
-  const payload = {
+  const subscription = await client.subscriptions.create({
     plan_id: razorpayPlanId,
-    total_count: params.billingCycle === 'yearly' ? 10 : 120, // 10 years or 10 years monthly
+    total_count: params.billingCycle === 'yearly' ? 10 : 120,
     quantity: 1,
     customer_notify: 1,
     notes: {
@@ -82,67 +134,96 @@ export async function createRazorpaySubscription(params: {
       billing_cycle: params.billingCycle,
       ...(params.notes || {}),
     },
-  };
-
-  const res = await fetch('https://api.razorpay.com/v1/subscriptions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: getRazorpayAuthHeader(),
-    },
-    body: JSON.stringify(payload),
   });
 
-  if (!res.ok) {
-    const errorBody = await res.text();
-    logger.error('[Razorpay] Failed to create subscription', { status: res.status, errorBody });
-    throw new Error(`Razorpay subscription creation failed (${res.status}): ${errorBody}`);
-  }
+  logger.info('[Razorpay] Subscription created', {
+    subscriptionId: subscription.id,
+    planId: subscription.plan_id,
+    status: subscription.status,
+  });
 
-  const data = await res.json();
   return {
-    subscriptionId: data.id,
-    planId: data.plan_id,
-    status: data.status,
+    subscriptionId: subscription.id,
+    planId: subscription.plan_id,
+    status: subscription.status,
+    shortUrl: subscription.short_url,
   };
 }
 
 /**
- * Cancels an active Razorpay subscription.
+ * Cancels an active Razorpay subscription via the official SDK.
  */
 export async function cancelRazorpaySubscription(
   subscriptionId: string,
   cancelAtCycleEnd = true
 ): Promise<{ success: boolean; status: string }> {
-  if (isMockMode()) {
-    logger.info('[Razorpay] Mock subscription cancelled', { subscriptionId, cancelAtCycleEnd });
-    return { success: true, status: 'cancelled' };
-  }
+  const client = getRazorpayClient();
+  const cancelled = await client.subscriptions.cancel(subscriptionId, cancelAtCycleEnd);
 
-  const res = await fetch(`https://api.razorpay.com/v1/subscriptions/${subscriptionId}/cancel`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: getRazorpayAuthHeader(),
-    },
-    body: JSON.stringify({
-      cancel_at_cycle_end: cancelAtCycleEnd ? 1 : 0,
-    }),
+  logger.info('[Razorpay] Subscription cancelled', {
+    subscriptionId,
+    cancelAtCycleEnd,
+    status: cancelled.status,
   });
 
-  if (!res.ok) {
-    const errorBody = await res.text();
-    logger.error('[Razorpay] Failed to cancel subscription', { subscriptionId, errorBody });
-    throw new Error(`Razorpay cancellation failed: ${errorBody}`);
-  }
+  return { success: true, status: cancelled.status };
+}
 
-  const data = await res.json();
-  return { success: true, status: data.status };
+/**
+ * Fetches authoritative payment details directly from Razorpay API.
+ */
+export async function fetchRazorpayPayment(paymentId: string) {
+  const client = getRazorpayClient();
+  return client.payments.fetch(paymentId);
+}
+
+/**
+ * Fetches authoritative subscription details directly from Razorpay API.
+ */
+export async function fetchRazorpaySubscription(subscriptionId: string) {
+  const client = getRazorpayClient();
+  return client.subscriptions.fetch(subscriptionId);
+}
+
+function timingSafeHexCompare(expectedHex: string, providedHex: string): boolean {
+  if (!expectedHex || !providedHex) return false;
+  const expectedBuf = Buffer.from(expectedHex, 'hex');
+  const providedBuf = Buffer.from(providedHex.trim(), 'hex');
+  if (expectedBuf.length === 0 || expectedBuf.length !== providedBuf.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(expectedBuf, providedBuf);
+}
+
+/**
+ * Verifies Razorpay one-time order checkout callback signature:
+ * HMAC-SHA256(razorpay_order_id + '|' + razorpay_payment_id, RAZORPAY_KEY_SECRET)
+ */
+export function verifyOrderPaymentSignature(params: {
+  orderId: string;
+  paymentId: string;
+  signature: string;
+}): boolean {
+  const secret = process.env.RAZORPAY_KEY_SECRET;
+  if (isUnconfiguredValue(secret)) return false;
+
+  try {
+    const payload = `${params.orderId}|${params.paymentId}`;
+    const expected = crypto
+      .createHmac('sha256', secret!.trim())
+      .update(payload)
+      .digest('hex');
+
+    return timingSafeHexCompare(expected, params.signature);
+  } catch (err) {
+    logger.error('Error verifying Razorpay order signature', err);
+    return false;
+  }
 }
 
 /**
  * Verifies Razorpay subscription checkout callback signature:
- * HMAC-SHA256(razorpay_payment_id + '|' + razorpay_subscription_id, secret)
+ * HMAC-SHA256(razorpay_payment_id + '|' + razorpay_subscription_id, RAZORPAY_KEY_SECRET)
  */
 export function verifySubscriptionPaymentSignature(params: {
   paymentId: string;
@@ -150,28 +231,16 @@ export function verifySubscriptionPaymentSignature(params: {
   signature: string;
 }): boolean {
   const secret = process.env.RAZORPAY_KEY_SECRET;
-  if (!secret) return false;
-
-  // In test/mock mode with test identifiers
-  if (isMockMode() && params.signature.startsWith('mock_sig_')) {
-    return true;
-  }
+  if (isUnconfiguredValue(secret)) return false;
 
   try {
     const payload = `${params.paymentId}|${params.subscriptionId}`;
     const expected = crypto
-      .createHmac('sha256', secret)
+      .createHmac('sha256', secret!.trim())
       .update(payload)
       .digest('hex');
 
-    const expectedBuf = Buffer.from(expected, 'hex');
-    const providedBuf = Buffer.from(params.signature, 'hex');
-
-    if (expectedBuf.length !== providedBuf.length) {
-      return false;
-    }
-
-    return crypto.timingSafeEqual(expectedBuf, providedBuf);
+    return timingSafeHexCompare(expected, params.signature);
   } catch (err) {
     logger.error('Error verifying Razorpay subscription signature', err);
     return false;

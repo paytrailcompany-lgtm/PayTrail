@@ -146,7 +146,11 @@ export async function updateSession(request: NextRequest) {
   // ----------------------------------------------------------------------------
   // 3. WEBHOOKS (Bypass session check; route handlers verify cryptographic signatures)
   // ----------------------------------------------------------------------------
-  if (path === '/api/webhooks' || path.startsWith('/api/webhooks/')) {
+  if (
+    path === '/api/webhooks' ||
+    path.startsWith('/api/webhooks/') ||
+    path === '/api/payments/webhook'
+  ) {
     return withCsp(supabaseResponse);
   }
 

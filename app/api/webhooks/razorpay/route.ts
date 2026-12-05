@@ -24,8 +24,11 @@ export const dynamic = 'force-dynamic';
 const razorpayPaymentEntitySchema = z
   .object({
     id: z.string().optional(),
+    order_id: z.string().optional(),
     amount: z.number().optional(),
     currency: z.string().optional(),
+    status: z.string().optional(),
+    method: z.string().optional(),
     email: z.string().optional(),
     contact: z.string().optional(),
     subscription_id: z.string().optional(),
@@ -37,9 +40,22 @@ const razorpayPaymentEntitySchema = z
 const razorpaySubscriptionEntitySchema = z
   .object({
     id: z.string().optional(),
+    plan_id: z.string().optional(),
+    status: z.string().optional(),
     customer_id: z.string().optional(),
     current_start: z.number().optional(),
     current_end: z.number().optional(),
+    notes: z.record(z.string(), z.string()).optional(),
+  })
+  .strict();
+
+const razorpayRefundEntitySchema = z
+  .object({
+    id: z.string().optional(),
+    payment_id: z.string().optional(),
+    amount: z.number().optional(),
+    currency: z.string().optional(),
+    status: z.string().optional(),
     notes: z.record(z.string(), z.string()).optional(),
   })
   .strict();
@@ -56,6 +72,7 @@ const razorpayWebhookPayloadSchema = z
       .object({
         payment: z.object({ entity: razorpayPaymentEntitySchema.optional() }).strict().optional(),
         subscription: z.object({ entity: razorpaySubscriptionEntitySchema.optional() }).strict().optional(),
+        refund: z.object({ entity: razorpayRefundEntitySchema.optional() }).strict().optional(),
       })
       .strict()
       .optional(),
@@ -357,11 +374,12 @@ export async function POST(request: NextRequest) {
             })
             .eq('id', userId);
 
-          // 2. Upsert subscription record
+          // 2. Upsert subscription record (onConflict: user_id supports plan upgrades/switches)
           await supabase.from('subscriptions').upsert(
             {
               user_id: userId,
               razorpay_subscription_id: subId,
+              razorpay_plan_id: subEntity.plan_id || null,
               razorpay_customer_id: subEntity.customer_id || null,
               plan: planId,
               billing_cycle: billingCycle,
@@ -369,11 +387,34 @@ export async function POST(request: NextRequest) {
               current_period_start: currentPeriodStart,
               current_period_end: currentPeriodEnd,
               cancel_at_period_end: false,
+              paused_at: null,
               latest_payment_id: paymentEntity?.id || null,
               updated_at: new Date().toISOString(),
             },
-            { onConflict: 'razorpay_subscription_id' }
+            { onConflict: 'user_id' }
           );
+
+          // 2b. Record payment in payments ledger when payment entity is present
+          if (paymentEntity?.id) {
+            await supabase.from('subscription_payments').upsert(
+              {
+                user_id: userId,
+                razorpay_payment_id: paymentEntity.id,
+                razorpay_order_id: paymentEntity.order_id || null,
+                razorpay_subscription_id: subId,
+                plan_id: planId,
+                amount_paise: Number(paymentEntity.amount) || expectedMinPaise,
+                currency: (paymentEntity.currency || 'INR').toUpperCase(),
+                payment_status: 'captured',
+                subscription_status: 'active',
+                billing_interval: billingCycle,
+                webhook_event_id: eventId,
+                paid_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+              },
+              { onConflict: 'razorpay_payment_id' }
+            );
+          }
 
           // 3. Complete pending checkout session
           await supabase
@@ -459,6 +500,48 @@ export async function POST(request: NextRequest) {
         }
       }
 
+      // --- EVENT: subscription.paused ---
+      else if (eventType === 'subscription.paused') {
+        if (userId) {
+          await supabase
+            .from('subscriptions')
+            .update({
+              status: 'paused',
+              paused_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+            })
+            .eq('razorpay_subscription_id', subId);
+
+          logger.info('[Subscription] Paused', { userId, subId });
+        }
+      }
+
+      // --- EVENT: subscription.resumed ---
+      else if (eventType === 'subscription.resumed') {
+        if (userId) {
+          await supabase
+            .from('profiles')
+            .update({
+              plan: planId,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', userId);
+
+          await supabase
+            .from('subscriptions')
+            .update({
+              status: 'active',
+              paused_at: null,
+              current_period_start: currentPeriodStart,
+              current_period_end: currentPeriodEnd,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('razorpay_subscription_id', subId);
+
+          logger.info('[Subscription] Resumed', { userId, subId });
+        }
+      }
+
       // --- EVENT: subscription.cancelled or subscription.completed ---
       else if (
         eventType === 'subscription.cancelled' ||
@@ -520,18 +603,43 @@ export async function POST(request: NextRequest) {
     }
 
     // --------------------------------------------------------------------------
-    // C. PAYMENT FAILED ALERT
+    // C. PAYMENT FAILED ALERT & LEDGER RECORDING
     // --------------------------------------------------------------------------
     if (eventType === 'payment.failed') {
       const paymentEntity = payload.payload?.payment?.entity;
       const subId = paymentEntity?.subscription_id;
+      const notesUserId =
+        typeof paymentEntity?.notes?.user_id === 'string' ? paymentEntity.notes.user_id.trim() : '';
 
       if (subId) {
         const { data: sub } = await supabase
           .from('subscriptions')
-          .select('user_id, plan')
+          .select('user_id, plan, billing_cycle, status')
           .eq('razorpay_subscription_id', subId)
           .maybeSingle();
+
+        const targetUserId = sub?.user_id || notesUserId;
+
+        if (targetUserId && paymentEntity?.id) {
+          await supabase.from('subscription_payments').upsert(
+            {
+              user_id: targetUserId,
+              razorpay_payment_id: paymentEntity.id,
+              razorpay_order_id: paymentEntity.order_id || null,
+              razorpay_subscription_id: subId,
+              plan_id: sub?.plan || null,
+              amount_paise: Number(paymentEntity.amount) || 0,
+              currency: (paymentEntity.currency || 'INR').toUpperCase(),
+              payment_status: 'failed',
+              subscription_status: sub?.status || null,
+              billing_interval: sub?.billing_cycle || null,
+              webhook_event_id: eventId,
+              error_description: paymentEntity.error_description || 'Payment rejected',
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'razorpay_payment_id' }
+          );
+        }
 
         if (sub) {
           const { data: billingProfile } = await supabase
@@ -563,6 +671,31 @@ export async function POST(request: NextRequest) {
             },
           });
         }
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // D. REFUND PROCESSED
+    // --------------------------------------------------------------------------
+    if (eventType === 'refund.processed') {
+      const refundEntity = payload.payload?.refund?.entity;
+      const paymentId = typeof refundEntity?.payment_id === 'string' ? refundEntity.payment_id.trim() : '';
+
+      if (paymentId) {
+        await supabase
+          .from('subscription_payments')
+          .update({
+            payment_status: 'refunded',
+            refunded_at: new Date().toISOString(),
+            webhook_event_id: eventId,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('razorpay_payment_id', paymentId);
+
+        logger.info('[Payment] Refund processed and recorded', {
+          paymentId,
+          refundId: refundEntity?.id,
+        });
       }
     }
 

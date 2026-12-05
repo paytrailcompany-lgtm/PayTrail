@@ -32,6 +32,8 @@ interface PaymentHistoryItem {
   billing_cycle: string;
   total_paise: number;
   status: string;
+  razorpay_payment_id?: string | null;
+  error_description?: string | null;
   created_at: string;
 }
 
@@ -43,6 +45,7 @@ interface BillingManagementCardProps {
     plan: NormalizedPlanId;
     billingCycle: BillingCycle;
     status: string;
+    currentPeriodStart?: string | null;
     currentPeriodEnd: string | null;
     cancelAtPeriodEnd: boolean;
   } | null;
@@ -73,6 +76,14 @@ export function BillingManagementCard({
   const planConfig = PRICING_PLANS[planId];
   const isPaidPlan = planId !== 'free';
 
+  const formattedStart = subscription?.currentPeriodStart
+    ? new Date(subscription.currentPeriodStart).toLocaleDateString('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      })
+    : null;
+
   const formattedRenewal = subscription?.currentPeriodEnd
     ? new Date(subscription.currentPeriodEnd).toLocaleDateString('en-IN', {
         day: 'numeric',
@@ -80,6 +91,11 @@ export function BillingManagementCard({
         year: 'numeric',
       })
     : null;
+
+  const hasPaymentIssue =
+    subscription?.status === 'halted' ||
+    subscription?.status === 'pending' ||
+    paymentHistory[0]?.status === 'failed';
 
   const handleCancelSubscription = () => {
     setErrorMsg(null);
@@ -163,8 +179,18 @@ export function BillingManagementCard({
             </Alert>
           )}
 
+          {hasPaymentIssue && (
+            <Alert variant="destructive" className="border-2 border-destructive">
+              <AlertTriangle className="size-4" />
+              <AlertTitle className="text-xs font-bold font-mono">Payment Action Required</AlertTitle>
+              <AlertDescription className="text-xs">
+                Your latest subscription charge failed or is pending authorization. Update your payment method to avoid service interruption.
+              </AlertDescription>
+            </Alert>
+          )}
+
           {/* Details Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="p-3.5 rounded-xl border border-border bg-secondary/30 space-y-1">
               <span className="text-[10px] font-mono uppercase font-bold text-muted-foreground">
                 Pricing Rate
@@ -175,6 +201,15 @@ export function BillingManagementCard({
                     ? planConfig.priceYearlyFormatted + '/yr'
                     : planConfig.priceMonthlyFormatted + '/mo'
                   : '₹0 forever'}
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-xl border border-border bg-secondary/30 space-y-1">
+              <span className="text-[10px] font-mono uppercase font-bold text-muted-foreground">
+                Started On
+              </span>
+              <p className="font-mono text-sm font-bold text-foreground">
+                {formattedStart || 'N/A'}
               </p>
             </div>
 
@@ -334,8 +369,12 @@ export function BillingManagementCard({
                         <span
                           className={cn(
                             'px-2 py-0.5 rounded text-[10px] font-bold uppercase',
-                            item.status === 'completed'
+                            item.status === 'completed' || item.status === 'captured'
                               ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                              : item.status === 'failed'
+                              ? 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
+                              : item.status === 'refunded'
+                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
                               : 'bg-muted text-muted-foreground'
                           )}
                         >

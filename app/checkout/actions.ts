@@ -15,6 +15,8 @@ import {
 } from '@/lib/plans';
 import {
   createRazorpaySubscription,
+  fetchRazorpayPayment,
+  getRazorpayPublicKeyId,
   verifySubscriptionPaymentSignature,
 } from '@/lib/razorpay';
 import {
@@ -176,10 +178,7 @@ export async function initiateCheckoutAction(
       return { error: 'Could not initialize payment session. Please retry.' };
     }
 
-    const keyId =
-      process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ||
-      process.env.RAZORPAY_KEY_ID ||
-      'rzp_test_mock_paytrail';
+    const keyId = getRazorpayPublicKeyId();
 
     return {
       success: true,
@@ -245,16 +244,63 @@ export async function verifyCheckoutPaymentAction(params: {
     return { success: false, error: 'Signature verification failed' };
   }
 
+  // Verify payment details directly with Razorpay API before recording
+  let paymentStatus: 'authorized' | 'captured' = 'captured';
+  let paymentAmountPaise: number | null = null;
+  let paymentOrderId: string | null = null;
+  try {
+    const payment = await fetchRazorpayPayment(validParams.paymentId);
+    if (payment.currency && String(payment.currency).toUpperCase() !== 'INR') {
+      return { success: false, error: 'Unsupported payment currency' };
+    }
+    if (payment.status !== 'captured' && payment.status !== 'authorized') {
+      return { success: false, error: `Payment not completed (status: ${payment.status})` };
+    }
+    paymentStatus = payment.status === 'authorized' ? 'authorized' : 'captured';
+    paymentAmountPaise = Number(payment.amount) || null;
+    paymentOrderId = payment.order_id || null;
+  } catch (err) {
+    logger.error('Failed to verify payment with Razorpay API', err, {
+      userId: user.id,
+      paymentId: validParams.paymentId,
+    });
+    return { success: false, error: 'Unable to verify payment status with Razorpay' };
+  }
+
   // Update pending_checkout with payment reference for confirmation screen
   const serviceSupabase = createServiceClient();
-  await serviceSupabase
+  const { data: pendingRow } = await serviceSupabase
     .from('pending_checkout')
     .update({
       status: 'completed',
+      razorpay_payment_id: validParams.paymentId,
+      razorpay_order_id: paymentOrderId,
       updated_at: new Date().toISOString(),
     })
     .eq('subscription_id', validParams.subscriptionId)
-    .eq('user_id', user.id);
+    .eq('user_id', user.id)
+    .select('plan, billing_cycle, total_paise')
+    .maybeSingle();
+
+  // Upsert subscription payment ledger record (idempotent on razorpay_payment_id)
+  if (pendingRow) {
+    await serviceSupabase.from('subscription_payments').upsert(
+      {
+        user_id: user.id,
+        razorpay_payment_id: validParams.paymentId,
+        razorpay_order_id: paymentOrderId,
+        razorpay_subscription_id: validParams.subscriptionId,
+        plan_id: pendingRow.plan,
+        amount_paise: paymentAmountPaise ?? pendingRow.total_paise,
+        currency: 'INR',
+        payment_status: paymentStatus,
+        billing_interval: pendingRow.billing_cycle,
+        paid_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'razorpay_payment_id' }
+    );
+  }
 
   return { success: true };
 }

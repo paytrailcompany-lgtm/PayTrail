@@ -159,10 +159,8 @@ export function CheckoutForm({
         return;
       }
 
-      const isGatewayOnboarding = res.subscriptionId.startsWith('sub_test_') && !window.Razorpay;
-
-      if (isGatewayOnboarding) {
-        setGatewayActivation({ subscriptionId: res.subscriptionId });
+      if (!window.Razorpay) {
+        setGeneralError('Razorpay Checkout failed to load. Please refresh the page and try again.');
         return;
       }
 
@@ -206,6 +204,12 @@ export function CheckoutForm({
 
       try {
         const rzp = new window.Razorpay(options);
+        rzp.on('payment.failed', (failure: unknown) => {
+          const errObj = failure as { error?: { description?: string } };
+          setGeneralError(
+            errObj?.error?.description || 'Payment failed. Please try again with another payment method.'
+          );
+        });
         rzp.open();
       } catch (err: unknown) {
         setGeneralError(`Payment checkout could not open: ${err instanceof Error ? err.message : 'Unknown error'}`);
