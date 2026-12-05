@@ -180,6 +180,7 @@ export async function updateSession(request: NextRequest) {
     cleanPath === '/privacy' ||
     cleanPath === '/contact' ||
     cleanPath === '/api/contact' ||
+    cleanPath === '/api/health' ||
     cleanPath === '/refund-cancellation' ||
     cleanPath === '/design-system' ||
     cleanPath === '/offline';

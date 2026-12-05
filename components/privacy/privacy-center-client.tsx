@@ -127,7 +127,9 @@ export function PrivacyCenterClient({
   const [grvName, setGrvName] = React.useState('');
   const [grvEmail, setGrvEmail] = React.useState('');
   const [grvSubject, setGrvSubject] = React.useState('');
-  const [grvCategory, setGrvCategory] = React.useState<any>('general_privacy');
+  const [grvCategory, setGrvCategory] = React.useState<
+    'erasure' | 'data_access' | 'data_correction' | 'unauthorized_processing' | 'consent_issue' | 'general_privacy'
+  >('general_privacy');
   const [grvDescription, setGrvDescription] = React.useState('');
   const [isSubmittingGrv, setIsSubmittingGrv] = React.useState(false);
   const [grvFeedback, setGrvFeedback] = React.useState<string | null>(null);
@@ -210,7 +212,7 @@ export function PrivacyCenterClient({
         setActiveDeletion({
           status: 'scheduled',
           grace_period_days: 14,
-          scheduled_purge_at: (res.data as any).scheduledPurgeAt,
+          scheduled_purge_at: (res.data as { scheduledPurgeAt?: string }).scheduledPurgeAt || '',
         });
         setIsScheduleDialogOpen(false);
       } else {
@@ -733,7 +735,7 @@ export function PrivacyCenterClient({
                 </div>
                 <select
                   value={grvCategory}
-                  onChange={(e) => setGrvCategory(e.target.value)}
+                  onChange={(e) => setGrvCategory(e.target.value as typeof grvCategory)}
                   className="rounded-md border border-input bg-transparent px-2 text-xs focus:outline-hidden"
                 >
                   <option value="general_privacy">General Privacy</option>

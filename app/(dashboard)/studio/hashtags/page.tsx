@@ -40,7 +40,7 @@ export default async function HashtagGeneratorPage() {
 
         <UpgradeGateCard
           toolTitle="AI Hashtag Generator"
-          toolDescription="The Hashtag Generator is included with PayTrail Basic (20/mo) and Pro (150/mo) tiers."
+          toolDescription="The Hashtag Generator is included with PayTrail Basic (10/mo) and Pro (150/mo) tiers."
           requiredPlan="basic"
           benefits={[
             'Balanced broad (reach), mid-tier (community), and niche (high-intent) sets',

@@ -7,8 +7,26 @@
  */
 
 import { redactSensitiveData } from '@/lib/logger';
-import { hashIpForAudit } from '@/lib/dpdp/hashing';
 import type { Breadcrumb, ErrorEvent, EventHint, init } from '@sentry/nextjs';
+
+function safeHashIpForTelemetry(ip: string): string {
+  if (typeof window !== 'undefined' || typeof process === 'undefined') {
+    return '[REDACTED_IP]';
+  }
+  const getBuiltin = (process as unknown as { getBuiltinModule?: (id: string) => typeof import('node:crypto') | undefined }).getBuiltinModule;
+  const nodeCrypto = typeof getBuiltin === 'function' ? getBuiltin('node:crypto') : undefined;
+  if (!nodeCrypto) {
+    return '[REDACTED_IP]';
+  }
+  const cleanIp = ip.split(',')[0].trim();
+  if (!cleanIp || cleanIp === 'unknown') return 'ip_unknown';
+  const salt =
+    process.env['DPDP_IP_SALT']?.trim() ||
+    process.env['ADMIN_SECRET']?.trim() ||
+    process.env['ENCRYPTION_KEY']?.trim() ||
+    'paytrail_dpdp_privacy_ip_salt_2026_secured';
+  return nodeCrypto.createHmac('sha256', salt).update(`dpdp_audit:${cleanIp}`).digest('hex');
+}
 
 export type SentryStreamedSpan = Parameters<
   NonNullable<Parameters<typeof init>[0]['beforeSendSpan']>
@@ -214,7 +232,7 @@ export function scrubSentryEvent(event: ErrorEvent, _hint?: EventHint): ErrorEve
       for (const [key, val] of Object.entries(extraObj)) {
         const lowerKey = key.toLowerCase();
         if ((lowerKey === 'ip' || lowerKey === 'ip_address' || lowerKey === 'client_ip') && typeof val === 'string') {
-          extraObj[`${lowerKey}_hash`] = hashIpForAudit(val);
+          extraObj[`${lowerKey}_hash`] = safeHashIpForTelemetry(val);
           delete extraObj[key];
         }
       }

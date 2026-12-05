@@ -57,7 +57,7 @@ export function ProductPreviewSection() {
                 />
               </div>
               <span className="font-mono text-xs text-foreground/80 truncate max-w-[130px] sm:max-w-none">
-                https://app.paytrail.com/dashboard
+                https://www.paytrail.online/dashboard
               </span>
             </div>
 

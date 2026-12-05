@@ -433,7 +433,7 @@ export async function POST(request: NextRequest) {
             .maybeSingle();
 
           const customerEmail =
-            billingProfile?.email || paymentEntity?.email || 'customer@paytrail.in';
+            billingProfile?.email || paymentEntity?.email || 'billing@paytrail.online';
           const customerName = billingProfile?.full_name || 'Creator';
           const amountPaise =
             paymentEntity?.amount ||

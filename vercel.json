@@ -9,6 +9,10 @@
       "schedule": "0 4 * * *"
     },
     {
+      "path": "/api/cron/dpdp-erasure",
+      "schedule": "30 4 * * *"
+    },
+    {
       "path": "/api/cron/whatsapp-health",
       "schedule": "0 5 * * *"
     }
