@@ -40,7 +40,7 @@ export default async function CaptionGeneratorPage() {
 
         <UpgradeGateCard
           toolTitle="AI Caption Generator"
-          toolDescription="The Caption Generator is included with PayTrail Basic (30/mo) and Pro (200/mo) tiers."
+          toolDescription="The Caption Generator is included with PayTrail Basic (15/mo) and Pro (200/mo) tiers."
           requiredPlan="basic"
           benefits={[
             'Generate 3 distinct creative variations per prompt (Hook, Story, Direct)',

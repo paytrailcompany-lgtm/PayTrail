@@ -87,9 +87,6 @@ export function CheckoutForm({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [isRazorpayReady, setIsRazorpayReady] = useState(false);
-  const [gatewayActivation, setGatewayActivation] = useState<{
-    subscriptionId: string;
-  } | null>(null);
 
   // Load Razorpay Checkout Script
   useEffect(() => {
@@ -159,10 +156,8 @@ export function CheckoutForm({
         return;
       }
 
-      const isGatewayOnboarding = res.subscriptionId.startsWith('sub_test_') && !window.Razorpay;
-
-      if (isGatewayOnboarding) {
-        setGatewayActivation({ subscriptionId: res.subscriptionId });
+      if (!window.Razorpay) {
+        setGeneralError('Razorpay Checkout failed to load. Please refresh the page and try again.');
         return;
       }
 
@@ -206,6 +201,12 @@ export function CheckoutForm({
 
       try {
         const rzp = new window.Razorpay(options);
+        rzp.on('payment.failed', (failure: unknown) => {
+          const errObj = failure as { error?: { description?: string } };
+          setGeneralError(
+            errObj?.error?.description || 'Payment failed. Please try again with another payment method.'
+          );
+        });
         rzp.open();
       } catch (err: unknown) {
         setGeneralError(`Payment checkout could not open: ${err instanceof Error ? err.message : 'Unknown error'}`);
@@ -493,31 +494,6 @@ export function CheckoutForm({
                   No payment details are collected here. Razorpay aggregates UPI, Cards, and NetBanking on their secure RBI-authorized payment screen.
                 </span>
               </div>
-
-              {/* Coming Soon: Gateway Activation Notice */}
-              {gatewayActivation && (
-                <div className="p-4 rounded-xl border-2 border-foreground bg-card text-foreground space-y-3 shadow-hard">
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="bg-brand text-brand-foreground font-mono text-[10px] font-bold uppercase tracking-wider">
-                      Coming soon
-                    </Badge>
-                    <span className="font-display font-bold text-xs text-foreground">
-                      Direct Gateway Checkout Activation
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    Automated Razorpay recurring checkout for {plan.name} ({billingCycle}) is currently in final aggregator onboarding compliance.
-                  </p>
-                  <div className="text-[11px] font-mono bg-muted/60 p-2.5 rounded-lg border border-border">
-                    <span className="text-muted-foreground">Checkout Registration ID:</span>{' '}
-                    <code className="font-bold text-foreground">{gatewayActivation.subscriptionId}</code>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    To activate your Pro tier access immediately or settle via direct invoice, please reach out to our desk:{' '}
-                    <SupportEmailLink variant="minimal" showIcon={false} />.
-                  </p>
-                </div>
-              )}
 
               {/* Action Buttons */}
               <div className="pt-2">

@@ -19,7 +19,10 @@ export default async function PrivacyCenterPage() {
   }
 
   const overview = await getPrivacyCenterOverviewAction();
-  const data = overview.success && overview.data ? overview.data : ({} as any);
+  const data =
+    overview.success && overview.data
+      ? overview.data
+      : ({} as NonNullable<typeof overview.data>);
 
   return (
     <div className="flex-1 space-y-6 p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto">

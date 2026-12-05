@@ -17,7 +17,7 @@ export interface FullScreenLoaderProps {
 }
 
 export function FullScreenLoader({
-  message = 'Initializing PayTrail...',
+  message = 'Loading...',
   subMessage,
   timeoutMs = 4500,
   onTimeout,

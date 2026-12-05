@@ -38,12 +38,43 @@ export default async function BillingSettingsPage() {
     .limit(1)
     .maybeSingle();
 
-  // 3. Fetch payment history from pending_checkout ledger
-  const { data: historyData } = await supabase
-    .from('pending_checkout')
-    .select('id, plan, billing_cycle, total_paise, status, created_at')
+  // 3. Fetch authoritative payment history from subscription_payments ledger (fallback to pending_checkout)
+  const { data: paymentsData } = await supabase
+    .from('subscription_payments')
+    .select('id, razorpay_payment_id, plan_id, billing_interval, amount_paise, payment_status, error_description, paid_at, created_at')
     .eq('user_id', user.id)
     .order('created_at', { ascending: false });
+
+  const { data: checkoutFallback } = !paymentsData || paymentsData.length === 0
+    ? await supabase
+        .from('pending_checkout')
+        .select('id, razorpay_payment_id, plan, billing_cycle, total_paise, status, created_at')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+    : { data: [] };
+
+  const historyData =
+    paymentsData && paymentsData.length > 0
+      ? paymentsData.map((p) => ({
+          id: p.id,
+          plan: p.plan_id || 'basic',
+          billing_cycle: p.billing_interval || 'monthly',
+          total_paise: p.amount_paise,
+          status: p.payment_status,
+          razorpay_payment_id: p.razorpay_payment_id,
+          error_description: p.error_description,
+          created_at: p.paid_at || p.created_at,
+        }))
+      : (checkoutFallback || []).map((c) => ({
+          id: c.id,
+          plan: c.plan,
+          billing_cycle: c.billing_cycle,
+          total_paise: c.total_paise,
+          status: c.status,
+          razorpay_payment_id: c.razorpay_payment_id,
+          error_description: null,
+          created_at: c.created_at,
+        }));
 
   // 4. Fetch billing profile
   const { data: billingData } = await supabase
@@ -61,6 +92,7 @@ export default async function BillingSettingsPage() {
         plan: subData.plan as NormalizedPlanId,
         billingCycle: subData.billing_cycle as BillingCycle,
         status: subData.status,
+        currentPeriodStart: subData.current_period_start,
         currentPeriodEnd: subData.current_period_end,
         cancelAtPeriodEnd: subData.cancel_at_period_end,
       }

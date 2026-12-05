@@ -19,23 +19,22 @@ export function GoogleConsentModal({
   const [termsAccepted, setTermsAccepted] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    if (!isOpen) {
-      setIsAdult(false);
-      setTermsAccepted(false);
-      setError(null);
-    }
-  }, [isOpen]);
+  const handleClose = React.useCallback(() => {
+    setIsAdult(false);
+    setTermsAccepted(false);
+    setError(null);
+    onClose();
+  }, [onClose]);
 
   // Close on Escape
   React.useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') handleClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, handleClose]);
 
   if (!isOpen) return null;
 
@@ -61,7 +60,7 @@ export function GoogleConsentModal({
     >
       {/* Backdrop */}
       <div
-        onClick={onClose}
+        onClick={handleClose}
         className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
         aria-hidden="true"
       />
@@ -85,7 +84,7 @@ export function GoogleConsentModal({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Close dialog"
             className="p-1 rounded-lg text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
           >
@@ -107,7 +106,7 @@ export function GoogleConsentModal({
               onChange={(e) => setIsAdult(e.target.checked)}
               className="mt-0.5 w-4 h-4 rounded border border-zinc-400 dark:border-zinc-600 text-[#FF5A1F] focus:ring-[#FF5A1F] accent-[#FF5A1F] cursor-pointer shrink-0"
             />
-            <span className="leading-snug">I'm 18 or older.</span>
+            <span className="leading-snug">I&apos;m 18 or older.</span>
           </label>
 
           <label className="flex items-start gap-2.5 cursor-pointer select-none">
