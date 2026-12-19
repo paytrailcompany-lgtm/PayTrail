@@ -4,7 +4,12 @@ import * as React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { formatINR, formatDate, amountInWordsINR } from '@/lib/utils';
-import { Smartphone, Landmark, CheckCircle2 } from 'lucide-react';
+import {
+  calculateInvoiceTotals,
+  getInvoiceDocumentType,
+  roundHalfUpPaise,
+} from '@/lib/invoice-math';
+import { Smartphone, Landmark } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export interface FreeInvoiceItem {
@@ -47,19 +52,34 @@ interface PrintableInvoiceSheetProps {
 }
 
 export function PrintableInvoiceSheet({ data, className }: PrintableInvoiceSheetProps) {
-  const subtotalINR = data.lineItems.reduce((acc, item) => acc + (item.amountINR || 0), 0);
-  const gstAmountINR = data.gstRate > 0 ? Math.round(subtotalINR * (data.gstRate / 100)) : 0;
-  const totalWithGstINR = subtotalINR + gstAmountINR;
-  const tdsAmountINR = data.tdsRate > 0 ? Math.round(subtotalINR * (data.tdsRate / 100)) : 0;
-  const netPayableINR = Math.max(0, totalWithGstINR - tdsAmountINR);
+  const docType = getInvoiceDocumentType({
+    creatorGstin: data.creatorGstin,
+    gstRate: data.gstRate,
+  });
 
-  const amountWords = amountInWordsINR(Math.round(netPayableINR * 100));
+  const totals = calculateInvoiceTotals({
+    lineItems: data.lineItems.map((item, idx) => ({
+      id: item.id || `item-${idx}`,
+      description: item.description,
+      quantity: item.quantity || 1,
+      unit_price_paise: roundHalfUpPaise((item.rateINR || 0) * 100),
+      amount_paise: roundHalfUpPaise((item.amountINR || 0) * 100),
+    })),
+    gstRate: data.gstRate,
+    tdsRate: data.tdsRate,
+    isIntraState: data.isIntraState,
+    creatorGstin: data.creatorGstin,
+  });
 
-  // Construct standard UPI deep link for scanning
+  // Amount in words equals invoice grand total (base + GST, BEFORE TDS)
+  const amountWords = amountInWordsINR(totals.total_paise);
+
+  // Construct standard UPI deep link for scanning (using net expected bank payout)
+  const netPayableRupees = totals.expected_payout_paise / 100;
   const upiPaymentUrl = data.creatorUpiId
     ? `upi://pay?pa=${encodeURIComponent(data.creatorUpiId)}&pn=${encodeURIComponent(
         data.creatorBusinessName || data.creatorFullName || 'Creator'
-      )}&am=${netPayableINR.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Inv ${data.invoiceNumber}`)}`
+      )}&am=${netPayableRupees.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Inv ${data.invoiceNumber}`)}`
     : null;
 
   return (
@@ -74,7 +94,7 @@ export function PrintableInvoiceSheet({ data, className }: PrintableInvoiceSheet
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-bold uppercase tracking-widest text-zinc-500 font-mono">
-              TAX INVOICE
+              {docType.label}
             </span>
             <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-zinc-100 text-zinc-700 border border-zinc-300">
               ORIGINAL FOR RECIPIENT
@@ -165,16 +185,28 @@ export function PrintableInvoiceSheet({ data, className }: PrintableInvoiceSheet
           </span>
           <div className="text-xs space-y-1">
             <div className="flex justify-between">
-              <span className="text-zinc-500">Applicable GST:</span>
-              <span className="font-mono font-medium">{data.gstRate > 0 ? `${data.gstRate}% GST` : 'Exempt / 0%'}</span>
+              <span className="text-zinc-500">Document Type:</span>
+              <span className="font-mono font-medium">{docType.label}</span>
             </div>
+            {docType.isTaxInvoice && (
+              <>
+                <div className="flex justify-between">
+                  <span className="text-zinc-500">Applicable GST:</span>
+                  <span className="font-mono font-medium">{totals.gst_rate}% GST</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-zinc-500">Place of Supply:</span>
+                  <span className="font-mono font-medium">
+                    {totals.is_intra_state ? 'Intra-State (CGST + SGST)' : 'Inter-State (IGST)'}
+                  </span>
+                </div>
+              </>
+            )}
             <div className="flex justify-between">
               <span className="text-zinc-500">Applicable TDS:</span>
-              <span className="font-mono font-medium">{data.tdsRate > 0 ? `${data.tdsRate}% TDS` : 'None / 0%'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-zinc-500">Place of Supply:</span>
-              <span className="font-mono font-medium">{data.isIntraState ? 'Intra-State (CGST + SGST)' : 'Inter-State (IGST)'}</span>
+              <span className="font-mono font-medium">
+                {totals.tds_rate > 0 ? `${totals.tds_rate}% TDS` : 'None / 0%'}
+              </span>
             </div>
           </div>
         </div>
@@ -217,7 +249,7 @@ export function PrintableInvoiceSheet({ data, className }: PrintableInvoiceSheet
         <div className="space-y-3 sm:max-w-xs text-xs">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 font-mono block">
-              Amount in Words
+              Invoice Total in Words
             </span>
             <p className="text-xs text-zinc-800 italic capitalize mt-0.5 font-medium leading-relaxed">
               {amountWords}
@@ -239,57 +271,59 @@ export function PrintableInvoiceSheet({ data, className }: PrintableInvoiceSheet
         {/* Calculations Table */}
         <div className="sm:w-80 space-y-2 text-xs border-t sm:border-t-0 pt-3 sm:pt-0">
           <div className="flex justify-between py-1 text-zinc-600">
-            <span>Subtotal (Base Value):</span>
+            <span>{docType.isTaxInvoice ? 'Subtotal (Taxable Value):' : 'Subtotal:'}</span>
             <span className="font-mono font-semibold text-zinc-900">
-              {formatINR(Math.round(subtotalINR * 100))}
+              {formatINR(totals.subtotal_paise, totals.subtotal_paise % 100 !== 0)}
             </span>
           </div>
 
-          {data.gstRate > 0 && (
+          {docType.isTaxInvoice && totals.tax_paise > 0 && (
             <>
-              {data.isIntraState ? (
+              {totals.is_intra_state ? (
                 <>
                   <div className="flex justify-between py-1 text-zinc-600">
-                    <span>CGST ({data.gstRate / 2}%):</span>
+                    <span>CGST ({totals.gst_rate / 2}%):</span>
                     <span className="font-mono font-semibold text-zinc-900">
-                      {formatINR(Math.round((gstAmountINR / 2) * 100))}
+                      {formatINR(totals.cgst_paise, totals.cgst_paise % 100 !== 0)}
                     </span>
                   </div>
                   <div className="flex justify-between py-1 text-zinc-600">
-                    <span>SGST ({data.gstRate / 2}%):</span>
+                    <span>SGST ({totals.gst_rate / 2}%):</span>
                     <span className="font-mono font-semibold text-zinc-900">
-                      {formatINR(Math.round((gstAmountINR / 2) * 100))}
+                      {formatINR(totals.sgst_paise, totals.sgst_paise % 100 !== 0)}
                     </span>
                   </div>
                 </>
               ) : (
                 <div className="flex justify-between py-1 text-zinc-600">
-                  <span>IGST ({data.gstRate}%):</span>
+                  <span>IGST ({totals.gst_rate}%):</span>
                   <span className="font-mono font-semibold text-zinc-900">
-                    {formatINR(Math.round(gstAmountINR * 100))}
+                    {formatINR(totals.igst_paise, totals.igst_paise % 100 !== 0)}
                   </span>
                 </div>
               )}
               <div className="flex justify-between py-1 text-zinc-700 font-medium border-t border-zinc-200">
                 <span>Invoice Total (with GST):</span>
                 <span className="font-mono font-bold text-zinc-900">
-                  {formatINR(Math.round(totalWithGstINR * 100))}
+                  {formatINR(totals.total_paise, totals.total_paise % 100 !== 0)}
                 </span>
               </div>
             </>
           )}
 
-          {data.tdsRate > 0 && (
+          {totals.tds_rate > 0 && (
             <div className="flex justify-between py-1 text-amber-700 bg-amber-50/80 px-2 rounded-md font-mono text-[11px]">
-              <span>Less: TDS ({data.tdsRate}% on base):</span>
-              <span className="font-semibold">- {formatINR(Math.round(tdsAmountINR * 100))}</span>
+              <span>Less: TDS ({totals.tds_rate}% on base):</span>
+              <span className="font-semibold">
+                - {formatINR(totals.tds_paise, totals.tds_paise % 100 !== 0)}
+              </span>
             </div>
           )}
 
           <div className="flex justify-between py-2 border-t-2 border-zinc-900 text-sm font-bold text-zinc-950">
-            <span>Net Bank Credit (Payable):</span>
+            <span>Net Payable:</span>
             <span className="font-mono text-base text-brand-dark">
-              {formatINR(Math.round(netPayableINR * 100))}
+              {formatINR(totals.expected_payout_paise, totals.expected_payout_paise % 100 !== 0)}
             </span>
           </div>
         </div>
@@ -338,9 +372,12 @@ export function PrintableInvoiceSheet({ data, className }: PrintableInvoiceSheet
 
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div>
-              <span className="text-zinc-500 block text-[10px] uppercase font-mono">Beneficiary</span>
+              <span className="text-zinc-500 block text-[10px] uppercase font-mono">Beneficiary Name</span>
               <span className="font-medium text-zinc-900 block truncate">
-                {data.creatorBeneficiaryName || data.creatorBusinessName || data.creatorFullName || 'Beneficiary'}
+                {data.creatorBeneficiaryName?.trim() ||
+                  data.creatorBusinessName?.trim() ||
+                  data.creatorFullName?.trim() ||
+                  '—'}
               </span>
             </div>
 
@@ -384,7 +421,7 @@ export function PrintableInvoiceSheet({ data, className }: PrintableInvoiceSheet
         </div>
 
         <div className="text-[10px] font-mono text-zinc-400">
-          This is a computer-generated tax invoice. No signature required.
+          {docType.footerText}
         </div>
       </div>
     </div>

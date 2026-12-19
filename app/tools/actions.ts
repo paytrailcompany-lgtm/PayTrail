@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { checkRateLimit } from '@/lib/security/ratelimit';
 import { createSafeActionError } from '@/lib/security/safe-errors';
 import { PRICING_PLANS, normalizePlanId } from '@/lib/plans';
+import { calculateInvoiceTotals, roundHalfUpPaise } from '@/lib/invoice-math';
 import { rupeesToPaise } from '@/lib/utils';
 
 const freeInvoiceSaveSchema = z
@@ -177,12 +178,21 @@ export async function saveToolInvoiceAsDealAction(
     }
   }
 
-  // 4. Financial Calculations in Paise
-  const subtotalINR = data.lineItems.reduce((acc, item) => acc + item.amountINR, 0);
-  const subtotalPaise = rupeesToPaise(subtotalINR);
-  const taxINR = Math.round((subtotalINR * (data.gstRate / 100)) * 100) / 100;
-  const taxPaise = rupeesToPaise(taxINR);
-  const totalPaise = subtotalPaise + taxPaise;
+  // 4. Financial Calculations in Paise via centralized module
+  const totals = calculateInvoiceTotals({
+    lineItems: data.lineItems.map((item, idx) => ({
+      id: `item-${idx}`,
+      description: item.description,
+      quantity: item.quantity || 1,
+      unit_price_paise: roundHalfUpPaise((item.rateINR || 0) * 100),
+      amount_paise: rupeesToPaise(item.amountINR || 0),
+    })),
+    gstRate: data.gstRate,
+    tdsRate: data.tdsRate || 0,
+  });
+  const subtotalPaise = totals.subtotal_paise;
+  const taxPaise = totals.tax_paise;
+  const totalPaise = totals.total_paise;
 
   // 5. Find or Create Brand for this Client
   let brandId: string;

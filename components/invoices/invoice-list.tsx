@@ -5,6 +5,7 @@ import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { formatINR, formatDate, cn } from '@/lib/utils';
+import { roundHalfUpPaise } from '@/lib/invoice-math';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -141,7 +142,7 @@ export function InvoiceList({ invoices }: InvoiceListProps) {
         <div className="rounded-xl border-2 border-border/80 bg-card shadow-xs divide-y divide-border">
           {filtered.map((inv) => {
             const estimatedTds =
-              inv.tds_rate > 0 ? Math.round(inv.subtotal_paise * (inv.tds_rate / 100)) : 0;
+              inv.tds_rate > 0 ? roundHalfUpPaise((inv.subtotal_paise * inv.tds_rate) / 100) : 0;
             const netPayout = Math.max(0, inv.total_paise - estimatedTds);
 
             return (

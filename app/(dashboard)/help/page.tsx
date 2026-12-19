@@ -21,6 +21,7 @@ import { ContactForm } from '@/components/contact/contact-form';
 import { SupportEmailLink } from '@/components/shared/support-email-link';
 import { WhatsAppIcon } from '@/components/shared/social-icons';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { HELP_ARTICLES } from '@/lib/help-articles';
 import { formatDate } from '@/lib/utils';
 import { cn } from '@/lib/utils';
 
@@ -219,7 +220,48 @@ export default async function InAppHelpPage() {
         </div>
       </div>
 
-      {/* 4. Contact Form Section */}
+      {/* 4. Help Center Knowledge Base (12 Starter Articles) */}
+      <div className="space-y-4 pt-2">
+        <div className="space-y-1">
+          <h2 className="text-lg font-bold font-display text-foreground">
+            Guides &amp; Documentation ({HELP_ARTICLES.length} articles)
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Step-by-step answers covering WhatsApp consent, GST vs Bill of Supply, TDS, and DPDP controls.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          {HELP_ARTICLES.map((article) => (
+            <details
+              key={article.id}
+              className="group rounded-xl border border-border bg-card p-4 open:border-brand/50 transition-colors"
+            >
+              <summary className="cursor-pointer list-none space-y-1">
+                <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-brand-dark">
+                  {article.category}
+                </div>
+                <div className="font-display font-bold text-sm text-foreground flex items-center justify-between gap-2">
+                  <span>{article.title}</span>
+                  <ChevronRight className="size-4 text-muted-foreground shrink-0 transition-transform group-open:rotate-90" />
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  {article.summary}
+                </p>
+              </summary>
+              <ul className="mt-3 pt-3 border-t border-border space-y-1.5 text-xs text-foreground/85 list-disc pl-4">
+                {article.steps.map((step, idx) => (
+                  <li key={idx} className="leading-relaxed">
+                    {step}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
+        </div>
+      </div>
+
+      {/* 5. Contact Form Section */}
       <div className="space-y-4 pt-2">
         <div className="space-y-1">
           <h2 className="text-lg font-bold font-display text-foreground">

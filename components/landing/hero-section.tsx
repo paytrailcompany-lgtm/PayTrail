@@ -9,9 +9,11 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { cn, formatINR } from '@/lib/utils';
+import { DEMO_SAMPLE_DEALS, computeDemoDashboardSummary } from '@/lib/demo-sample-data';
 
 export function HeroSection() {
+  const summary = computeDemoDashboardSummary(DEMO_SAMPLE_DEALS);
   return (
     <section className="relative overflow-hidden pt-8 pb-12 md:pt-12 md:pb-16 border-b-2 border-foreground/15 bg-background">
       {/* Editorial backdrop glow: only black-to-orange gradient allowed */}
@@ -87,7 +89,7 @@ export function HeroSection() {
                   <div className="rounded-xl border border-foreground/20 bg-card p-3">
                     <div className="text-[11px] font-mono text-muted-foreground">Outstanding</div>
                     <div className="font-display text-lg sm:text-xl font-black text-foreground mt-0.5">
-                      ₹2.75L
+                      {formatINR(summary.outstandingPaise)}
                     </div>
                   </div>
                   <div className="rounded-xl border border-foreground/20 bg-card p-3">
@@ -96,7 +98,7 @@ export function HeroSection() {
                       Collected
                     </div>
                     <div className="font-display text-lg sm:text-xl font-black text-emerald-600 mt-0.5">
-                      ₹3.50L
+                      {formatINR(summary.collectedPaise)}
                     </div>
                   </div>
                   <div className="rounded-xl border border-foreground/20 bg-card p-3">
@@ -105,58 +107,59 @@ export function HeroSection() {
                       Overdue
                     </div>
                     <div className="font-display text-lg sm:text-xl font-black text-destructive mt-0.5">
-                      ₹75K
+                      {formatINR(summary.overduePaise)}
                     </div>
                   </div>
                 </div>
 
                 <div className="rounded-xl border-2 border-foreground/20 bg-card divide-y divide-border overflow-hidden text-xs sm:text-[13px]">
-                  <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-bold text-foreground truncate">Nova Skincare &bull; Reel</div>
-                      <div className="text-xs text-muted-foreground font-mono flex items-center gap-1">
-                        <CheckCheck className="size-3 text-emerald-600 shrink-0" />
-                        <span className="truncate">WhatsApp reminder read</span>
+                  {DEMO_SAMPLE_DEALS.map((deal) => (
+                    <div
+                      key={deal.id}
+                      className={cn(
+                        'px-3.5 py-2.5 flex items-center justify-between gap-2',
+                        deal.status === 'overdue' && 'bg-red-50/40 dark:bg-red-950/20'
+                      )}
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold text-foreground truncate">
+                          {deal.brandName} &bull; {deal.campaignTitle}
+                        </div>
+                        <div className="text-xs text-muted-foreground font-mono flex items-center gap-1">
+                          {deal.status === 'pending' && (
+                            <CheckCheck className="size-3 text-emerald-600 shrink-0" />
+                          )}
+                          {deal.status === 'paid' && (
+                            <FileText className="size-3 text-brand shrink-0" />
+                          )}
+                          <span className="truncate">{deal.heroLabel}</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <span
+                          className={cn(
+                            'font-display font-bold',
+                            deal.status === 'overdue' ? 'text-destructive' : 'text-foreground'
+                          )}
+                        >
+                          {formatINR(deal.amountPaise)}
+                        </span>
+                        {deal.status === 'paid' ? (
+                          <span className="stamp-badge stamp-paid text-[10px] py-0.5 px-2">
+                            {deal.badgeLabel}
+                          </span>
+                        ) : deal.status === 'overdue' ? (
+                          <span className="stamp-badge stamp-overdue text-[10px] py-0.5 px-2">
+                            {deal.badgeLabel}
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                            {deal.badgeLabel}
+                          </span>
+                        )}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2.5 shrink-0">
-                      <span className="font-display font-bold text-foreground">₹1,00,000</span>
-                      <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
-                        DUE
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-bold text-foreground truncate">Aura Audio &bull; YouTube</div>
-                      <div className="text-xs text-muted-foreground font-mono flex items-center gap-1">
-                        <FileText className="size-3 text-brand shrink-0" />
-                        <span className="truncate">GST invoice + UPI QR settled</span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2.5 shrink-0">
-                      <span className="font-display font-bold text-foreground">₹1,50,000</span>
-                      <span className="stamp-badge stamp-paid text-[10px] py-0.5 px-2">
-                        PAID
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 bg-red-50/40 dark:bg-red-950/20">
-                    <div className="min-w-0">
-                      <div className="font-bold text-foreground truncate">Zenith Living &bull; UGC</div>
-                      <div className="text-xs text-muted-foreground font-mono truncate">
-                        4 days overdue &bull; Auto-follow-up active
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2.5 shrink-0">
-                      <span className="font-display font-bold text-destructive">₹75,000</span>
-                      <span className="stamp-badge stamp-overdue text-[10px] py-0.5 px-2">
-                        LATE
-                      </span>
-                    </div>
-                  </div>
+                  ))}
                 </div>
               </div>
             </div>

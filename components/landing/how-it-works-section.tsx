@@ -23,7 +23,7 @@ export function HowItWorksSection() {
       number: '03',
       title: 'Reminders go out automatically on WhatsApp and email',
       description:
-        'PayTrail sends courteous, professional reminders on WhatsApp and email 3 days before due, on the due date, and overdue—without you lifting a finger.',
+        'PayTrail sends courteous, professional reminders on the default cadence (-3 days, due date, +3, +7, and +14 days overdue)—without you lifting a finger.',
       tag: 'Auto-Reminders',
       visualType: 'timeline',
     },
@@ -112,7 +112,7 @@ export function HowItWorksSection() {
                     <div className="flex items-center justify-between">
                       <span className="font-bold uppercase text-foreground">TAX INVOICE</span>
                       <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 font-bold">
-                        GSTIN Verified
+                        GSTIN format checked
                       </span>
                     </div>
                     <div className="bg-card p-2 rounded border border-border space-y-1">

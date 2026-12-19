@@ -70,10 +70,13 @@ export function sanitizeText(text: string): string {
 
 /**
  * Converts paise to Indian Rupee Words (e.g. INR One Lakh Twenty Five Thousand Only)
+ * Preserves non-zero paise accurately (e.g. INR One Hundred and Fifty Paise Only).
  */
 export function amountInWordsINR(paise: number | bigint): string {
-  const rupees = Math.floor(paiseToRupees(paise));
-  if (rupees === 0) return 'INR Zero Only';
+  const totalPaise = Math.max(0, Math.round(Number(paise)));
+  const rupees = Math.floor(totalPaise / 100);
+  const remainingPaise = totalPaise % 100;
+  if (rupees === 0 && remainingPaise === 0) return 'INR Zero Only';
 
   const ones = [
     '',
@@ -139,6 +142,15 @@ export function amountInWordsINR(paise: number | bigint): string {
     parts.push(convertThreeDigits(num));
   }
 
-  return `INR ${parts.join(' ')} Only`;
+  const rupeeWords = parts.join(' ');
+  if (remainingPaise > 0) {
+    const paiseWords = `${convertTwoDigits(remainingPaise)} Paise`;
+    if (rupeeWords) {
+      return `INR ${rupeeWords} and ${paiseWords} Only`;
+    }
+    return `INR ${paiseWords} Only`;
+  }
+
+  return `INR ${rupeeWords} Only`;
 }
 

@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/input';
 import { PrintableInvoiceSheet, type FreeInvoiceData, type FreeInvoiceItem } from './printable-invoice-sheet';
 import { saveToolInvoiceAsDealAction } from '@/app/tools/actions';
 import { COMMON_TDS_RATES } from '@/lib/tools/tax-rates';
+import { calculateInvoiceTotals, roundHalfUpPaise } from '@/lib/invoice-math';
 import { cn } from '@/lib/utils';
 
 interface InvoiceToolClientProps {
@@ -97,11 +98,21 @@ export function InvoiceToolClient({ currentUser }: InvoiceToolClientProps) {
         return;
       }
 
-      // Calculate total payable in INR
-      const subtotal = invoice.lineItems.reduce((acc, i) => acc + (i.amountINR || 0), 0);
-      const gstAmount = Math.round((subtotal * (invoice.gstRate / 100)) * 100) / 100;
-      const tdsAmount = Math.round((subtotal * (invoice.tdsRate / 100)) * 100) / 100;
-      const expectedBankAmount = Math.max(0, subtotal + gstAmount - tdsAmount);
+      // Calculate expected bank payout via centralized money math module
+      const totals = calculateInvoiceTotals({
+        lineItems: invoice.lineItems.map((i, idx) => ({
+          id: i.id || `item-${idx}`,
+          description: i.description,
+          quantity: i.quantity || 1,
+          unit_price_paise: roundHalfUpPaise((i.rateINR || 0) * 100),
+          amount_paise: roundHalfUpPaise((i.amountINR || 0) * 100),
+        })),
+        gstRate: invoice.gstRate,
+        tdsRate: invoice.tdsRate,
+        isIntraState: invoice.isIntraState,
+        creatorGstin: invoice.creatorGstin,
+      });
+      const expectedBankAmount = totals.expected_payout_paise / 100;
 
       const payeeName = encodeURIComponent(
         invoice.creatorBusinessName || invoice.creatorFullName || 'Creator'

@@ -8,6 +8,8 @@
  * Always verify your tax treatment with a qualified Chartered Accountant (CA).
  */
 
+import { calculateInvoiceTotals, roundHalfUpPaise } from '@/lib/invoice-math';
+
 export interface TdsSectionOption {
   id: string;
   section: string;
@@ -59,6 +61,22 @@ export const COMMON_TDS_RATES: TdsSectionOption[] = [
     thresholdINR: 500000,
   },
   {
+    id: '194R_10',
+    section: 'Section 194R',
+    name: 'Benefits / Perquisites (Barter & Gifted Products — Review with CA)',
+    ratePercent: 10,
+    description: 'May apply to non-cash brand perks/barter value above ₹20,000/yr. Confirm applicability and valuation with a CA (not tax advice).',
+    thresholdINR: 20000,
+  },
+  {
+    id: 'none_0',
+    section: 'No TDS',
+    name: 'No TDS / Below Threshold (0%)',
+    ratePercent: 0,
+    description: 'Use when TDS does not apply to this engagement (confirm with your CA).',
+    thresholdINR: 0,
+  },
+  {
     id: 'custom',
     section: 'Custom Rate',
     name: 'Custom TDS Rate agreed in Contract',
@@ -104,17 +122,32 @@ export function calculateCreatorTds(input: TdsCalculationInput): TdsCalculationR
   const safeTdsRate = Math.max(0, Math.min(100, Number(tdsRatePercent) || 0));
   const safeGstRate = Math.max(0, Math.min(100, Number(gstRatePercent) || 0));
 
+  const basePaise = roundHalfUpPaise(safeDeal * 100);
+  const totals = calculateInvoiceTotals({
+    lineItems: [
+      {
+        id: 'tds-calc-item',
+        description: 'Deal Value',
+        quantity: 1,
+        unit_price_paise: basePaise,
+        amount_paise: basePaise,
+      },
+    ],
+    gstRate: safeGstRate,
+    tdsRate: safeTdsRate,
+  });
+
   // 1. TDS deducted strictly on base amount (excluding GST)
-  const tdsAmountINR = Math.round((safeDeal * (safeTdsRate / 100)) * 100) / 100;
+  const tdsAmountINR = totals.tds_paise / 100;
 
   // 2. GST calculated on base amount
-  const gstAmountINR = safeGstRate > 0 ? Math.round((safeDeal * (safeGstRate / 100)) * 100) / 100 : 0;
+  const gstAmountINR = totals.tax_paise / 100;
 
   // 3. Total invoice value billed to brand
-  const totalInvoiceAmountINR = Math.round((safeDeal + gstAmountINR) * 100) / 100;
+  const totalInvoiceAmountINR = totals.total_paise / 100;
 
   // 4. Expected bank credit (Invoice Total minus TDS deducted by brand)
-  const expectedBankPayoutINR = Math.max(0, Math.round((totalInvoiceAmountINR - tdsAmountINR) * 100) / 100);
+  const expectedBankPayoutINR = totals.expected_payout_paise / 100;
 
   // 5. Effective take-home percentage vs base deal
   const effectiveTakeHomePercent =

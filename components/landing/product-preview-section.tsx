@@ -3,7 +3,6 @@
 import Image from 'next/image';
 import {
   Lock,
-  Sparkles,
   TrendingUp,
   AlertTriangle,
   CheckCircle2,
@@ -15,8 +14,11 @@ import {
   ShieldCheck,
   CheckCheck,
 } from 'lucide-react';
+import { formatINR } from '@/lib/utils';
+import { DEMO_SAMPLE_DEALS, computeDemoDashboardSummary } from '@/lib/demo-sample-data';
 
 export function ProductPreviewSection() {
+  const summary = computeDemoDashboardSummary(DEMO_SAMPLE_DEALS);
   return (
     <section id="preview" className="py-12 md:py-16 border-b-2 border-foreground/15 bg-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
@@ -96,7 +98,7 @@ export function ProductPreviewSection() {
 
               <div className="flex items-center gap-2">
                 <span className="text-xs font-mono text-muted-foreground bg-card border border-border px-2.5 py-1 rounded-md">
-                  Active Deals: <strong className="text-foreground">6</strong>
+                  Sample Deals: <strong className="text-foreground">{summary.totalDeals}</strong>
                 </span>
                 <span className="text-xs font-mono text-emerald-800 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 px-2.5 py-1 rounded-md font-bold flex items-center gap-1">
                   <ShieldCheck className="size-3.5" />
@@ -105,17 +107,17 @@ export function ProductPreviewSection() {
               </div>
             </div>
 
-            {/* Dashboard 4-Metric Grid */}
+            {/* Dashboard 4-Metric Grid (Derived directly from DEMO_SAMPLE_DEALS) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
               <div className="rounded-xl border-2 border-foreground bg-card p-4 shadow-hard">
                 <div className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
                   Total Outstanding
                 </div>
                 <div className="font-display text-2xl font-black text-foreground mt-1">
-                  ₹2,75,000
+                  {formatINR(summary.outstandingPaise)}
                 </div>
                 <div className="text-[10px] text-muted-foreground mt-1 flex items-center gap-1 font-mono">
-                  <span>2 pending milestones</span>
+                  <span>{summary.pendingCount + summary.overdueCount} unpaid deals shown</span>
                 </div>
               </div>
 
@@ -124,7 +126,7 @@ export function ProductPreviewSection() {
                   Collected This Month
                 </div>
                 <div className="font-display text-2xl font-black text-emerald-600 mt-1">
-                  ₹3,50,000
+                  {formatINR(summary.collectedPaise)}
                 </div>
                 <div className="text-[10px] text-emerald-700 dark:text-emerald-400 mt-1 flex items-center gap-1 font-mono font-bold">
                   <TrendingUp className="size-3" />
@@ -137,11 +139,11 @@ export function ProductPreviewSection() {
                   Overdue Receivables
                 </div>
                 <div className="font-display text-2xl font-black text-destructive mt-1">
-                  ₹75,000
+                  {formatINR(summary.overduePaise)}
                 </div>
                 <div className="text-[10px] text-destructive mt-1 flex items-center gap-1 font-mono font-bold">
                   <AlertTriangle className="size-3" />
-                  <span>1 deal (Reminder #2 dispatched)</span>
+                  <span>{summary.overdueCount} overdue deal shown</span>
                 </div>
               </div>
 

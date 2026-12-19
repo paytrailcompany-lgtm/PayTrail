@@ -1,12 +1,10 @@
 'use client';
 
 import * as React from 'react';
-import { useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import { Mail, Check, Copy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { siteConfig } from '@/lib/site-config';
-
-const emptySubscribe = () => () => {};
 
 interface SupportEmailLinkProps {
   className?: string;
@@ -17,11 +15,10 @@ interface SupportEmailLinkProps {
 }
 
 /**
- * Anti-Scraping Support Email Component
+ * Visible Support Email Component
  *
- * Assembles the email address dynamically in the browser to defeat simple
- * web scrapers and regex crawlers, while keeping the experience seamless
- * and accessible to screen readers.
+ * Always renders the configured support email visibly during SSR and on the client
+ * so users and non-JS browsers always see the real support address.
  *
  * If no support email is configured, renders null (completely hidden).
  */
@@ -32,13 +29,11 @@ export function SupportEmailLink({
   label,
   allowCopy = false,
 }: SupportEmailLinkProps) {
-  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const [copied, setCopied] = useState(false);
 
   const email = siteConfig.supportEmail;
   if (!email) return null;
 
-  // Split into user and domain parts to prevent naive HTML regex scraping
   const [user, domain] = email.split('@');
   if (!user || !domain) return null;
 
@@ -52,21 +47,8 @@ export function SupportEmailLink({
     }
   };
 
-  // Pre-mount / SSR fallback: Accessible placeholder that doesn't leak raw plaintext string
-  if (!mounted) {
-    return (
-      <span
-        className={cn('inline-flex items-center gap-1.5 text-xs text-muted-foreground', className)}
-        aria-label="Contact support via email"
-      >
-        {showIcon && <Mail className="size-3.5 shrink-0" />}
-        <span>{label || 'Support Email'}</span>
-      </span>
-    );
-  }
-
-  const displayText = label || `${user}@${domain}`;
-  const mailtoHref = `mailto:${user}@${domain}?subject=${encodeURIComponent('PayTrail Support Inquiry')}`;
+  const displayText = label || email;
+  const mailtoHref = `mailto:${email}?subject=${encodeURIComponent('PayTrail Support Inquiry')}`;
 
   if (variant === 'pill') {
     return (

@@ -33,6 +33,7 @@ export interface EngineContact {
   email: string;
   phone?: string | null;
   is_opted_out?: boolean;
+  whatsapp_consent_at?: string | null;
 }
 
 export interface SentReminderRecord {
@@ -176,10 +177,16 @@ export function selectBestContact(contacts: EngineContact[]): EngineContact | nu
  * Priority 4: Marketing contact
  * Priority 5: Any contact with valid phone
  */
-export function selectBestWhatsAppContact(contacts: EngineContact[]): EngineContact | null {
-  const validContacts = contacts.filter(
-    (c) => !c.is_opted_out && c.phone && c.phone.replace(/[^0-9]/g, '').length >= 8
-  );
+export function selectBestWhatsAppContact(
+  contacts: EngineContact[],
+  options?: { requireConsent?: boolean }
+): EngineContact | null {
+  const requireConsent = options?.requireConsent ?? false;
+  const validContacts = contacts.filter((c) => {
+    if (c.is_opted_out) return false;
+    if (requireConsent && !c.whatsapp_consent_at) return false;
+    return Boolean(c.phone && c.phone.replace(/[^0-9]/g, '').length >= 8);
+  });
   if (validContacts.length === 0) return null;
 
   const finance = validContacts.find((c) => c.role === 'finance');

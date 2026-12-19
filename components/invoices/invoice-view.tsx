@@ -10,7 +10,11 @@ import {
   deleteInvoiceAction,
 } from '@/app/(dashboard)/invoices/actions';
 import { formatINR, formatDate, amountInWordsINR } from '@/lib/utils';
-import { calculateInvoiceTotals, type InvoiceLineItem } from '@/lib/invoice-math';
+import {
+  calculateInvoiceTotals,
+  getInvoiceDocumentType,
+  type InvoiceLineItem,
+} from '@/lib/invoice-math';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/shared/status-badge';
 import {
@@ -125,14 +129,20 @@ export function InvoiceView({
     router.push('/invoices');
   };
 
+  const docType = getInvoiceDocumentType({
+    creatorGstin: creator.gstin,
+    gstRate: invoice.gst_rate,
+  });
+
   const totals = calculateInvoiceTotals({
     lineItems: invoice.line_items,
     gstRate: invoice.gst_rate,
     tdsRate: invoice.tds_rate,
     isIntraState: false, // Default inter-state or single IGST
+    creatorGstin: creator.gstin,
   });
 
-  const formattedAmountWords = amountInWordsINR(invoice.total_paise);
+  const formattedAmountWords = amountInWordsINR(totals.total_paise);
 
   return (
     <div className="space-y-6">
@@ -219,7 +229,7 @@ export function InvoiceView({
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 pb-6 border-b border-zinc-200">
           <div className="space-y-1">
             <span className="text-[11px] font-bold uppercase tracking-widest text-zinc-400 font-mono">
-              TAX INVOICE
+              {docType.label}
             </span>
             <h1 className="text-2xl font-bold tracking-tight text-zinc-900 font-display">
               {creator.business_name}
@@ -367,13 +377,13 @@ export function InvoiceView({
           {/* Right: Subtotal, GST, Total Table */}
           <div className="w-full sm:w-72 space-y-2 text-xs">
             <div className="flex justify-between text-zinc-600 py-1">
-              <span>Taxable Subtotal:</span>
+              <span>{docType.isTaxInvoice ? 'Taxable Subtotal:' : 'Subtotal:'}</span>
               <span className="font-mono font-medium text-zinc-900">
                 {formatINR(totals.subtotal_paise)}
               </span>
             </div>
 
-            {totals.gst_rate > 0 ? (
+            {docType.isTaxInvoice && totals.tax_paise > 0 && (
               <div className="space-y-1 py-1 border-t border-zinc-100">
                 <div className="flex justify-between text-zinc-600">
                   <span>IGST ({totals.gst_rate}%):</span>
@@ -381,11 +391,6 @@ export function InvoiceView({
                     {formatINR(totals.tax_paise)}
                   </span>
                 </div>
-              </div>
-            ) : (
-              <div className="flex justify-between text-zinc-400 py-1 text-[11px]">
-                <span>GST (0% Exempt):</span>
-                <span className="font-mono">₹0</span>
               </div>
             )}
 
@@ -395,10 +400,16 @@ export function InvoiceView({
             </div>
 
             {totals.tds_rate > 0 && (
-              <div className="flex justify-between text-zinc-500 py-1 text-[11px] border-t border-zinc-200">
-                <span>Less Estimated TDS:</span>
-                <span className="font-mono">- {formatINR(totals.tds_paise)}</span>
-              </div>
+              <>
+                <div className="flex justify-between text-zinc-500 py-1 text-[11px] border-t border-zinc-200">
+                  <span>Less: TDS ({totals.tds_rate}% on base):</span>
+                  <span className="font-mono">- {formatINR(totals.tds_paise)}</span>
+                </div>
+                <div className="flex justify-between text-zinc-900 py-1 font-bold text-xs border-t border-zinc-200">
+                  <span>Net Payable:</span>
+                  <span className="font-mono">{formatINR(totals.expected_payout_paise)}</span>
+                </div>
+              </>
             )}
           </div>
         </div>
@@ -492,7 +503,7 @@ export function InvoiceView({
         {/* Invoice Legal Footer & Signature */}
         <div className="pt-6 border-t border-zinc-200 flex flex-col sm:flex-row items-end justify-between gap-6 text-xs">
           <div className="text-[10px] text-zinc-400 space-y-1">
-            <p>1. This is a computer generated invoice and requires no physical seal.</p>
+            <p>1. {docType.footerText}</p>
             <p>2. Please remit payment on or before the due date ({formatDate(invoice.due_date)}).</p>
           </div>
 
