@@ -3,7 +3,7 @@
 import { useState, Fragment } from 'react';
 import Link from 'next/link';
 import { Check, X, ArrowRight, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
-import { PRICING_PLANS, PRICING_CONFIG, COMPARISON_TABLE, BillingCycle, PlanConfig } from '@/lib/plans';
+import { PRICING_PLANS, PRICING_CONFIG, COMPARISON_TABLE, BillingCycle, PlanConfig, calculateSubscriptionPrice } from '@/lib/plans';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -18,8 +18,8 @@ export function PricingSection() {
   ];
 
   return (
-    <section id="pricing" className="py-20 md:py-28 border-b-2 border-foreground/15 bg-background">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
+    <section id="pricing" className="py-12 md:py-16 border-b-2 border-foreground/15 bg-background">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
         {/* Section Heading */}
         <div className="text-center max-w-3xl mx-auto space-y-4">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-tint border border-brand/30 text-brand-dark text-xs font-mono font-bold uppercase tracking-wider">
@@ -76,6 +76,10 @@ export function PricingSection() {
                 : plan.priceMonthlyFormatted;
             const periodText = plan.id === 'free' ? 'forever' : '/month';
 
+            const priceBreakdown =
+              plan.id !== 'free'
+                ? calculateSubscriptionPrice(plan.id, billingCycle)
+                : null;
             const targetUrl =
               plan.id === 'free'
                 ? '/signup?plan=free'
@@ -120,9 +124,19 @@ export function PricingSection() {
                         {periodText}
                       </span>
                     </div>
-                    {billingCycle === 'yearly' && plan.id !== 'free' && (
-                      <div className="text-[11px] font-mono text-emerald-700 font-bold mt-1">
-                        Billed annually at {plan.priceYearlyFormatted}/yr (Saves ~17%)
+                    {plan.id !== 'free' && priceBreakdown && (
+                      <div className="text-[11px] font-mono text-muted-foreground mt-1.5 space-y-0.5">
+                        {billingCycle === 'yearly' && (
+                          <div className="text-emerald-700 dark:text-emerald-400 font-bold">
+                            Billed annually at {plan.priceYearlyFormatted}/yr (Saves ~17%)
+                          </div>
+                        )}
+                        <div>
+                          Total incl. {priceBreakdown.gstRatePercent}% GST:{' '}
+                          <strong className="text-foreground">
+                            ₹{priceBreakdown.totalAmountINR.toLocaleString('en-IN')}/{priceBreakdown.renewalCycleLabel}
+                          </strong>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -186,18 +200,18 @@ export function PricingSection() {
         </div>
 
         {/* Short Legal & Tax Disclaimer Note */}
-        <div className="text-center space-y-1 text-xs text-muted-foreground font-mono">
+        <div className="text-center space-y-1.5 text-xs text-muted-foreground font-mono max-w-3xl mx-auto">
           <p>
             No hidden fees. Cancel anytime.{' '}
             {PRICING_CONFIG.pricesIncludeGst
               ? 'Prices in INR, inclusive of GST.'
-              : `Prices in INR, exclusive of ${PRICING_CONFIG.gstRatePercent}% GST (applied at checkout).`}
+              : `Prices shown exclude ${PRICING_CONFIG.gstRatePercent}% GST; GST-inclusive totals are displayed on each card and at checkout.`}
           </p>
-          <p className="text-[11px] text-brand-dark font-semibold">
-            WhatsApp reminder quotas apply per calendar month. Dispatched via official Meta WhatsApp Business Platform.
+          <p className="text-xs text-brand-dark font-semibold">
+            When your monthly WhatsApp quota is reached, PayTrail automatically continues scheduled reminders via email.
           </p>
-          <p className="text-[11px] text-muted-foreground/80">
-            GST tax invoices with your business GSTIN are automatically provided for Input Tax Credit (ITC).
+          <p className="text-[11px] text-muted-foreground/90">
+            Meta WhatsApp Business conversation/template fees (if applicable to your connected WABA) are billed directly by Meta and not included in PayTrail&apos;s subscription price. GST tax invoices with your GSTIN are provided for Input Tax Credit (ITC).
           </p>
         </div>
 

@@ -140,8 +140,8 @@ export const AUTH_STRINGS: Record<Locale, AuthStrings> = {
       logIn: 'Log in',
     },
     brandPanel: {
-      headline: 'Get paid for every brand deal.',
-      subline: 'Track deals, send GST-ready invoices, and let reminders do the chasing.',
+      headline: 'Stop chasing brands for payments.',
+      subline: 'Track deals, send GST-ready invoices, and automate polite WhatsApp and email reminders.',
       exampleDataLabel: 'Example data',
       dealCardTitle: 'Kaya Skincare Reel',
       dealStatus: 'Active deal',

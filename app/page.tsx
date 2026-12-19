@@ -1,14 +1,13 @@
 import { createClient } from '@/lib/supabase/server';
 import { LandingNavbar } from '@/components/landing/landing-navbar';
 import { HeroSection } from '@/components/landing/hero-section';
-import { ProblemSection } from '@/components/landing/problem-section';
 import { HowItWorksSection } from '@/components/landing/how-it-works-section';
 import { WhatsAppAutomationSection } from '@/components/landing/whatsapp-automation-section';
-import { FeaturesGridSection } from '@/components/landing/features-grid-section';
-import { ViralStudioShowcaseSection } from '@/components/landing/viral-studio-showcase-section';
 import { ProductPreviewSection } from '@/components/landing/product-preview-section';
-import { SecurityTrustSection } from '@/components/landing/security-trust-section';
+import { FeaturesGridSection } from '@/components/landing/features-grid-section';
 import { PricingSection } from '@/components/landing/pricing-section';
+import { SecurityTrustSection } from '@/components/landing/security-trust-section';
+import { ViralStudioShowcaseSection } from '@/components/landing/viral-studio-showcase-section';
 import { FAQSection } from '@/components/landing/faq-section';
 import { LandingFooter } from '@/components/landing/landing-footer';
 import { FloatingWhatsAppButton } from '@/components/shared/floating-whatsapp-button';
@@ -36,38 +35,35 @@ export default async function HomePage() {
       <LandingNavbar isAuthenticated={Boolean(user)} />
 
       <main className="flex-1 flex flex-col">
-        {/* 2. Hero Section */}
+        {/* 2. Hero Section with Product Snapshot */}
         <HeroSection />
 
-        {/* 3. Problem Section */}
-        <ProblemSection />
-
-        {/* 4. How It Works Section */}
+        {/* 3. How It Works */}
         <HowItWorksSection />
 
-        {/* 5. NEW WhatsApp Automation Showcase */}
+        {/* 4. WhatsApp Automation Demo */}
         <WhatsAppAutomationSection />
 
-        {/* 6. Features Grid Section */}
-        <FeaturesGridSection />
-
-        {/* 7. NEW Viral Studio Section */}
-        <ViralStudioShowcaseSection />
-
-        {/* 8. Product Preview Section */}
+        {/* 5. Dashboard & Ledger Preview */}
         <ProductPreviewSection />
 
-        {/* 9. Security and Trust Section */}
-        <SecurityTrustSection />
+        {/* 6. Core Features */}
+        <FeaturesGridSection />
 
-        {/* 10. Pricing Section */}
+        {/* 7. Transparent Pricing */}
         <PricingSection />
 
-        {/* 11. FAQ Section (with Schema.org JSON-LD) */}
+        {/* 8. Security & Direct Settlement */}
+        <SecurityTrustSection />
+
+        {/* 9. Viral Studio (Bonus Subscriber Benefit) */}
+        <ViralStudioShowcaseSection />
+
+        {/* 10. FAQ Section (with Schema.org JSON-LD) */}
         <FAQSection />
       </main>
 
-      {/* 12. Final CTA & Footer */}
+      {/* 11. Final CTA & Footer */}
       <LandingFooter />
 
       {/* Floating WhatsApp Quick Action (Landing & Pricing) */}

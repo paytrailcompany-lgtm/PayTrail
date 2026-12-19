@@ -9,6 +9,7 @@ import { SUPPORTED_LOCALES, type Locale } from '@/lib/i18n/types';
 
 interface AuthHeaderProps {
   currentAction?: 'login' | 'signup';
+  actionHref?: string;
   actionLabel?: string;
   currentLocale?: Locale;
   onLocaleChange?: (locale: Locale) => void;
@@ -16,6 +17,7 @@ interface AuthHeaderProps {
 
 export function AuthHeader({
   currentAction = 'login',
+  actionHref,
   actionLabel,
   currentLocale = 'en',
   onLocaleChange,
@@ -71,14 +73,14 @@ export function AuthHeader({
         {/* Header Action Button */}
         {currentAction === 'login' ? (
           <Link
-            href="/login"
+            href={actionHref || '/login'}
             className="h-9 inline-flex items-center whitespace-nowrap shrink-0 text-xs font-semibold px-3 sm:px-3.5 rounded-full border border-[var(--auth-card-border)] bg-[var(--auth-card-bg)] text-zinc-900 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors shadow-2xs"
           >
             {actionLabel || 'Log in'}
           </Link>
         ) : (
           <Link
-            href="/signup"
+            href={actionHref || '/signup'}
             className="h-9 inline-flex items-center whitespace-nowrap shrink-0 text-xs px-3 sm:px-4 rounded-full bg-gradient-to-r from-[#FF5A1F] to-[#FF7A30] hover:brightness-105 text-[#0A0A0A] font-bold transition-all shadow-2xs"
           >
             {actionLabel || 'Sign up'}

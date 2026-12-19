@@ -11,7 +11,7 @@ import { GoogleSignInButton, startGoogleOAuth } from '@/components/auth/google-b
 import { DataNoticeSheet } from '@/components/auth/data-notice-sheet';
 import { GoogleConsentModal } from '@/components/auth/google-consent-modal';
 import { PasswordField } from '@/components/auth/password-field';
-import { PRICING_PLANS, normalizePlanId } from '@/lib/plans';
+import { PRICING_PLANS, normalizePlanId, calculateSubscriptionPrice } from '@/lib/plans';
 import { getAuthStrings } from '@/lib/i18n/auth';
 import type { Locale } from '@/lib/i18n/types';
 import {
@@ -30,10 +30,29 @@ function SignupForm() {
   const [locale, setLocale] = React.useState<Locale>('en');
   const [state, formAction, isPending] = useActionState(signupAction, null);
   const searchParams = useSearchParams();
-  const rawPlan = searchParams.get('plan') || 'free';
-  const planId = normalizePlanId(rawPlan);
-  const billing = searchParams.get('billing') === 'yearly' ? 'yearly' : 'monthly';
+  const redirectTo = searchParams.get('redirectTo') || '';
+  let rawPlan = searchParams.get('plan') || '';
+  let rawBilling = searchParams.get('billing') || '';
+  if (!rawPlan && redirectTo.startsWith('/checkout')) {
+    try {
+      const parsed = new URL(redirectTo, 'https://paytrail.online');
+      rawPlan = parsed.searchParams.get('plan') || '';
+      rawBilling = parsed.searchParams.get('billing') || '';
+    } catch {
+      // ignore malformed redirectTo
+    }
+  }
+  const planId = normalizePlanId(rawPlan || 'free');
+  const billing = rawBilling === 'yearly' ? 'yearly' : 'monthly';
   const planInfo = PRICING_PLANS[planId];
+  const priceBreakdown = planId !== 'free' ? calculateSubscriptionPrice(planId, billing) : null;
+  const loginQuery = new URLSearchParams();
+  if (planId !== 'free') {
+    loginQuery.set('redirectTo', `/checkout?plan=${planId}&billing=${billing}`);
+  } else if (redirectTo) {
+    loginQuery.set('redirectTo', redirectTo);
+  }
+  const loginHref = loginQuery.toString() ? `/login?${loginQuery.toString()}` : '/login';
   const t = getAuthStrings(locale);
 
   // Consent states
@@ -99,6 +118,7 @@ function SignupForm() {
     <>
       <AuthLayout
         headerAction="login"
+        headerActionHref={loginHref}
         headerActionLabel={t.header.logIn}
         currentLocale={locale}
         onLocaleChange={setLocale}
@@ -108,19 +128,20 @@ function SignupForm() {
       >
         {/* Header & Subtitle */}
         <div className="mb-4 space-y-1">
-          {planId !== 'free' && (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FF5A1F]/15 text-[var(--auth-orange-text)] text-xs font-semibold mb-1.5">
-              <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>
-                Selected: <strong>{planInfo.name}</strong> (
-                {billing === 'yearly'
-                  ? `${planInfo.priceYearlyFormatted}/yr`
-                  : `${planInfo.priceMonthlyFormatted}/mo`}
-                )
-              </span>
-              <Link href="/#pricing" className="ml-1 underline text-xs hover:opacity-80">
-                Change
-              </Link>
+          {planId !== 'free' && priceBreakdown && (
+            <div className="rounded-xl border border-[#FF5A1F]/40 bg-[#FF5A1F]/10 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 mb-2 space-y-0.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--auth-orange-text)]">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  Selected: <strong>{planInfo.name}</strong> ({billing === 'yearly' ? 'Yearly' : 'Monthly'})
+                </span>
+                <Link href="/#pricing" className="underline text-xs font-medium hover:opacity-80 shrink-0">
+                  Change
+                </Link>
+              </div>
+              <p className="text-[11px] font-mono text-zinc-700 dark:text-zinc-300">
+                ₹{priceBreakdown.basePriceINR.toLocaleString('en-IN')} + {priceBreakdown.gstRatePercent}% GST = ₹{priceBreakdown.totalAmountINR.toLocaleString('en-IN')} total/{priceBreakdown.renewalCycleLabel} &bull; Checkout after signup
+              </p>
             </div>
           )}
           <h1 className="font-display text-[28px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.02em] text-zinc-950 dark:text-zinc-50">
@@ -428,7 +449,7 @@ function SignupForm() {
         <p className="mt-4 pt-3 border-t border-[var(--auth-card-border)] text-center text-sm text-zinc-600 dark:text-zinc-400">
           {t.signup.alreadyHaveAccount}{' '}
           <Link
-            href="/login"
+            href={loginHref}
             className="font-semibold text-[var(--auth-orange-text)] hover:underline underline-offset-4"
           >
             {t.signup.logInLink}

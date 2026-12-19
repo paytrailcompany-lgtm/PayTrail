@@ -8,6 +8,8 @@ import type { Locale } from '@/lib/i18n/types';
 interface AuthLayoutProps {
   /** Header CTA route mode */
   headerAction?: 'login' | 'signup';
+  /** Optional href override for header CTA to preserve plan/redirect query params */
+  headerActionHref?: string;
   /** Optional override for header CTA button text */
   headerActionLabel?: string;
   currentLocale?: Locale;
@@ -31,6 +33,7 @@ interface AuthLayoutProps {
  */
 export function AuthLayout({
   headerAction = 'signup',
+  headerActionHref,
   headerActionLabel,
   currentLocale,
   onLocaleChange,
@@ -44,6 +47,7 @@ export function AuthLayout({
     <div className="min-h-dvh lg:h-dvh flex flex-col bg-[var(--auth-bg-base)] text-zinc-900 dark:text-zinc-50 overflow-x-hidden selection:bg-[#FF5A1F]/20 selection:text-[#C2410C] dark:selection:text-[#FF8A4C]">
       <AuthHeader
         currentAction={headerAction}
+        actionHref={headerActionHref}
         actionLabel={headerActionLabel}
         currentLocale={currentLocale}
         onLocaleChange={onLocaleChange}

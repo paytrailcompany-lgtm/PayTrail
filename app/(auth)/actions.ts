@@ -202,11 +202,18 @@ export async function signupAction(
 
   const supabase = await createClient();
 
+  const baseAppUrl = (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/+$/, '');
+  const cleanIntendedPlan = plan === 'intermediate' ? 'pro' : plan;
+  const emailCallbackUrl =
+    cleanIntendedPlan === 'basic' || cleanIntendedPlan === 'pro'
+      ? `${baseAppUrl}/auth/callback?next=${encodeURIComponent(`/checkout?plan=${cleanIntendedPlan}&billing=${billing}`)}`
+      : `${baseAppUrl}/auth/callback`;
+
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
-      emailRedirectTo: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/auth/callback`,
+      emailRedirectTo: emailCallbackUrl,
       data: {
         full_name: fullName,
         business_name: businessName || fullName || '',

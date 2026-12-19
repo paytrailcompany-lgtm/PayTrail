@@ -31,20 +31,20 @@ export function LandingFooter() {
   return (
     <>
       {/* Final Call to Action Section */}
-      <section className="py-20 md:py-24 border-t-2 border-foreground/15 bg-background relative overflow-hidden">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-8">
+      <section className="py-12 md:py-16 border-t-2 border-foreground/15 bg-background relative overflow-hidden">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-tint border border-brand/30 text-brand-dark text-xs font-mono font-bold uppercase tracking-wider">
             <Sparkles className="size-3.5" />
             Start in Under Two Minutes
           </div>
 
-          <h2 className="font-display text-3xl sm:text-5xl md:text-6xl font-black tracking-tight text-foreground leading-[1.1]">
-            Get paid for every brand deal.{' '}
-            <span className="editorial-highlight">Automatically.</span>
+          <h2 className="font-display text-3xl sm:text-5xl font-black tracking-tight text-foreground leading-[1.1]">
+            Stop chasing brands for{' '}
+            <span className="editorial-highlight">payments.</span>
           </h2>
 
           <p className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-            Stop manually chasing brands on WhatsApp. Connect your verified WhatsApp Business account, send GST-ready invoices with dynamic UPI QR codes, and let PayTrail follow up for you.
+            Connect your verified WhatsApp Business account, send GST-ready invoices with dynamic UPI QR codes, and automate professional follow-ups. Get paid directly into your bank account.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 pt-2">
@@ -382,6 +382,8 @@ export function LandingFooter() {
             &copy; {currentYear} {siteConfig.businessName}. Non-custodial creator workflow &bull; Direct settlement.
           </div>
           <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+            <Link href="/security" className="hover:text-foreground transition-colors">Security</Link>
+            <span>&bull;</span>
             <Link href="/privacy" className="hover:text-foreground transition-colors">Privacy Policy</Link>
             <span>&bull;</span>
             <Link href="/terms" className="hover:text-foreground transition-colors">Terms &amp; Conditions</Link>

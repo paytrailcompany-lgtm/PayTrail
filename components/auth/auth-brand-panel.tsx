@@ -10,8 +10,8 @@ interface AuthBrandPanelProps {
 }
 
 export function AuthBrandPanel({
-  headline = 'Get paid for every brand deal.',
-  subhead = 'Create GST-ready tax invoices in seconds, schedule automated payment follow-ups, and track milestones effortlessly.',
+  headline = 'Stop chasing brands for payments.',
+  subhead = 'Create GST-ready tax invoices in seconds, automate professional WhatsApp & email follow-ups, and track milestones effortlessly.',
 }: AuthBrandPanelProps) {
   return (
     <aside

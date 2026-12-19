@@ -10,8 +10,9 @@ import { AuthProductPreview } from '@/components/auth/auth-product-preview';
 import { GoogleSignInButton } from '@/components/auth/google-button';
 import { PasswordField } from '@/components/auth/password-field';
 import { getAuthStrings, type AuthStrings } from '@/lib/i18n/auth';
+import { PRICING_PLANS, normalizePlanId } from '@/lib/plans';
 import type { Locale } from '@/lib/i18n/types';
-import { Mail, Lock, ArrowRight, AlertCircle, Loader2, Check } from 'lucide-react';
+import { Mail, Lock, ArrowRight, AlertCircle, Loader2, Check, Sparkles } from 'lucide-react';
 
 function AuthErrorBanner({ strings }: { strings: AuthStrings['login']['errors'] }) {
   const searchParams = useSearchParams();
@@ -45,7 +46,35 @@ function AuthErrorBanner({ strings }: { strings: AuthStrings['login']['errors'] 
 function LoginForm() {
   const [locale, setLocale] = React.useState<Locale>('en');
   const [state, formAction, isPending] = useActionState(loginAction, null);
+  const searchParams = useSearchParams();
+  const redirectTo = searchParams.get('redirectTo') || '';
   const t = getAuthStrings(locale);
+
+  // Extract plan intent from either direct params or checkout redirectTo URL
+  let intendedPlanParam = searchParams.get('plan') || '';
+  let intendedBillingParam = searchParams.get('billing') || '';
+  if (!intendedPlanParam && redirectTo.startsWith('/checkout')) {
+    try {
+      const parsed = new URL(redirectTo, 'https://paytrail.online');
+      intendedPlanParam = parsed.searchParams.get('plan') || '';
+      intendedBillingParam = parsed.searchParams.get('billing') || '';
+    } catch {
+      // ignore malformed redirectTo
+    }
+  }
+  const intendedPlanId = intendedPlanParam ? normalizePlanId(intendedPlanParam) : 'free';
+  const intendedBilling = intendedBillingParam === 'yearly' ? 'yearly' : 'monthly';
+  const intendedPlanInfo = PRICING_PLANS[intendedPlanId];
+
+  const signupQuery = new URLSearchParams();
+  if (intendedPlanId !== 'free') {
+    signupQuery.set('plan', intendedPlanId);
+    signupQuery.set('billing', intendedBilling);
+  }
+  if (redirectTo) {
+    signupQuery.set('redirectTo', redirectTo);
+  }
+  const signupHref = signupQuery.toString() ? `/signup?${signupQuery.toString()}` : '/signup';
 
   const isPlaceholderConfig =
     !process.env.NEXT_PUBLIC_SUPABASE_URL ||
@@ -78,6 +107,7 @@ function LoginForm() {
   return (
     <AuthLayout
       headerAction="signup"
+      headerActionHref={signupHref}
       headerActionLabel={t.header.createAccount}
       currentLocale={locale}
       onLocaleChange={setLocale}
@@ -87,6 +117,18 @@ function LoginForm() {
     >
       {/* Heading & Subtitle */}
       <div className="mb-5 space-y-1 animate-auth-fade-up" style={{ animationDelay: '40ms' }}>
+        {intendedPlanId !== 'free' && (
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FF5A1F]/15 text-[var(--auth-orange-text)] text-xs font-semibold mb-1.5">
+            <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              Selected: <strong>{intendedPlanInfo.name}</strong> (
+              {intendedBilling === 'yearly'
+                ? `${intendedPlanInfo.priceYearlyFormatted}/yr`
+                : `${intendedPlanInfo.priceMonthlyFormatted}/mo`}
+              )
+            </span>
+          </div>
+        )}
         <h1 className="font-display text-[32px] font-bold leading-[1.15] tracking-[-0.02em] text-zinc-950 dark:text-zinc-50">
           {t.login.title}
         </h1>
@@ -143,6 +185,7 @@ function LoginForm() {
 
       {/* Email + Password Form */}
       <form action={formAction} className="space-y-4 animate-auth-fade-up" style={{ animationDelay: '170ms' }}>
+        {redirectTo && <input type="hidden" name="redirectTo" value={redirectTo} />}
         {/* Email Address */}
         <div className="space-y-1.5">
           <label
@@ -235,10 +278,12 @@ function LoginForm() {
       <p className="mt-5 text-center text-sm text-zinc-600 dark:text-zinc-400">
         {t.login.newToPayTrail}{' '}
         <Link
-          href="/signup"
+          href={signupHref}
           className="font-semibold text-[var(--auth-orange-text)] hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A1F] rounded"
         >
-          {t.login.createFreeAccount}
+          {intendedPlanId !== 'free'
+            ? `Create account for ${intendedPlanInfo.name}`
+            : t.login.createFreeAccount}
         </Link>
       </p>
     </AuthLayout>

@@ -80,11 +80,11 @@ export function WhatsAppAutomationSection() {
   ];
 
   return (
-    <section id="whatsapp" className="py-20 md:py-28 border-b-2 border-foreground/15 bg-background relative overflow-hidden">
+    <section id="whatsapp" className="py-12 md:py-16 border-b-2 border-foreground/15 bg-background relative overflow-hidden">
       {/* Subtle brand glow (black/orange only) */}
       <div className="absolute top-1/4 right-0 -z-10 w-80 h-80 bg-brand/10 blur-3xl pointer-events-none overflow-hidden" />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
         {/* Section Heading */}
         <div className="text-center max-w-3xl mx-auto space-y-4">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-tint border border-brand/30 text-brand-dark text-xs font-mono font-bold uppercase tracking-wider">

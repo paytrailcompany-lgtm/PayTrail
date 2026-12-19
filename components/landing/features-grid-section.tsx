@@ -105,8 +105,8 @@ export function FeaturesGridSection() {
   ];
 
   return (
-    <section id="features" className="py-20 md:py-28 border-b-2 border-foreground/15 bg-secondary/20">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
+    <section id="features" className="py-12 md:py-16 border-b-2 border-foreground/15 bg-secondary/20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
         {/* Section Heading */}
         <div className="text-center max-w-3xl mx-auto space-y-4">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-tint border border-brand/30 text-brand-dark text-xs font-mono font-bold uppercase tracking-wider">
@@ -151,65 +151,18 @@ export function FeaturesGridSection() {
           })}
         </div>
 
-        {/* Coming Soon Features Section */}
-        <div className="space-y-6 pt-6">
-          <div className="flex items-center gap-3">
-            <h3 className="font-display text-xl font-bold tracking-tight text-foreground">
-              Planned Roadmap Innovations
-            </h3>
-            <span className="font-mono text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-brand text-brand-foreground border border-foreground shadow-xs">
+        {/* Compact Planned Roadmap Strip */}
+        <div className="rounded-xl border border-dashed border-foreground/40 bg-card/70 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
+            <span className="font-mono text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-brand text-brand-foreground border border-foreground">
               Coming soon
             </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
-            {comingSoonFeatures.map((feat) => {
-              const Icon = feat.icon;
-              return (
-                <div
-                  key={feat.title}
-                  className="rounded-2xl border-2 border-dashed border-foreground/40 bg-card/60 p-6 shadow-hard flex flex-col justify-between group hover:-translate-y-1 transition-transform relative overflow-hidden"
-                >
-                  <div className="space-y-4">
-                    {feat.image ? (
-                      <div className="relative aspect-[16/10] w-full rounded-xl overflow-hidden border border-border bg-muted">
-                        <Image
-                          src={feat.image}
-                          alt={feat.imageAlt || feat.title}
-                          fill
-                          sizes="(max-width: 768px) 100vw, 400px"
-                          className="object-cover group-hover:scale-105 transition-transform duration-300"
-                          loading="lazy"
-                        />
-                        <div className="absolute top-2.5 right-2.5 font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded bg-brand text-brand-foreground border border-foreground">
-                          Coming soon
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex items-center justify-between">
-                        <div className="size-11 rounded-xl bg-brand-tint text-brand-dark border border-brand/30 flex items-center justify-center">
-                          <Icon className="size-5" />
-                        </div>
-                        <span className="font-mono text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-brand text-brand-foreground border border-foreground">
-                          Coming soon
-                        </span>
-                      </div>
-                    )}
-
-                    <h4 className="font-display text-base font-bold tracking-tight text-foreground">
-                      {feat.title}
-                    </h4>
-                    <p className="text-xs text-muted-foreground leading-relaxed">
-                      {feat.description}
-                    </p>
-                  </div>
-
-                  <div className="pt-4 mt-4 border-t border-border/80 font-mono text-[11px] text-brand-dark font-semibold">
-                    &bull; Planned feature in active development
-                  </div>
-                </div>
-              );
-            })}
+            <span className="font-semibold text-foreground">
+              Roadmap:
+            </span>
+            <span className="text-muted-foreground">
+              Brand Payment Reliability Scores &bull; AI Dispute &amp; Negotiation Drafter &bull; Income Proof Certificates
+            </span>
           </div>
         </div>
       </div>

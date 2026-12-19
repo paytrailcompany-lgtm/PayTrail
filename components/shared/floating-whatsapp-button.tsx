@@ -63,7 +63,7 @@ export function FloatingWhatsAppButton({
   return (
     <div
       className={cn(
-        'fixed bottom-6 right-4 sm:bottom-8 sm:right-8 z-40 flex items-center group animate-in fade-in slide-in-from-bottom-4 duration-300',
+        'fixed bottom-4 right-3 sm:bottom-6 sm:right-6 z-40 flex items-center group animate-in fade-in slide-in-from-bottom-4 duration-300',
         className
       )}
     >
@@ -73,12 +73,11 @@ export function FloatingWhatsAppButton({
           href={chatUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-2.5 px-3.5 sm:px-4 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white border-2 border-foreground shadow-hard hover:shadow-hard-orange transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 font-bold text-xs sm:text-sm select-none touch-manipulation"
+          className="flex items-center gap-2 px-3 sm:px-3.5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white border-2 border-foreground shadow-hard hover:shadow-hard-orange transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 font-bold text-xs select-none touch-manipulation"
           aria-label="Chat with PayTrail Support on WhatsApp (opens in a new tab)"
         >
-          <WhatsAppIcon className="size-5 shrink-0 text-white" />
+          <WhatsAppIcon className="size-4 shrink-0 text-white" />
           <span className="hidden sm:inline">Chat with us</span>
-          <span className="sm:hidden font-mono text-xs">WhatsApp</span>
         </a>
 
         {/* Dismiss Button */}
