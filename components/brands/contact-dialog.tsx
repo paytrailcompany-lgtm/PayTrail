@@ -30,6 +30,7 @@ interface ContactDialogProps {
     role: ContactRoleType;
     email: string;
     phone: string | null;
+    whatsapp_consent_at?: string | null;
   } | null;
 }
 
@@ -49,6 +50,7 @@ function ContactForm({
   const [role, setRole] = useState<ContactRoleType>(contact?.role || 'marketing');
   const [email, setEmail] = useState(contact?.email || '');
   const [phone, setPhone] = useState(contact?.phone || '');
+  const [whatsappConsent, setWhatsappConsent] = useState(Boolean(contact?.whatsapp_consent_at));
   const [consentWarranty, setConsentWarranty] = useState(isEditing);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,6 +73,7 @@ function ContactForm({
     formData.append('role', role);
     formData.append('email', email);
     formData.append('phone', phone);
+    formData.append('whatsappConsent', whatsappConsent ? 'on' : 'false');
     formData.append('consentWarranty', consentWarranty ? 'on' : 'false');
 
     const result = isEditing
@@ -163,6 +166,26 @@ function ContactForm({
           className="h-11 md:h-9 text-base md:text-xs touch-manipulation"
         />
       </div>
+
+      {phone.trim().length > 0 && (
+        <div className="rounded-md border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/60 dark:bg-emerald-950/30 p-3 space-y-2 text-xs">
+          <label className="flex items-start gap-2.5 cursor-pointer">
+            <input
+              type="checkbox"
+              id="contact-whatsapp-consent"
+              checked={whatsappConsent}
+              onChange={(e) => setWhatsappConsent(e.target.checked)}
+              className="mt-0.5 size-4 rounded border-emerald-400 text-emerald-700 focus:ring-emerald-600 shrink-0"
+            />
+            <span className="text-[11px] text-zinc-800 dark:text-zinc-200 leading-tight select-none">
+              <strong>WhatsApp Consent Attestation:</strong> I confirm this contact has agreed to receive payment communications from me on WhatsApp.
+            </span>
+          </label>
+          <p className="text-[10px] text-zinc-600 dark:text-zinc-400 leading-relaxed pl-6">
+            Required before sending WhatsApp reminders (email remains available). Unsolicited messages can trigger recipient blocks, lower your Meta Business quality rating, and pause templates.
+          </p>
+        </div>
+      )}
 
       {!isEditing && (
         <div className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 p-3 space-y-2.5 text-xs">

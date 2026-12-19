@@ -10,6 +10,9 @@ import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import { sanitizeHttpUrl } from '@/lib/security/sanitize';
 import { createSafeActionError } from '@/lib/security/safe-errors';
 
+const WHATSAPP_CONSENT_ATTESTATION_TEXT =
+  'I confirm this contact has agreed to receive payment communications from me on WhatsApp.';
+
 export type BrandActionResult = {
   success?: boolean;
   brandId?: string;
@@ -230,6 +233,9 @@ export async function createContactAction(formData: FormData): Promise<BrandActi
     console.error('Error verifying suppression status in createContactAction:', err);
   }
 
+  const whatsappConsentConfirmed = formData.get('whatsappConsent') === 'on';
+  const nowIso = new Date().toISOString();
+
   const { data, error } = await supabase
     .from('contacts')
     .insert({
@@ -240,15 +246,29 @@ export async function createContactAction(formData: FormData): Promise<BrandActi
       email: email.toLowerCase(),
       phone: phone || null,
       consent_warranty_confirmed: true,
-      consent_warranty_at: new Date().toISOString(),
+      consent_warranty_at: nowIso,
       consent_notice_version: '1.0.0',
       is_opted_out: false,
+      whatsapp_consent_at: whatsappConsentConfirmed && phone ? nowIso : null,
+      whatsapp_consent_by: whatsappConsentConfirmed && phone ? user.id : null,
+      whatsapp_consent_text:
+        whatsappConsentConfirmed && phone ? WHATSAPP_CONSENT_ATTESTATION_TEXT : null,
     })
     .select('id')
     .single();
 
   if (error) {
     return createSafeActionError('createContactAction', error, 'Unable to save contact. Please try again.');
+  }
+
+  if (whatsappConsentConfirmed && phone && data?.id) {
+    await supabase.from('whatsapp_consent_attestations').insert({
+      creator_id: user.id,
+      contact_id: data.id,
+      attestation_text: WHATSAPP_CONSENT_ATTESTATION_TEXT,
+      attested_at: nowIso,
+      source: 'contact_create',
+    });
   }
 
   revalidatePath('/brands');
@@ -295,21 +315,48 @@ export async function updateContactAction(
   }
 
   const { name, role, email, phone } = validation.data;
+  const hasWaConsentField = formData.has('whatsappConsent');
+  const waConsentChecked = formData.get('whatsappConsent') === 'on';
+  const nowIso = new Date().toISOString();
+
+  const updatePayload: Record<string, unknown> = {
+    name,
+    role,
+    email: email.toLowerCase(),
+    phone: phone || null,
+    updated_at: nowIso,
+  };
+
+  if (hasWaConsentField) {
+    if (waConsentChecked && phone) {
+      updatePayload.whatsapp_consent_at = nowIso;
+      updatePayload.whatsapp_consent_by = user.id;
+      updatePayload.whatsapp_consent_text = WHATSAPP_CONSENT_ATTESTATION_TEXT;
+    } else if (!waConsentChecked) {
+      updatePayload.whatsapp_consent_at = null;
+      updatePayload.whatsapp_consent_by = null;
+      updatePayload.whatsapp_consent_text = null;
+    }
+  }
 
   const { error } = await supabase
     .from('contacts')
-    .update({
-      name,
-      role,
-      email: email.toLowerCase(),
-      phone: phone || null,
-      updated_at: new Date().toISOString(),
-    })
+    .update(updatePayload)
     .eq('id', cleanContactId)
     .eq('user_id', user.id);
 
   if (error) {
     return createSafeActionError('updateContactAction', error, 'Unable to update contact. Please try again.');
+  }
+
+  if (hasWaConsentField && waConsentChecked && phone) {
+    await supabase.from('whatsapp_consent_attestations').insert({
+      creator_id: user.id,
+      contact_id: cleanContactId,
+      attestation_text: WHATSAPP_CONSENT_ATTESTATION_TEXT,
+      attested_at: nowIso,
+      source: 'contact_update',
+    });
   }
 
   revalidatePath('/brands');

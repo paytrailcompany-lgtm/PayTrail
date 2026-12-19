@@ -315,18 +315,20 @@ export async function sendManualWhatsAppReminderAction(
     };
   }
 
-  // 6. Fetch contacts & select best WhatsApp contact (finance preferred)
+  // 6. Fetch contacts & select best consented, non-opted-out WhatsApp contact (finance preferred)
   const { data: contactsData } = await supabase
     .from('contacts')
-    .select('id, brand_id, name, role, email, phone')
+    .select('id, brand_id, name, role, email, phone, is_opted_out, whatsapp_consent_at')
     .eq('brand_id', deal.brand_id)
     .eq('user_id', user.id);
 
-  const recipient = selectBestWhatsAppContact((contactsData || []) as EngineContact[]);
+  const recipient = selectBestWhatsAppContact((contactsData || []) as EngineContact[], {
+    requireConsent: true,
+  });
   if (!recipient || !recipient.phone) {
     return {
       error:
-        'No brand contact with a valid phone number was found. Please add a phone number for the brand finance contact.',
+        'No opted-in brand contact with a valid phone number and WhatsApp consent attestation was found. Confirm WhatsApp consent on the brand contact (email reminders are still available).',
     };
   }
 
