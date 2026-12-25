@@ -48,13 +48,26 @@ function getPostHogConfig(): { key: string; host: string } | null {
   return { key, host };
 }
 
-export function isAnalyticsConsentGranted(): boolean {
-  if (typeof window === 'undefined') return false;
+export type AnalyticsConsentStatus = 'granted' | 'denied' | 'unset';
+
+export function getAnalyticsConsentStatus(): AnalyticsConsentStatus {
+  if (typeof window === 'undefined') return 'unset';
   try {
-    return window.localStorage.getItem(CONSENT_STORAGE_KEY) === 'granted';
+    const val = window.localStorage.getItem(CONSENT_STORAGE_KEY);
+    if (val === 'granted') return 'granted';
+    if (val === 'denied') return 'denied';
+    return 'unset';
   } catch {
-    return false;
+    return 'unset';
   }
+}
+
+export function isAnalyticsConsentGranted(): boolean {
+  return getAnalyticsConsentStatus() === 'granted';
+}
+
+export function isPostHogConfigured(): boolean {
+  return getPostHogConfig() !== null;
 }
 
 export function initPostHog(): boolean {

@@ -2,7 +2,12 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { extractUtmParams, extractReferrerHost } from '@/lib/utm';
-import { initPostHog, trackPageView, identifyAnalyticsUser } from '@/lib/analytics';
+import {
+  initPostHog,
+  trackPageView,
+  identifyAnalyticsUser,
+  getAnalyticsConsentStatus,
+} from '@/lib/analytics';
 
 describe('Part 1 Marketing, Routing & Analytics Readiness', () => {
   it('extracts and sanitizes UTM parameters without empty keys or oversized strings', () => {
@@ -27,6 +32,7 @@ describe('Part 1 Marketing, Routing & Analytics Readiness', () => {
     expect(initPostHog()).toBe(false);
     expect(trackPageView('/', false)).toBe(false);
     expect(identifyAnalyticsUser('anon-id', false)).toBe(false);
+    expect(getAnalyticsConsentStatus()).toBe('unset');
   });
 
   it('allows /demo, /security, and /opengraph-image publicly in middleware', () => {
@@ -47,5 +53,17 @@ describe('Part 1 Marketing, Routing & Analytics Readiness', () => {
     );
     expect(nextConfigSrc).toContain("source: '/opengraph-image'");
     expect(nextConfigSrc).toContain("value: 'cross-origin'");
+  });
+
+  it('guards AnalyticsConsentBanner off admin and portal routes', () => {
+    const bannerSrc = fs.readFileSync(
+      path.join(process.cwd(), 'components/shared/analytics-consent-banner.tsx'),
+      'utf8'
+    );
+    expect(bannerSrc).toContain("pathname?.startsWith('/admin')");
+    expect(bannerSrc).toContain("pathname?.startsWith('/portal')");
+    expect(bannerSrc).toContain('isPostHogConfigured()');
+    expect(bannerSrc).toContain('Decline');
+    expect(bannerSrc).toContain('Accept');
   });
 });

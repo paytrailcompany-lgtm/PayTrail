@@ -3,8 +3,13 @@
 import { HoverInfo } from '@/components/ui/hover-info';
 
 import * as React from 'react';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
+import {
+  getAnalyticsConsentStatus,
+  setAnalyticsConsent,
+  isPostHogConfigured,
+} from '@/lib/analytics';
 import {
   exportUserDataAction,
   deleteAccountAction,
@@ -42,6 +47,22 @@ export function PrivacySettingsCard() {
   const [isExporting, setIsExporting] = useState(false);
   const [exportSuccess, setExportSuccess] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+
+  const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
+  const [analyticsOverride, setAnalyticsOverride] = useState<boolean | null>(null);
+  const analyticsGranted =
+    analyticsOverride !== null
+      ? analyticsOverride
+      : mounted
+        ? getAnalyticsConsentStatus() === 'granted'
+        : false;
+  const posthogEnabled = mounted ? isPostHogConfigured() : false;
+
+  const handleToggleAnalytics = () => {
+    const next = !analyticsGranted;
+    setAnalyticsConsent(next);
+    setAnalyticsOverride(next);
+  };
 
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
@@ -146,6 +167,30 @@ export function PrivacySettingsCard() {
             <AlertCircle className="size-4" />
             <AlertDescription className="text-xs font-medium">{exportError}</AlertDescription>
           </Alert>
+        )}
+
+        {/* 0. Product Analytics Consent Toggle */}
+        {posthogEnabled && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-lg bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800">
+            <div className="space-y-1">
+              <div className="font-semibold text-xs text-zinc-900 dark:text-zinc-100">
+                Privacy-Friendly Product Analytics
+              </div>
+              <p className="text-[11px] text-zinc-500 max-w-md leading-relaxed">
+                Share anonymous pageview and funnel metrics to help us improve PayTrail. Sensitive fields (PAN, GSTIN, bank details, emails, phones) are always stripped.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant={analyticsGranted ? 'brand' : 'outline'}
+              size="sm"
+              aria-pressed={analyticsGranted}
+              onClick={handleToggleAnalytics}
+              className="text-xs shrink-0 font-semibold min-w-[110px]"
+            >
+              {analyticsGranted ? 'Enabled' : 'Disabled'}
+            </Button>
+          </div>
         )}
 
         {/* 1. Data Export Section */}

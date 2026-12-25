@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { captureUtmFromCurrentUrl } from '@/lib/utm';
 import { initPostHog, isAnalyticsConsentGranted, trackPageView } from '@/lib/analytics';
+import { AnalyticsConsentBanner } from '@/components/shared/analytics-consent-banner';
 
 /**
  * Client analytics bootstrap:
@@ -26,5 +27,5 @@ export function AnalyticsProvider() {
     }
   }, [pathname]);
 
-  return null;
+  return <AnalyticsConsentBanner />;
 }
