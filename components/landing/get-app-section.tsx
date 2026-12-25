@@ -58,11 +58,14 @@ export function normalizeSafeApkUrl(rawUrl?: string | null): string | null {
   }
 }
 
+export const normalizeSafeDownloadUrl = normalizeSafeApkUrl;
+
 export interface GetAppSectionProps {
   androidApkUrl?: string | null;
+  windowsAppUrl?: string | null;
 }
 
-export function GetAppSection({ androidApkUrl }: GetAppSectionProps) {
+export function GetAppSection({ androidApkUrl, windowsAppUrl }: GetAppSectionProps) {
   const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const isStandalone = useSyncExternalStore(emptySubscribe, getStandaloneSnapshot, () => false);
   const detectedTab = useSyncExternalStore(
@@ -81,6 +84,9 @@ export function GetAppSection({ androidApkUrl }: GetAppSectionProps) {
 
   const resolvedApkUrl = normalizeSafeApkUrl(
     androidApkUrl ?? process.env.NEXT_PUBLIC_ANDROID_APK_URL
+  );
+  const resolvedWindowsUrl = normalizeSafeDownloadUrl(
+    windowsAppUrl ?? process.env.NEXT_PUBLIC_WINDOWS_APP_URL
   );
 
   useEffect(() => {
@@ -220,6 +226,27 @@ export function GetAppSection({ androidApkUrl }: GetAppSectionProps) {
                     Direct Android APK coming soon &bull; Use instant install on any phone or PC today
                   </p>
                 )}
+
+                {resolvedWindowsUrl && (
+                  <div className="space-y-1.5">
+                    <a
+                      href={resolvedWindowsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={cn(
+                        buttonVariants({ variant: 'outline', size: 'default' }),
+                        'w-full justify-center gap-2 min-h-[44px] bg-transparent border-background/30 text-background hover:bg-background/10 hover:text-background font-semibold touch-manipulation'
+                      )}
+                    >
+                      <Monitor className="size-4" />
+                      <span>Download for Windows</span>
+                      <ExternalLink className="size-3.5" />
+                    </a>
+                    <p className="text-[11px] font-mono text-background/60 text-center">
+                      Tip: Chrome/Edge Install above needs zero certificate trust steps
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -261,7 +288,15 @@ export function GetAppSection({ androidApkUrl }: GetAppSectionProps) {
                       Install on Windows, Mac, or Linux
                     </h4>
                     <p className="text-xs text-muted-foreground leading-relaxed">
-                      Works best in <strong>Google Chrome</strong>, <strong>Microsoft Edge</strong>, or <strong>Brave</strong>. Runs in its own window with a Start Menu / Dock icon — no APK needed on desktop.
+                      {resolvedWindowsUrl ? (
+                        <>
+                          Works best in <strong>Google Chrome</strong>, <strong>Microsoft Edge</strong>, or <strong>Brave</strong> with a Start Menu / Dock icon — or grab the optional Windows package on the left.
+                        </>
+                      ) : (
+                        <>
+                          Works best in <strong>Google Chrome</strong>, <strong>Microsoft Edge</strong>, or <strong>Brave</strong>. Runs in its own window with a Start Menu / Dock icon — no APK needed on desktop.
+                        </>
+                      )}
                     </p>
                   </div>
                   <ol className="space-y-3 text-xs sm:text-sm text-foreground">
