@@ -169,10 +169,10 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      {/* 4-Column Financial Overview KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      {/* 4-Column KPI Grid (horizontal snap carousel on phones, 2-col tablet, 4-col wide) */}
+      <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 -mx-4 px-4 pb-1 no-scrollbar sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-2 xl:grid-cols-4 sm:gap-4">
         {/* 1. Total Outstanding */}
-        <Card className="p-6 border border-border rounded-xl bg-card flex flex-col justify-between gap-4">
+        <Card className="min-w-[230px] sm:min-w-0 shrink-0 sm:shrink snap-start p-4 sm:p-6 border border-border rounded-2xl bg-card flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium text-muted-foreground">
               Total outstanding
@@ -194,7 +194,7 @@ export default async function DashboardPage() {
         {/* 2. Overdue */}
         <Card
           className={cn(
-            'p-6 border rounded-xl bg-card flex flex-col justify-between gap-4',
+            'min-w-[230px] sm:min-w-0 shrink-0 sm:shrink snap-start p-4 sm:p-6 border rounded-2xl bg-card flex flex-col justify-between gap-4',
             kpis.overdueCount > 0 ? 'border-red-500/40 bg-red-500/[0.03]' : 'border-border'
           )}
         >
@@ -220,7 +220,7 @@ export default async function DashboardPage() {
         </Card>
 
         {/* 3. Collected This Month */}
-        <Card className="p-6 border border-border rounded-xl bg-card flex flex-col justify-between gap-4">
+        <Card className="min-w-[230px] sm:min-w-0 shrink-0 sm:shrink snap-start p-4 sm:p-6 border border-border rounded-2xl bg-card flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium text-muted-foreground">
               Collected this month
@@ -240,7 +240,7 @@ export default async function DashboardPage() {
         </Card>
 
         {/* 4. Active Brands */}
-        <Card className="p-6 border border-border rounded-xl bg-card flex flex-col justify-between gap-4">
+        <Card className="min-w-[230px] sm:min-w-0 shrink-0 sm:shrink snap-start p-4 sm:p-6 border border-border rounded-2xl bg-card flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium text-muted-foreground">
               Active brands
@@ -260,10 +260,10 @@ export default async function DashboardPage() {
         </Card>
       </div>
 
-      {/* Main 2-Column Workspace: 2/3 Deal Ledger + 1/3 Activity/Reminders & Tax Identity */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      {/* Main 2-Column Workspace: on mobile "Today: Action Required" appears FIRST above Recent Deals */}
+      <div className="flex flex-col xl:grid xl:grid-cols-12 gap-6 items-start">
         {/* Left (~2/3): Recent Brand Deals Ledger Table */}
-        <Card className="xl:col-span-8 p-6 border border-border rounded-xl bg-card space-y-4 min-w-0">
+        <Card className="order-2 xl:order-1 w-full xl:col-span-8 p-4 sm:p-6 border border-border rounded-2xl bg-card space-y-4 min-w-0">
           <div className="flex items-center justify-between gap-3 pb-4 border-b border-border/80">
             <div>
               <h2 className="font-display text-lg font-bold tracking-tight text-foreground">
@@ -285,8 +285,8 @@ export default async function DashboardPage() {
         </Card>
 
         {/* Right (~1/3): Activity/Reminders + Tax Identity / Invoice Snapshot */}
-        <div className="xl:col-span-4 space-y-6 min-w-0">
-          <section id="today-actions" className="rounded-xl border border-border bg-card p-6 space-y-4">
+        <div className="order-1 xl:order-2 w-full xl:col-span-4 space-y-6 min-w-0">
+          <section id="today-actions" className="rounded-2xl border border-border bg-card p-4 sm:p-6 space-y-4">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-border/80">
               <div className="flex items-center gap-2 min-w-0">
                 <div className="size-7 rounded-lg bg-brand/15 flex items-center justify-center text-brand shrink-0">

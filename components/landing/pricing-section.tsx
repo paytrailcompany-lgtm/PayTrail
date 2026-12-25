@@ -4,7 +4,7 @@ import { useState, Fragment } from 'react';
 import Link from 'next/link';
 import { Check, X, ArrowRight, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
 import { PRICING_PLANS, PRICING_CONFIG, COMPARISON_TABLE, BillingCycle, PlanConfig, calculateSubscriptionPrice } from '@/lib/plans';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 export function PricingSection() {
@@ -91,7 +91,7 @@ export function PricingSection() {
                 className={cn(
                   'relative rounded-2xl bg-card p-7 flex flex-col justify-between transition-all duration-300',
                   isMiddlePopular
-                    ? 'border-2 border-brand shadow-hard-orange lg:-translate-y-2'
+                    ? 'order-first lg:order-none border-2 border-brand shadow-hard-orange lg:-translate-y-2'
                     : 'border-2 border-foreground shadow-hard'
                 )}
               >

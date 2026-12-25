@@ -566,15 +566,15 @@ export function AppShell({ user, profile, children }: AppShellProps) {
 
       {/* Main Column: Sticky Top Bar + Fluid Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-20 h-16 shrink-0 border-b border-border/80 bg-card/90 dark:bg-[#0B0B0B]/90 backdrop-blur-xl">
-          <div className="h-full w-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-20 shrink-0 border-b border-border/80 bg-card/90 dark:bg-[#0B0B0B]/90 backdrop-blur-xl pt-[env(safe-area-inset-top,0px)]">
+          <div className="h-14 lg:h-16 w-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
             {/* Left: Drawer trigger + Breadcrumb + Page title */}
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => setDrawerOpen(true)}
                 aria-label="Open navigation menu"
-                className="lg:hidden size-10 rounded-lg border border-border bg-secondary/50 flex items-center justify-center text-foreground hover:bg-secondary transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="hidden md:flex lg:hidden size-11 rounded-lg border border-border bg-secondary/50 items-center justify-center text-foreground hover:bg-secondary transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 <Menu className="size-5" />
               </button>
@@ -755,7 +755,7 @@ export function AppShell({ user, profile, children }: AppShellProps) {
         </header>
 
         {/* Fluid Main Area */}
-        <main className="flex-1 min-w-0 flex flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-0">
+        <main className="flex-1 min-w-0 flex flex-col pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-0">
           {children}
         </main>
       </div>

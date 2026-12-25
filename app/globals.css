@@ -137,7 +137,7 @@
   --secondary: #1F1D1A;
   --secondary-foreground: #FAF7F2;
   --muted: #1F1D1A;
-  --muted-foreground: #CFCBC6;
+  --muted-foreground: #D4D4D4;
   --accent: #2A160E;
   --accent-foreground: #FF753F;
   --destructive: #EF4444;
@@ -200,7 +200,41 @@
   max-width: 1680px;
   margin-inline: auto;
   padding-inline: clamp(16px, 2.5vw, 40px);
-  padding-block: clamp(20px, 2.5vw, 32px);
+  padding-block: clamp(16px, 2.5vw, 32px);
+}
+
+/* Mobile-First Polish: Safe text sizing, tap feel, reduced motion, snap scrollers */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+a,
+button,
+[role="button"],
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .landing-hero-title {

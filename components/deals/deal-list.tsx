@@ -56,15 +56,15 @@ export function DealList({ initialDeals }: DealListProps) {
 
   return (
     <div className="space-y-6">
-      {/* Search and Action Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Sticky Mobile Search & Action Bar */}
+      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top,0px))] z-10 bg-background/95 backdrop-blur-md py-2 -mx-4 px-4 sm:static sm:bg-transparent sm:backdrop-blur-none sm:p-0 sm:mx-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative w-full max-w-md">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search deals by campaign, brand sponsor, or deliverables..."
-            className="pl-10 h-11 min-h-[44px] text-sm touch-manipulation"
+            className="pl-10 h-12 sm:h-11 min-h-[44px] rounded-xl text-base sm:text-sm touch-manipulation"
           />
         </div>
 
@@ -72,7 +72,7 @@ export function DealList({ initialDeals }: DealListProps) {
           href="/deals/new"
           className={cn(
             buttonVariants({ variant: 'brand', size: 'default' }),
-            'w-full sm:w-auto justify-center font-semibold gap-2 shrink-0 min-h-[44px] h-11 px-5 text-sm touch-manipulation'
+            'hidden sm:inline-flex justify-center font-semibold gap-2 shrink-0 min-h-[44px] h-11 px-5 text-sm touch-manipulation'
           )}
         >
           <Plus className="size-4" />

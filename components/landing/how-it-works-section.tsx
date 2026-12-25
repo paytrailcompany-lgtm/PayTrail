@@ -56,12 +56,12 @@ export function HowItWorksSection() {
           </p>
         </div>
 
-        {/* 4 Steps Grid: 1 col mobile, 2 cols tablet/small laptop, 4 spacious cols on wide screens */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 xl:gap-7">
+        {/* 4 Steps: swipeable carousel on mobile, 2 cols tablet/small laptop, 4 spacious cols on wide screens */}
+        <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 -mx-4 px-4 pb-2 no-scrollbar md:mx-0 md:px-0 md:pb-0 md:overflow-visible md:grid md:grid-cols-2 xl:grid-cols-4 md:gap-6 xl:gap-7">
           {steps.map((step) => (
             <div
               key={step.number}
-              className="relative rounded-2xl border border-foreground/20 dark:border-foreground/25 bg-card p-6 lg:p-7 shadow-hard flex flex-col justify-between group hover:-translate-y-1 hover:border-brand/60 transition-all min-w-0"
+              className="relative w-[84vw] max-w-[330px] shrink-0 snap-start md:w-auto md:max-w-none md:shrink rounded-2xl border border-foreground/20 dark:border-foreground/25 bg-card p-6 lg:p-7 shadow-hard flex flex-col justify-between group hover:-translate-y-1 hover:border-brand/60 transition-all min-w-0"
             >
               <div className="space-y-5">
                 {/* Step Number & Tag */}

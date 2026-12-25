@@ -27,6 +27,7 @@ import {
   Loader2,
   Smartphone,
   Landmark,
+  MessageCircle,
 } from 'lucide-react';
 import {
   Dialog,
@@ -209,6 +210,18 @@ export function InvoiceView({
               <Trash2 className="size-4 sm:size-3.5" />
             </Button>
           )}
+
+          <a
+            href={`https://wa.me/?text=${encodeURIComponent(
+              `Hi ${deal.brand.name} team, sharing invoice ${invoice.invoice_number} for ${deal.campaign_name} (${formatINR(totals.total_paise)}), due ${formatDate(invoice.due_date)}. Pay easily via UPI: ${creator.upi_id}`
+            )}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center min-h-[44px] sm:min-h-8 h-11 sm:h-8 px-3.5 rounded-xl sm:rounded-lg border border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 text-sm sm:text-xs font-semibold gap-1.5 transition-colors touch-manipulation"
+          >
+            <MessageCircle className="size-4 sm:size-3.5" />
+            <span>Share on WhatsApp</span>
+          </a>
 
           <Button
             type="button"
@@ -418,13 +431,13 @@ export function InvoiceView({
         <div className="p-6 rounded-xl border border-zinc-200 bg-zinc-50/70 grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
           {/* UPI QR Code */}
           <div className="flex flex-col items-center justify-center text-center space-y-2 border-b md:border-b-0 md:border-r border-zinc-200 pb-4 md:pb-0 md:pr-4">
-            <div className="p-2 bg-white rounded-lg border border-zinc-200 shadow-2xs">
+            <div className="p-3 bg-white rounded-xl border border-zinc-200 shadow-2xs">
               <Image
                 src={qrCodeDataUrl}
                 alt={`UPI QR Code for ${invoice.invoice_number}`}
-                width={128}
-                height={128}
-                className="size-32"
+                width={192}
+                height={192}
+                className="size-48 sm:size-36"
                 unoptimized
               />
             </div>

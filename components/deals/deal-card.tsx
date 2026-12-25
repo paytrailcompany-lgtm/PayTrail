@@ -57,7 +57,7 @@ export function DealCard({ deal }: DealCardProps) {
 
   return (
     <>
-      <div className="p-5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs flex flex-col justify-between space-y-4 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all">
+      <div className="p-4 rounded-2xl bg-card border border-border flex flex-col justify-between space-y-4 hover:border-foreground/25 transition-colors">
         {/* Top bar: Brand & Status */}
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
@@ -78,10 +78,10 @@ export function DealCard({ deal }: DealCardProps) {
 
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="inline-flex size-10 sm:size-7 items-center justify-center rounded-md text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100 dark:hover:text-zinc-200 dark:hover:bg-zinc-800 transition-colors touch-manipulation"
+              className="inline-flex size-11 sm:size-9 items-center justify-center rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors touch-manipulation shrink-0"
               aria-label="Deal options"
             >
-              <MoreVertical className="size-4 sm:size-3.5" />
+              <MoreVertical className="size-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="text-xs">
               <DropdownMenuItem
@@ -118,23 +118,23 @@ export function DealCard({ deal }: DealCardProps) {
         {/* Commercial terms & Date */}
         <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs">
           <div>
-            <span className="text-[10px] text-zinc-400 uppercase font-mono block">Commercial Value</span>
-            <span className="text-base font-bold text-zinc-900 dark:text-zinc-100 font-mono tracking-tight">
+            <span className="text-xs text-muted-foreground uppercase font-mono block">Commercial Value</span>
+            <span className="text-base font-bold text-foreground font-mono tracking-tight">
               {formattedAmount}
             </span>
           </div>
 
           <div className="text-right space-y-0.5">
-            <div className="flex items-center gap-1 text-[11px] text-zinc-500 justify-end">
-              <Clock className="size-3 text-zinc-400" />
+            <div className="flex items-center gap-1 text-xs text-muted-foreground justify-end">
+              <Clock className="size-3.5 text-muted-foreground" />
               <span>
                 {deal.payment_terms_days === 0
                   ? 'Immediate'
                   : `Net ${deal.payment_terms_days}d`}
               </span>
             </div>
-            <div className="flex items-center gap-1 text-[11px] text-zinc-400 justify-end">
-              <Calendar className="size-3 text-zinc-400" />
+            <div className="flex items-center gap-1 text-xs text-muted-foreground justify-end">
+              <Calendar className="size-3.5 text-muted-foreground" />
               <span>{formattedDate}</span>
             </div>
           </div>

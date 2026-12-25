@@ -59,7 +59,7 @@ export function LandingNavbar({ isAuthenticated = false }: LandingNavbarProps) {
           : 'bg-background/80 border-b border-transparent'
       )}
     >
-      <div className="landing-container h-20 flex items-center justify-between gap-6">
+      <div className="landing-container h-16 lg:h-20 flex items-center justify-between gap-4 lg:gap-6">
         {/* Left: Brand Logo + compact Creator Finance label */}
         <Link href="/" className="flex items-center gap-3 group shrink-0">
           <div className="size-10 sm:size-11 rounded-xl bg-white border-2 border-foreground shadow-hard flex items-center justify-center p-1 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-hard-orange overflow-hidden shrink-0">
@@ -142,7 +142,7 @@ export function LandingNavbar({ isAuthenticated = false }: LandingNavbarProps) {
         {/* Mobile & Tablet Controls (< lg screens) */}
         <div className="flex lg:hidden items-center gap-2 sm:gap-3 shrink-0">
           <LocaleSwitcher variant="dropdown" className="hidden sm:inline-block" />
-          <ThemeToggle variant="dropdown" />
+          <ThemeToggle variant="dropdown" className="hidden sm:inline-flex" />
           {isAuthenticated ? (
             <Link
               href="/dashboard"
