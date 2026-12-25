@@ -97,21 +97,22 @@ export function FAQSection() {
   };
 
   return (
-    <section id="faq" className="py-12 md:py-16 border-b-2 border-foreground/15 bg-background">
+    <section id="faq" className="landing-section border-b border-foreground/15 bg-background relative overflow-x-clip">
       {/* Schema.org JSON-LD Structured Data for SEO */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLdData) }}
       />
 
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+      <div className="landing-container">
+        <div className="max-w-4xl mx-auto space-y-8">
         {/* Section Heading */}
         <div className="text-center space-y-4">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-tint border border-brand/30 text-brand-dark text-xs font-mono font-bold uppercase tracking-wider">
             <HelpCircle className="size-3.5" />
             Frequently Asked Questions
           </div>
-          <h2 className="font-display text-3xl sm:text-5xl font-black tracking-tight text-foreground">
+          <h2 className="font-display landing-heading font-black tracking-tight text-foreground">
             Clear, Honest Answers
           </h2>
           <p className="text-base text-muted-foreground leading-relaxed max-w-xl mx-auto">
@@ -183,6 +184,7 @@ export function FAQSection() {
           <Link href="/contact" className="text-brand font-bold hover:underline">
             Visit Contact Center &rarr;
           </Link>
+        </div>
         </div>
       </div>
     </section>

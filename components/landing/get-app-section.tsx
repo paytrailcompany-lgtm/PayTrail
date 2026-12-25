@@ -92,16 +92,16 @@ export function GetAppSection({ androidApkUrl, windowsAppUrl }: GetAppSectionPro
   return (
     <section
       id="app"
-      className="py-12 md:py-16 border-b-2 border-foreground/15 bg-secondary/20"
+      className="landing-section border-b border-foreground/15 bg-secondary/20 relative overflow-x-clip"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+      <div className="landing-container space-y-12">
         {/* Section Heading */}
         <div className="text-center max-w-3xl mx-auto space-y-4">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-tint border border-brand/30 text-brand-dark text-xs font-mono font-bold uppercase tracking-wider">
             <Download className="size-3.5" />
             Use in Browser or Install as an App
           </div>
-          <h2 className="font-display text-3xl sm:text-5xl font-black tracking-tight text-foreground">
+          <h2 className="font-display landing-heading font-black tracking-tight text-foreground">
             Get PayTrail on every device
           </h2>
           <p className="text-base text-muted-foreground leading-relaxed max-w-2xl mx-auto">

@@ -20,14 +20,14 @@ import { DEMO_SAMPLE_DEALS, computeDemoDashboardSummary } from '@/lib/demo-sampl
 export function ProductPreviewSection() {
   const summary = computeDemoDashboardSummary(DEMO_SAMPLE_DEALS);
   return (
-    <section id="preview" className="py-12 md:py-16 border-b-2 border-foreground/15 bg-background">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+    <section id="preview" className="landing-section border-b border-foreground/15 bg-background relative overflow-x-clip">
+      <div className="landing-container space-y-10">
         {/* Section Heading */}
         <div className="text-center max-w-2xl mx-auto space-y-4">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-tint border border-brand/30 text-brand-dark text-xs font-mono font-bold uppercase tracking-wider">
             Live Application Preview
           </div>
-          <h2 className="font-display text-3xl sm:text-5xl font-black tracking-tight text-foreground">
+          <h2 className="font-display landing-heading font-black tracking-tight text-foreground">
             A Calm, Powerful Command Center
           </h2>
           <p className="text-base text-muted-foreground leading-relaxed">
@@ -36,7 +36,7 @@ export function ProductPreviewSection() {
         </div>
 
         {/* High-Fidelity Browser Mockup Frame */}
-        <div className="max-w-6xl mx-auto rounded-2xl border-2 border-foreground bg-card shadow-hard-lg overflow-hidden">
+        <div className="rounded-2xl border-2 border-foreground bg-card shadow-hard-lg overflow-hidden">
           {/* Browser Chrome Toolbar */}
           <div className="border-b-2 border-foreground bg-secondary/80 px-4 py-3 flex items-center justify-between gap-4">
             {/* Window Controls */}

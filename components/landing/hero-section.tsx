@@ -16,35 +16,39 @@ import { DEMO_SAMPLE_DEALS, computeDemoDashboardSummary } from '@/lib/demo-sampl
 export function HeroSection() {
   const summary = computeDemoDashboardSummary(DEMO_SAMPLE_DEALS);
   return (
-    <section className="relative overflow-hidden pt-8 pb-12 md:pt-12 md:pb-16 border-b-2 border-foreground/15 bg-background">
-      {/* Editorial backdrop glow: only black-to-orange gradient allowed */}
-      <div className="absolute top-0 right-1/4 -z-10 w-96 h-96 bg-gradient-to-br from-brand/15 to-transparent blur-3xl pointer-events-none" />
+    <section className="relative overflow-x-clip overflow-y-visible pt-12 pb-16 md:pt-16 md:pb-20 lg:pt-20 lg:pb-24 border-b border-foreground/15 bg-background">
+      {/* Subtle full-bleed grid backdrop fading outward (black/orange only) */}
+      <div aria-hidden="true" className="landing-grid-bg absolute inset-0 pointer-events-none" />
+      <div
+        aria-hidden="true"
+        className="landing-orange-glow absolute -top-24 right-[8%] w-[52rem] h-[44rem] pointer-events-none"
+      />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-          {/* Left Column: Clear, Honest Headline & CTAs */}
-          <div className="lg:col-span-6 space-y-5 text-left">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-tint border border-brand/40 text-brand-dark text-xs font-mono font-bold uppercase tracking-wider">
-              <span className="size-2 rounded-full bg-brand" />
+      <div className="landing-container relative z-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 xl:gap-16 items-center">
+          {/* Left Column (5 cols): Editorial Headline, 2 Primary CTAs & Subtle Install Link Row */}
+          <div className="lg:col-span-5 space-y-6 text-left min-w-0">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-tint border border-brand/40 text-brand-dark text-xs font-mono font-bold uppercase tracking-wider">
+              <span className="size-2 rounded-full bg-brand shrink-0" />
               Built for Indian Creators &amp; Agencies
             </div>
 
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-foreground leading-[1.06]">
+            <h1 className="font-display landing-hero-title font-black tracking-tight text-foreground">
               Stop chasing brands for{' '}
               <span className="editorial-highlight">payments.</span>
             </h1>
 
-            <p className="text-base sm:text-lg text-muted-foreground max-w-xl leading-relaxed">
+            <p className="text-base sm:text-lg text-muted-foreground max-w-[60ch] leading-relaxed">
               Track sponsorships, create GST-ready invoices with UPI QR codes, and automate professional WhatsApp and email reminders. Get paid directly into your bank account.
             </p>
 
-            {/* CTAs */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+            {/* Primary + Secondary CTAs */}
+            <div className="flex flex-col sm:flex-row sm:flex-wrap xl:flex-nowrap items-stretch sm:items-center gap-3 pt-1">
               <Link
                 href="/signup"
                 className={cn(
                   buttonVariants({ variant: 'brand', size: 'lg' }),
-                  'w-full sm:w-auto font-bold gap-2 text-base min-h-[48px] touch-manipulation'
+                  'w-full sm:w-auto font-bold gap-2 text-base min-h-[50px] px-5 xl:px-7 whitespace-nowrap touch-manipulation'
                 )}
               >
                 Get started free
@@ -54,7 +58,7 @@ export function HeroSection() {
                 href="#preview"
                 className={cn(
                   buttonVariants({ variant: 'neo', size: 'lg' }),
-                  'w-full sm:w-auto font-semibold text-base gap-2 min-h-[48px] touch-manipulation'
+                  'w-full sm:w-auto font-semibold text-base gap-2 min-h-[50px] px-5 xl:px-7 whitespace-nowrap touch-manipulation'
                 )}
               >
                 <Play className="size-4 fill-foreground" />
@@ -62,115 +66,134 @@ export function HeroSection() {
               </a>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-0.5">
+            {/* Low-weight install link row */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
               <InstallPayTrailButton
                 source="hero"
                 label="Install PayTrail"
-                variant="outline"
+                variant="link"
                 size="sm"
-                className="border-foreground/20 hover:border-brand/50 bg-card/80 text-foreground"
+                className="h-auto min-h-0 p-0 text-sm font-medium text-muted-foreground hover:text-brand hover:no-underline underline underline-offset-4 decoration-border hover:decoration-brand"
               />
+              <span aria-hidden="true" className="hidden sm:inline text-muted-foreground/50">
+                &bull;
+              </span>
               <Link
                 href="/install"
-                className="text-xs font-mono text-muted-foreground hover:text-brand-dark underline underline-offset-4 transition-colors"
+                className="text-xs font-mono text-muted-foreground hover:text-brand underline underline-offset-4 transition-colors"
               >
                 Windows, Android &amp; iPhone guide
               </Link>
             </div>
 
-            <p className="text-xs sm:text-sm font-medium text-foreground/85 flex items-center gap-2 pt-1">
-              <ShieldCheck className="size-4 text-emerald-600 shrink-0" />
-              Official WhatsApp Business Platform &bull; GST/TDS invoices &bull; Direct bank &amp; UPI settlement
-            </p>
+            {/* Single-line desktop trust row (3 concise icon items) */}
+            <ul className="flex flex-col sm:flex-row sm:flex-wrap xl:flex-nowrap items-start sm:items-center gap-x-5 gap-y-2 pt-2 text-xs sm:text-[13px] font-medium text-muted-foreground xl:whitespace-nowrap">
+              <li className="inline-flex items-center gap-1.5 shrink-0">
+                <ShieldCheck className="size-4 text-emerald-500 shrink-0" />
+                <span>Official WhatsApp Business</span>
+              </li>
+              <li className="inline-flex items-center gap-1.5 shrink-0">
+                <FileText className="size-4 text-brand shrink-0" />
+                <span>GST/TDS invoices</span>
+              </li>
+              <li className="inline-flex items-center gap-1.5 shrink-0">
+                <CheckCheck className="size-4 text-emerald-500 shrink-0" />
+                <span>Direct bank &amp; UPI</span>
+              </li>
+            </ul>
           </div>
 
-          {/* Right Column: Compact Interactive-style Product Dashboard Snapshot */}
-          <div className="lg:col-span-6">
-            <div className="rounded-2xl border-2 border-foreground bg-card shadow-hard-lg overflow-hidden">
-              <div className="px-4 py-2.5 border-b-2 border-foreground bg-secondary/80 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="size-2.5 rounded-full bg-red-400 border border-foreground/30" />
-                  <span className="size-2.5 rounded-full bg-amber-400 border border-foreground/30" />
-                  <span className="size-2.5 rounded-full bg-emerald-400 border border-foreground/30" />
-                  <span className="ml-2 font-mono text-xs text-muted-foreground">
+          {/* Right Column (7 cols): Larger Commanding Dashboard Preview Card */}
+          <div className="lg:col-span-7 relative min-w-0">
+            <div
+              aria-hidden="true"
+              className="landing-orange-glow absolute -inset-10 sm:-inset-14 -z-10 pointer-events-none"
+            />
+            <div className="rounded-2xl border-2 border-foreground/90 bg-card shadow-hard-lg overflow-hidden xl:translate-x-3 2xl:translate-x-6">
+              <div className="px-4 sm:px-6 py-3.5 border-b border-border bg-secondary/80 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="size-2.5 rounded-full bg-red-400/90 border border-foreground/20 shrink-0" />
+                  <span className="size-2.5 rounded-full bg-amber-400/90 border border-foreground/20 shrink-0" />
+                  <span className="size-2.5 rounded-full bg-emerald-400/90 border border-foreground/20 shrink-0" />
+                  <span className="ml-2 font-mono text-xs text-muted-foreground truncate">
                     paytrail.online/dashboard
                   </span>
                 </div>
-                <span className="font-mono text-[11px] font-bold text-muted-foreground px-2 py-0.5 rounded bg-card border border-border">
+                <span className="font-mono text-xs font-bold text-muted-foreground px-2.5 py-1 rounded-md bg-card border border-border shrink-0">
                   Sample Preview
                 </span>
               </div>
 
-              <div className="p-4 sm:p-5 space-y-4 bg-secondary/20">
-                <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                  <div className="rounded-xl border border-foreground/20 bg-card p-2 sm:p-3 min-w-0">
-                    <div className="text-[10px] sm:text-[11px] font-mono text-muted-foreground truncate">Outstanding</div>
-                    <div className="font-display text-sm min-[400px]:text-base sm:text-xl font-black text-foreground mt-0.5 tabular-nums truncate">
+              <div className="p-5 sm:p-6 lg:p-7 space-y-5 bg-secondary/25">
+                <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5">
+                  <div className="rounded-xl border border-border bg-card p-3 sm:p-4 xl:p-5 min-w-0">
+                    <div className="text-xs font-mono text-muted-foreground truncate">Outstanding</div>
+                    <div className="font-display text-base sm:text-xl xl:text-2xl 2xl:text-3xl font-black text-foreground mt-1 tabular-nums whitespace-nowrap">
                       {formatINR(summary.outstandingPaise)}
                     </div>
                   </div>
-                  <div className="rounded-xl border border-foreground/20 bg-card p-2 sm:p-3 min-w-0">
-                    <div className="text-[10px] sm:text-[11px] font-mono text-muted-foreground flex items-center gap-1 truncate">
-                      <TrendingUp className="size-3 text-emerald-600 shrink-0" />
+                  <div className="rounded-xl border border-border bg-card p-3 sm:p-4 xl:p-5 min-w-0">
+                    <div className="text-xs font-mono text-muted-foreground flex items-center gap-1.5 truncate">
+                      <TrendingUp className="size-3.5 text-emerald-500 shrink-0" />
                       <span className="truncate">Collected</span>
                     </div>
-                    <div className="font-display text-sm min-[400px]:text-base sm:text-xl font-black text-emerald-600 mt-0.5 tabular-nums truncate">
+                    <div className="font-display text-base sm:text-xl xl:text-2xl 2xl:text-3xl font-black text-emerald-500 mt-1 tabular-nums whitespace-nowrap">
                       {formatINR(summary.collectedPaise)}
                     </div>
                   </div>
-                  <div className="rounded-xl border border-foreground/20 bg-card p-2 sm:p-3 min-w-0">
-                    <div className="text-[10px] sm:text-[11px] font-mono text-muted-foreground flex items-center gap-1 truncate">
-                      <AlertTriangle className="size-3 text-destructive shrink-0" />
+                  <div className="rounded-xl border border-border bg-card p-3 sm:p-4 xl:p-5 min-w-0">
+                    <div className="text-xs font-mono text-muted-foreground flex items-center gap-1.5 truncate">
+                      <AlertTriangle className="size-3.5 text-destructive shrink-0" />
                       <span className="truncate">Overdue</span>
                     </div>
-                    <div className="font-display text-sm min-[400px]:text-base sm:text-xl font-black text-destructive mt-0.5 tabular-nums truncate">
+                    <div className="font-display text-base sm:text-xl xl:text-2xl 2xl:text-3xl font-black text-destructive mt-1 tabular-nums whitespace-nowrap">
                       {formatINR(summary.overduePaise)}
                     </div>
                   </div>
                 </div>
 
-                <div className="rounded-xl border-2 border-foreground/20 bg-card divide-y divide-border overflow-hidden text-xs sm:text-[13px]">
+                <div className="rounded-xl border border-border bg-card divide-y divide-border overflow-hidden text-sm">
                   {DEMO_SAMPLE_DEALS.map((deal) => (
                     <div
                       key={deal.id}
                       className={cn(
-                        'px-3.5 py-2.5 flex items-center justify-between gap-2',
+                        'px-4 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between gap-3',
                         deal.status === 'overdue' && 'bg-red-50/40 dark:bg-red-950/20'
                       )}
                     >
-                      <div className="min-w-0">
-                        <div className="font-bold text-foreground truncate">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="font-bold text-foreground text-sm sm:text-base truncate">
                           {deal.brandName} &bull; {deal.campaignTitle}
                         </div>
-                        <div className="text-xs text-muted-foreground font-mono flex items-center gap-1">
+                        <div className="text-xs text-muted-foreground font-mono flex items-center gap-1.5">
                           {deal.status === 'pending' && (
-                            <CheckCheck className="size-3 text-emerald-600 shrink-0" />
+                            <CheckCheck className="size-3.5 text-emerald-500 shrink-0" />
                           )}
                           {deal.status === 'paid' && (
-                            <FileText className="size-3 text-brand shrink-0" />
+                            <FileText className="size-3.5 text-brand shrink-0" />
                           )}
                           <span className="truncate">{deal.heroLabel}</span>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2.5 shrink-0">
+                      <div className="flex items-center gap-3 shrink-0">
                         <span
                           className={cn(
-                            'font-display font-bold',
+                            'font-display font-bold text-sm sm:text-base tabular-nums',
                             deal.status === 'overdue' ? 'text-destructive' : 'text-foreground'
                           )}
                         >
                           {formatINR(deal.amountPaise)}
                         </span>
                         {deal.status === 'paid' ? (
-                          <span className="stamp-badge stamp-paid text-[10px] py-0.5 px-2">
+                          <span className="stamp-badge stamp-paid text-xs py-0.5 px-2.5">
                             {deal.badgeLabel}
                           </span>
                         ) : deal.status === 'overdue' ? (
-                          <span className="stamp-badge stamp-overdue text-[10px] py-0.5 px-2">
+                          <span className="stamp-badge stamp-overdue text-xs py-0.5 px-2.5">
                             {deal.badgeLabel}
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                          <span className="px-2.5 py-0.5 rounded text-xs font-mono font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
                             {deal.badgeLabel}
                           </span>
                         )}

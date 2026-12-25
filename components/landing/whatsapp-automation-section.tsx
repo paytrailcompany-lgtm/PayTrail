@@ -80,18 +80,18 @@ export function WhatsAppAutomationSection() {
   ];
 
   return (
-    <section id="whatsapp" className="py-12 md:py-16 border-b-2 border-foreground/15 bg-background relative overflow-hidden">
+    <section id="whatsapp" className="landing-section border-b border-foreground/15 bg-background relative overflow-x-clip">
       {/* Subtle brand glow (black/orange only) */}
-      <div className="absolute top-1/4 right-0 -z-10 w-80 h-80 bg-brand/10 blur-3xl pointer-events-none overflow-hidden" />
+      <div aria-hidden="true" className="landing-orange-glow absolute top-1/4 -right-24 -z-10 w-[38rem] h-[38rem] pointer-events-none" />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+      <div className="landing-container space-y-12">
         {/* Section Heading */}
         <div className="text-center max-w-3xl mx-auto space-y-4">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-tint border border-brand/30 text-brand-dark text-xs font-mono font-bold uppercase tracking-wider">
             <MessageSquare className="size-3.5" />
             Official WhatsApp Business Platform
           </div>
-          <h2 className="font-display text-3xl sm:text-5xl font-black tracking-tight text-foreground">
+          <h2 className="font-display landing-heading font-black tracking-tight text-foreground">
             Follow up where brands actually reply.
           </h2>
           <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">

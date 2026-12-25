@@ -334,11 +334,11 @@ describe('PWA Install UI Components (SSR & State Safety)', () => {
     expect(providerSrc).toContain('deferredPromptRef.current = null;');
     expect(providerSrc).toContain("setOutcomeStatus('accepted');");
     expect(providerSrc).not.toMatch(/outcome\s*===\s*'accepted'[\s\S]{0,120}setAppInstalledEventFired\(true\)/);
-    expect(providerSrc).toContain("trackPwaEvent({\n            event: 'pwa_install_accepted'");
-    expect(providerSrc).toContain("trackPwaEvent({\n          event: 'pwa_install_dismissed'");
+    expect(providerSrc).toMatch(/trackPwaEvent\(\{\s*event:\s*'pwa_install_accepted'/);
+    expect(providerSrc).toMatch(/trackPwaEvent\(\{\s*event:\s*'pwa_install_dismissed'/);
   });
 
-  it('wires InstallPayTrailButton into desktop navbar, mobile menu, hero, and footer', () => {
+  it('wires InstallPayTrailButton into mobile menu, hero link row, and footer while keeping desktop navbar uncluttered', () => {
     const navSrc = fs.readFileSync(
       path.join(process.cwd(), 'components/landing/landing-navbar.tsx'),
       'utf8'
@@ -352,7 +352,7 @@ describe('PWA Install UI Components (SSR & State Safety)', () => {
       'utf8'
     );
 
-    expect(navSrc).toContain('source="navbar_desktop"');
+    expect(navSrc).not.toContain('source="navbar_desktop"');
     expect(navSrc).toContain('source="navbar_mobile"');
     expect(heroSrc).toContain('source="hero"');
     expect(footerSrc).toContain('source="footer_cta"');

@@ -32,14 +32,16 @@ export function LandingFooter() {
   return (
     <>
       {/* Final Call to Action Section */}
-      <section className="py-12 md:py-16 border-t-2 border-foreground/15 bg-background relative overflow-hidden">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
+      <section className="landing-section border-t border-foreground/15 bg-background relative overflow-x-clip">
+        <div aria-hidden="true" className="landing-grid-bg absolute inset-0 pointer-events-none" />
+        <div aria-hidden="true" className="landing-orange-glow absolute inset-x-0 top-1/2 -translate-y-1/2 mx-auto w-[48rem] h-[28rem] pointer-events-none" />
+        <div className="landing-container relative z-10 text-center space-y-6">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-tint border border-brand/30 text-brand-dark text-xs font-mono font-bold uppercase tracking-wider">
             <Sparkles className="size-3.5" />
             Start in Under Two Minutes
           </div>
 
-          <h2 className="font-display text-3xl sm:text-5xl font-black tracking-tight text-foreground leading-[1.1]">
+          <h2 className="font-display landing-heading font-black tracking-tight text-foreground max-w-3xl mx-auto">
             Stop chasing brands for{' '}
             <span className="editorial-highlight">payments.</span>
           </h2>
@@ -85,10 +87,10 @@ export function LandingFooter() {
       </section>
 
       {/* Main Footer Links */}
-      <footer className="border-t-2 border-foreground/15 bg-card py-12 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8">
+      <footer className="border-t border-foreground/15 bg-card py-14 overflow-x-clip">
+        <div className="landing-container grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
           {/* Column 1: Brand & Statutory Identity */}
-          <div className="space-y-4 md:col-span-1">
+          <div className="space-y-4 min-w-0">
             <Link href="/" className="flex items-center gap-3 group">
               <div className="size-10 rounded-xl bg-white border-2 border-foreground shadow-hard flex items-center justify-center p-1 transition-transform group-hover:-translate-y-0.5 overflow-hidden">
                 <Image
@@ -251,7 +253,7 @@ export function LandingFooter() {
           </div>
 
           {/* Column 4: Support & Contact */}
-          <div className="space-y-3">
+          <div className="space-y-3 min-w-0">
             <span className="font-display font-bold text-xs uppercase tracking-wider text-foreground">
               Support &amp; Contact
             </span>
@@ -304,7 +306,7 @@ export function LandingFooter() {
                   <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground mb-1.5">
                     Connect With Us
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {siteConfig.hasInstagram && (
                       <a
                         href={siteConfig.instagramUrl}
@@ -396,7 +398,7 @@ export function LandingFooter() {
         </div>
 
         {/* Sub-footer Copyright & Legal Bar */}
-        <div className="max-w-7xl mx-auto mt-10 pt-6 border-t border-foreground/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono text-muted-foreground text-center sm:text-left">
+        <div className="landing-container mt-12 pt-6 border-t border-foreground/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono text-muted-foreground text-center sm:text-left">
           <div>
             &copy; {currentYear} {siteConfig.businessName}. Non-custodial creator workflow &bull; Direct settlement.
           </div>
