@@ -87,7 +87,48 @@ const nextConfig: NextConfig = {
           ...noStoreHeaders,
         ],
       },
-      // Allow social/link preview scrapers to fetch OG images & icons
+      // Service worker must always revalidate so app updates propagate reliably
+      {
+        source: '/sw.js',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=0, must-revalidate',
+          },
+          {
+            key: 'Service-Worker-Allowed',
+            value: '/',
+          },
+        ],
+      },
+      // Allow social/link preview scrapers and PWABuilder to fetch manifest, icons, screenshots & OG images
+      {
+        source: '/manifest.webmanifest',
+        headers: [
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
+      {
+        source: '/icons/:path*',
+        headers: [
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
+      {
+        source: '/screenshots/:path*',
+        headers: [
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
       {
         source: '/opengraph-image',
         headers: [

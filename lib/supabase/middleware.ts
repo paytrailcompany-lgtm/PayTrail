@@ -108,6 +108,8 @@ export async function updateSession(request: NextRequest) {
   const isStaticAsset =
     path.startsWith('/_next') ||
     path.startsWith('/images/') ||
+    path.startsWith('/icons/') ||
+    path.startsWith('/screenshots/') ||
     path === '/favicon.ico' ||
     path === '/icon.png' ||
     path === '/apple-icon.png' ||

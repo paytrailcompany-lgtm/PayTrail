@@ -2,26 +2,36 @@
  * PayTrail Progressive Web App (PWA) Service Worker
  *
  * CACHE POLICY (Strict Privacy & Financial Isolation):
- * - NEVER caches `/api/*`, `/dashboard/*`, `/deals/*`, `/invoices/*`, `/settings/*`, or external Supabase endpoints.
- * - Private financial, deals, invoices, and token data are ALWAYS fetched fresh over the network.
- * - Only immutable static shell assets (CSS, JS, fonts, app icons, and /offline fallback) are cached.
+ * - Same-origin only: never intercepts external APIs (Supabase, Razorpay, PostHog, Sentry, Google, Turnstile).
+ * - NEVER caches `/api/*`, `/auth/*`, `/login`, `/signup`, `/dashboard/*`, `/deals/*`, `/invoices/*`,
+ *   `/brands/*`, `/settings/*`, `/studio/*`, `/checkout/*`, `/admin/*`, `/portal/*`, or private data.
+ * - Private financial, deals, invoices, and auth responses are ALWAYS network-only.
+ * - Only safe static shell assets and the `/offline` fallback page are cached.
  */
 
-const CACHE_NAME = 'paytrail-static-v1';
+const CACHE_NAME = 'paytrail-static-v2';
 
-// Static assets to pre-cache on install
+// Public static assets to pre-cache on install
 const PRECACHE_ASSETS = [
   '/offline',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
+  '/icons/maskable-icon-192.png',
+  '/icons/maskable-icon-512.png',
   '/icons/icon.svg',
+  '/images/logo-mark.webp',
   '/favicon.ico',
 ];
 
-// Paths strictly excluded from caching (Privacy & Security)
+// Paths strictly excluded from caching (Privacy, Auth & Financial Security)
 const EXCLUDED_PATHS = [
   '/api/',
   '/admin',
+  '/auth/',
+  '/login',
+  '/signup',
+  '/forgot-password',
+  '/update-password',
   '/dashboard',
   '/deals',
   '/invoices',
@@ -31,15 +41,53 @@ const EXCLUDED_PATHS = [
   '/checkout',
   '/onboarding',
   '/portal',
+  '/privacy-center',
+  '/data-request',
+  '/help',
   '/u/',
-  '/auth/',
+  '/design-system',
 ];
+
+const INLINE_OFFLINE_HTML = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Offline | PayTrail</title>
+  <style>
+    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0B0B0B;color:#FAF7F2;font-family:system-ui,-apple-system,sans-serif;padding:24px;text-align:center}
+    .card{max-width:420px;border:2px solid #27272A;border-radius:16px;padding:32px;background:#141414}
+    h1{font-size:24px;margin:0 0 12px}
+    p{font-size:14px;color:#A1A1AA;line-height:1.5;margin:0 0 20px}
+    button{background:#FF5A1F;color:#0B0B0B;border:none;border-radius:10px;padding:12px 20px;font-weight:700;cursor:pointer}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>You're offline</h1>
+    <p>Check your internet connection to access live PayTrail deals, invoices, and reminders.</p>
+    <button onclick="location.reload()">Try Again</button>
+  </div>
+</body>
+</html>`;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_ASSETS))
+      .then(async (cache) => {
+        // Guarantee /offline is fetched cleanly; precache remaining assets individually so one blip never aborts install
+        await Promise.allSettled(
+          PRECACHE_ASSETS.map((assetUrl) =>
+            fetch(assetUrl, { cache: 'reload' }).then((res) => {
+              if (res && res.ok) {
+                return cache.put(assetUrl, res);
+              }
+              return undefined;
+            })
+          )
+        );
+      })
       .then(() => self.skipWaiting())
   );
 });
@@ -48,66 +96,85 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => {
-        return Promise.all(
+      .then((keys) =>
+        Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter((key) => key.startsWith('paytrail-') && key !== CACHE_NAME)
             .map((key) => caches.delete(key))
-        );
-      })
+        )
+      )
       .then(() => self.clients.claim())
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
 
-  // 1. Never intercept non-GET requests (mutations must always hit server)
+  // 1. Only handle GET requests (never intercept POST/PUT/PATCH/DELETE mutations)
   if (request.method !== 'GET') {
     return;
   }
 
-  // 2. Strict Security Boundary: Never cache API, Supabase, or private financial/auth routes
-  const isExcluded =
-    EXCLUDED_PATHS.some((path) => url.pathname.startsWith(path)) ||
-    url.hostname.includes('supabase.co') ||
-    url.hostname.includes('google') ||
-    url.hostname.includes('turnstile');
-
-  if (isExcluded) {
-    // Network-only for all private/financial endpoints. Never hit cache.
+  // 2. Strict Same-Origin Boundary: never intercept Supabase, Razorpay, PostHog, Sentry, Google, Turnstile, etc.
+  if (url.origin !== self.location.origin) {
     return;
   }
 
-  // 3. Navigation Requests (Page loads): Network-first with offline fallback
+  // 3. Never cache service worker script or manifest responses in runtime cache
+  if (url.pathname === '/sw.js' || url.pathname === '/manifest.webmanifest') {
+    return;
+  }
+
+  // 4. Strict Security Boundary: never cache API, auth, or private financial routes
+  if (EXCLUDED_PATHS.some((prefix) => url.pathname.startsWith(prefix))) {
+    return;
+  }
+
+  // 5. Navigation requests: Network-first with /offline fallback
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request).catch(async () => {
         const cache = await caches.open(CACHE_NAME);
         const cachedFallback = await cache.match('/offline');
-        return cachedFallback || Response.error();
+        if (cachedFallback) {
+          return cachedFallback;
+        }
+        return new Response(INLINE_OFFLINE_HTML, {
+          status: 503,
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        });
       })
     );
     return;
   }
 
-  // 4. Static Assets (_next/static, icons, images, fonts): Stale-While-Revalidate
+  // 6. Safe immutable/static assets only: Stale-While-Revalidate
   const isStaticAsset =
     url.pathname.startsWith('/_next/static/') ||
     url.pathname.startsWith('/icons/') ||
     url.pathname.startsWith('/images/') ||
-    url.pathname.endsWith('.svg') ||
-    url.pathname.endsWith('.png') ||
-    url.pathname.endsWith('.webp') ||
-    url.pathname.endsWith('.ico');
+    url.pathname.startsWith('/screenshots/') ||
+    /\.(svg|png|jpg|jpeg|webp|ico|woff2?)$/i.test(url.pathname);
 
   if (isStaticAsset) {
     event.respondWith(
       caches.match(request).then((cachedResponse) => {
         const fetchPromise = fetch(request)
           .then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200) {
+            const contentType = networkResponse.headers.get('content-type') || '';
+            const isSafeResponse =
+              networkResponse.status === 200 &&
+              networkResponse.type === 'basic' &&
+              !contentType.includes('text/html');
+
+            if (isSafeResponse) {
               const responseToCache = networkResponse.clone();
               caches.open(CACHE_NAME).then((cache) => {
                 cache.put(request, responseToCache);
@@ -120,6 +187,5 @@ self.addEventListener('fetch', (event) => {
         return cachedResponse || fetchPromise;
       })
     );
-    return;
   }
 });
