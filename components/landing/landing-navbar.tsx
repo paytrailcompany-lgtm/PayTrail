@@ -7,6 +7,7 @@ import { ArrowRight, Menu, X, Sparkles, LayoutDashboard } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { LocaleSwitcher } from '@/components/shared/locale-switcher';
+import { InstallPayTrailButton } from '@/components/pwa/install-paytrail-button';
 import { cn } from '@/lib/utils';
 
 interface LandingNavbarProps {
@@ -67,7 +68,7 @@ export function LandingNavbar({ isAuthenticated = false }: LandingNavbarProps) {
         </Link>
 
         {/* Desktop Nav Links */}
-        <nav className="hidden lg:flex items-center gap-6 xl:gap-7">
+        <nav className="hidden lg:flex items-center gap-4 xl:gap-6">
           {navLinks.map((link) => (
             <Link
               key={link.href}
@@ -79,10 +80,18 @@ export function LandingNavbar({ isAuthenticated = false }: LandingNavbarProps) {
           ))}
         </nav>
 
-        {/* Desktop Auth CTAs */}
-        <div className="hidden lg:flex items-center gap-3">
+        {/* Desktop Auth & Install CTAs */}
+        <div className="hidden lg:flex items-center gap-2 xl:gap-3">
           <LocaleSwitcher variant="dropdown" />
           <ThemeToggle variant="dropdown" />
+          <InstallPayTrailButton
+            source="navbar_desktop"
+            label="Install PayTrail"
+            compactLabel="Install"
+            variant="neo"
+            size="sm"
+            className="h-9 px-3 border-foreground/20 hover:border-brand/50"
+          />
           {isAuthenticated ? (
             <Link
               href="/dashboard"
@@ -187,6 +196,14 @@ export function LandingNavbar({ isAuthenticated = false }: LandingNavbarProps) {
           </div>
 
           <div className="pt-3 border-t border-border flex flex-col gap-2.5">
+            <InstallPayTrailButton
+              source="navbar_mobile"
+              label="Install PayTrail"
+              variant="neo"
+              size="default"
+              onAction={() => setMobileMenuOpen(false)}
+              className="w-full justify-center font-semibold border-foreground/20"
+            />
             {isAuthenticated ? (
               <Link
                 href="/dashboard"

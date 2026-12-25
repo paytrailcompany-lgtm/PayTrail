@@ -75,6 +75,7 @@ describe('Authoritative Route Access Matrix (FIX 1 Verification)', () => {
 
     const PUBLIC_PAGE_ROUTES = [
       '/',
+      '/install',
       '/terms',
       '/privacy',
       '/contact',

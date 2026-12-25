@@ -10,10 +10,24 @@ export type FunnelEvent =
   | 'paid_plan'
   | 'churn';
 
+export type PwaAnalyticsEvent =
+  | 'pwa_install_button_clicked'
+  | 'pwa_install_prompt_available'
+  | 'pwa_install_accepted'
+  | 'pwa_install_dismissed'
+  | 'pwa_app_installed';
+
 export interface AnalyticsPayload {
   event: FunnelEvent;
   properties?: Record<string, string | number | boolean | null>;
   consentGranted: boolean;
+  timestamp?: string;
+}
+
+export interface PwaAnalyticsPayload {
+  event: PwaAnalyticsEvent;
+  properties?: Record<string, string | number | boolean | null>;
+  consentGranted?: boolean;
   timestamp?: string;
 }
 
@@ -171,6 +185,28 @@ export function trackFunnelEvent(input: AnalyticsPayload): boolean {
       });
     } catch {
       // Never break user flows due to analytics errors
+    }
+  }
+  return true;
+}
+
+export function trackPwaEvent(input: PwaAnalyticsPayload): boolean {
+  const consentGranted = input.consentGranted ?? isAnalyticsConsentGranted();
+  if (!consentGranted) return false;
+
+  const properties = sanitizeAnalyticsProperties(input.properties);
+  if (typeof window !== 'undefined' && getPostHogConfig()) {
+    try {
+      if (!posthogInitialized) {
+        initPostHog();
+      }
+      const utms = readStoredUtmParams() ?? {};
+      posthog.capture(input.event, {
+        ...utms,
+        ...properties,
+      });
+    } catch {
+      // Never break install flows due to analytics errors
     }
   }
   return true;

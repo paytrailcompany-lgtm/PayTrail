@@ -182,6 +182,7 @@ export async function updateSession(request: NextRequest) {
   const isPublicMarketingPage =
     cleanPath === '/' ||
     cleanPath === '/demo' ||
+    cleanPath === '/install' ||
     cleanPath === '/security' ||
     cleanPath === '/terms' ||
     cleanPath === '/privacy' ||

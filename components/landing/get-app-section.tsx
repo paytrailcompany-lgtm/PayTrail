@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
+import Link from 'next/link';
 import {
   Download,
   Monitor,
@@ -11,39 +12,14 @@ import {
   Sparkles,
   ExternalLink,
   RefreshCw,
+  ArrowRight,
+  Loader2,
 } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { usePwaInstall } from '@/components/providers/pwa-install-provider';
 import { cn } from '@/lib/utils';
 
 type PlatformTab = 'desktop' | 'android' | 'ios';
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
-
-const emptySubscribe = () => () => {};
-
-function getStandaloneSnapshot(): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    const mediaStandalone = window.matchMedia?.('(display-mode: standalone)').matches;
-    const iosStandalone = Boolean(
-      (window.navigator as Navigator & { standalone?: boolean }).standalone
-    );
-    return Boolean(mediaStandalone || iosStandalone);
-  } catch {
-    return false;
-  }
-}
-
-function detectDefaultPlatform(): PlatformTab {
-  if (typeof navigator === 'undefined') return 'desktop';
-  const ua = navigator.userAgent.toLowerCase();
-  if (/iphone|ipad|ipod/.test(ua)) return 'ios';
-  if (/android/.test(ua)) return 'android';
-  return 'desktop';
-}
 
 export function normalizeSafeApkUrl(rawUrl?: string | null): string | null {
   if (!rawUrl) return null;
@@ -66,21 +42,28 @@ export interface GetAppSectionProps {
 }
 
 export function GetAppSection({ androidApkUrl, windowsAppUrl }: GetAppSectionProps) {
-  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
-  const isStandalone = useSyncExternalStore(emptySubscribe, getStandaloneSnapshot, () => false);
-  const detectedTab = useSyncExternalStore(
-    emptySubscribe,
-    detectDefaultPlatform,
-    () => 'desktop' as const
-  );
+  const {
+    mounted,
+    isInstalled,
+    canPrompt,
+    isPrompting,
+    status,
+    lastError,
+    platformInfo,
+    promptInstall,
+  } = usePwaInstall();
+
+  const detectedTab: PlatformTab =
+    platformInfo.platform === 'ios'
+      ? 'ios'
+      : platformInfo.platform === 'android'
+        ? 'android'
+        : 'desktop';
 
   const [selectedTab, setSelectedTab] = useState<PlatformTab | null>(null);
   const activeTab: PlatformTab = selectedTab ?? detectedTab;
   const setActiveTab = (tab: PlatformTab) => setSelectedTab(tab);
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [installState, setInstallState] = useState<'idle' | 'installed' | 'dismissed' | 'guide'>(
-    'idle'
-  );
+  const [showGuideHint, setShowGuideHint] = useState(false);
 
   const resolvedApkUrl = normalizeSafeApkUrl(
     androidApkUrl ?? process.env.NEXT_PUBLIC_ANDROID_APK_URL
@@ -89,41 +72,14 @@ export function GetAppSection({ androidApkUrl, windowsAppUrl }: GetAppSectionPro
     windowsAppUrl ?? process.env.NEXT_PUBLIC_WINDOWS_APP_URL
   );
 
-  useEffect(() => {
-    const handleBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-    };
-
-    const handleAppInstalled = () => {
-      setDeferredPrompt(null);
-      setInstallState('installed');
-    };
-
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-    window.addEventListener('appinstalled', handleAppInstalled);
-    return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-      window.removeEventListener('appinstalled', handleAppInstalled);
-    };
-  }, []);
-
   const handleInstallClick = async () => {
-    if (!deferredPrompt) {
-      setInstallState('guide');
+    if (!canPrompt) {
+      setShowGuideHint(true);
       return;
     }
-    try {
-      await deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice;
-      if (choice.outcome === 'accepted') {
-        setInstallState('installed');
-      } else {
-        setInstallState('dismissed');
-      }
-      setDeferredPrompt(null);
-    } catch {
-      setInstallState('guide');
+    const result = await promptInstall('get_app_section');
+    if (result === 'dismissed' || result === 'error' || result === 'unavailable') {
+      setShowGuideHint(true);
     }
   };
 
@@ -183,29 +139,67 @@ export function GetAppSection({ androidApkUrl, windowsAppUrl }: GetAppSectionPro
               </div>
 
               <div className="space-y-3">
-                {mounted && (isStandalone || installState === 'installed') ? (
-                  <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-3 text-xs sm:text-sm font-semibold text-emerald-300 flex items-center gap-2">
-                    <CheckCircle2 className="size-4 shrink-0" />
-                    <span>PayTrail App is already installed on this device</span>
-                  </div>
+                {mounted && isInstalled ? (
+                  <Link
+                    href="/dashboard"
+                    className={cn(
+                      buttonVariants({ variant: 'brand', size: 'lg' }),
+                      'w-full font-bold justify-center gap-2 min-h-[48px] touch-manipulation'
+                    )}
+                  >
+                    <ExternalLink className="size-4" />
+                    <span>Open PayTrail</span>
+                  </Link>
                 ) : (
                   <Button
                     type="button"
                     variant="brand"
                     size="lg"
+                    disabled={isPrompting}
                     onClick={handleInstallClick}
                     className="w-full font-bold justify-center gap-2 min-h-[48px] touch-manipulation"
                   >
-                    <Download className="size-4" />
-                    {deferredPrompt ? 'Install PayTrail App' : 'How to Install App'}
+                    {isPrompting ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <Download className="size-4" />
+                    )}
+                    {isPrompting
+                      ? 'Opening prompt…'
+                      : canPrompt
+                        ? 'Install PayTrail'
+                        : 'How to Install PayTrail'}
                   </Button>
                 )}
 
-                {installState === 'guide' && (
+                {mounted && status === 'accepted' && (
+                  <p className="text-[11px] font-mono text-emerald-300 leading-relaxed">
+                    Installation started — confirm in your browser if prompted and look for PayTrail on your Home Screen or Start Menu.
+                  </p>
+                )}
+
+                {lastError && (
+                  <p className="text-[11px] font-mono text-amber-300 leading-relaxed">
+                    {lastError}
+                  </p>
+                )}
+
+                {showGuideHint && !isInstalled && status !== 'accepted' && (
                   <p className="text-[11px] font-mono text-background/75 leading-relaxed">
                     Follow the quick steps for your device on the right — it takes under 15 seconds.
                   </p>
                 )}
+
+                <Link
+                  href="/install"
+                  className={cn(
+                    buttonVariants({ variant: 'outline', size: 'default' }),
+                    'w-full justify-center gap-2 min-h-[44px] bg-transparent border-background/25 text-background hover:bg-background/10 hover:text-background font-semibold touch-manipulation'
+                  )}
+                >
+                  <span>Full Install &amp; Troubleshooting Guide</span>
+                  <ArrowRight className="size-3.5" />
+                </Link>
 
                 {resolvedApkUrl ? (
                   <div className="space-y-1.5">

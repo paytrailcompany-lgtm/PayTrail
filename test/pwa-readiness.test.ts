@@ -42,6 +42,12 @@ describe('PWA & PWABuilder Readiness Audit', () => {
         expect(meta.width, `${icon.src} width`).toBe(w);
         expect(meta.height, `${icon.src} height`).toBe(h);
       }
+      if (icon.src === '/icons/icon.svg') {
+        const svgContent = fs.readFileSync(filePath, 'utf8');
+        expect(svgContent).not.toContain('stroke-dasharray');
+        expect(svgContent).not.toContain('fill="#0B0B0B"');
+        expect(svgContent).toContain('<svg');
+      }
     }
   });
 
@@ -100,6 +106,28 @@ describe('PWA & PWABuilder Readiness Audit', () => {
     expect(reg).toContain("document.readyState === 'complete'");
     expect(reg).toContain("updateViaCache: 'none'");
     expect(reg).toContain("SKIP_WAITING");
+  });
+
+  it('centralizes beforeinstallprompt and appinstalled listeners in a single provider', () => {
+    const provider = fs.readFileSync(
+      path.join(process.cwd(), 'components/providers/pwa-install-provider.tsx'),
+      'utf8'
+    );
+    const getAppSection = fs.readFileSync(
+      path.join(process.cwd(), 'components/landing/get-app-section.tsx'),
+      'utf8'
+    );
+    const layout = fs.readFileSync(path.join(process.cwd(), 'app/layout.tsx'), 'utf8');
+
+    expect(provider).toContain("addEventListener('beforeinstallprompt'");
+    expect(provider).toContain("removeEventListener('beforeinstallprompt'");
+    expect(provider).toContain("addEventListener('appinstalled'");
+    expect(provider).toContain("removeEventListener('appinstalled'");
+    expect(provider).toContain('event.preventDefault()');
+    expect(getAppSection).not.toContain('beforeinstallprompt');
+    expect(getAppSection).not.toContain('appinstalled');
+    expect(layout).toContain('<PwaInstallProvider>');
+    expect(layout).toContain('<PwaRegister />');
   });
 
   it('serves valid Android Digital Asset Links publicly without auth redirect', () => {

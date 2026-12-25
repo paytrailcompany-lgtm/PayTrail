@@ -5,6 +5,7 @@ import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { LocaleProvider } from "@/components/providers/locale-provider";
 import { PwaRegister } from "@/components/providers/pwa-register";
+import { PwaInstallProvider } from "@/components/providers/pwa-install-provider";
 import { AnalyticsProvider } from "@/components/providers/analytics-provider";
 import { NetworkStatusBanner } from "@/components/errors/network-status-banner";
 import { isValidLocale, DEFAULT_LOCALE, type Locale } from "@/lib/i18n";
@@ -152,10 +153,12 @@ export default async function RootLayout({
         >
           <LocaleProvider initialLocale={initialLocale}>
             <ToastProvider>
-              {children}
-              <NetworkStatusBanner />
-              <PwaRegister />
-              <AnalyticsProvider />
+              <PwaInstallProvider>
+                {children}
+                <NetworkStatusBanner />
+                <PwaRegister />
+                <AnalyticsProvider />
+              </PwaInstallProvider>
             </ToastProvider>
           </LocaleProvider>
         </ThemeProvider>

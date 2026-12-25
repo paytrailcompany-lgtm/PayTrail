@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button';
+import { InstallPayTrailButton } from '@/components/pwa/install-paytrail-button';
 import { siteConfig } from '@/lib/site-config';
 import { SupportEmailLink } from '@/components/shared/support-email-link';
 import {
@@ -67,6 +68,13 @@ export function LandingFooter() {
             >
               View pricing plans
             </Link>
+            <InstallPayTrailButton
+              source="footer_cta"
+              label="Install PayTrail"
+              variant="outline"
+              size="lg"
+              className="w-full sm:w-auto min-h-[48px] border-foreground/25 hover:border-brand/50 bg-card"
+            />
           </div>
 
           <p className="text-xs font-mono text-muted-foreground flex items-center justify-center gap-2 pt-2">
@@ -168,12 +176,12 @@ export function LandingFooter() {
               </li>
               <li>
                 <Link
-                  href="/#app"
+                  href="/install"
                   className="text-muted-foreground hover:text-brand transition-colors font-medium flex items-center gap-1.5"
                 >
-                  <span>Install App</span>
+                  <span>Install PayTrail App</span>
                   <span className="text-[9px] px-1 py-0.2 rounded bg-brand/10 text-brand font-mono font-bold">
-                    PC &amp; Mobile
+                    PWA
                   </span>
                 </Link>
               </li>

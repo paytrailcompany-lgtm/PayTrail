@@ -11,6 +11,13 @@
 
 const CACHE_NAME = 'paytrail-static-v2';
 
+// On localhost dev servers, /_next/static/ chunks mutate in place without new hashes.
+// Never cache or serve stale Next.js dev chunks there; production caching is unchanged.
+const isLocalDevHost =
+  self.location.hostname === 'localhost' ||
+  self.location.hostname === '127.0.0.1' ||
+  self.location.hostname === '[::1]';
+
 // Public static assets to pre-cache on install
 const PRECACHE_ASSETS = [
   '/offline',
@@ -103,6 +110,17 @@ self.addEventListener('activate', (event) => {
             .map((key) => caches.delete(key))
         )
       )
+      .then(async () => {
+        if (isLocalDevHost) {
+          const cache = await caches.open(CACHE_NAME);
+          const cachedRequests = await cache.keys();
+          await Promise.all(
+            cachedRequests
+              .filter((req) => new URL(req.url).pathname.startsWith('/_next/static/'))
+              .map((req) => cache.delete(req))
+          );
+        }
+      })
       .then(() => self.clients.claim())
   );
 });
@@ -129,6 +147,11 @@ self.addEventListener('fetch', (event) => {
 
   // 3. Never cache service worker script or manifest responses in runtime cache
   if (url.pathname === '/sw.js' || url.pathname === '/manifest.webmanifest') {
+    return;
+  }
+
+  // 3b. Never serve or store stale Next.js dev chunks on localhost
+  if (isLocalDevHost && url.pathname.startsWith('/_next/static/')) {
     return;
   }
 

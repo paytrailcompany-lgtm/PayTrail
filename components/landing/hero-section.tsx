@@ -9,6 +9,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
+import { InstallPayTrailButton } from '@/components/pwa/install-paytrail-button';
 import { cn, formatINR } from '@/lib/utils';
 import { DEMO_SAMPLE_DEALS, computeDemoDashboardSummary } from '@/lib/demo-sample-data';
 
@@ -59,6 +60,22 @@ export function HeroSection() {
                 <Play className="size-4 fill-foreground" />
                 View live demo
               </a>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-0.5">
+              <InstallPayTrailButton
+                source="hero"
+                label="Install PayTrail"
+                variant="outline"
+                size="sm"
+                className="border-foreground/20 hover:border-brand/50 bg-card/80 text-foreground"
+              />
+              <Link
+                href="/install"
+                className="text-xs font-mono text-muted-foreground hover:text-brand-dark underline underline-offset-4 transition-colors"
+              >
+                Windows, Android &amp; iPhone guide
+              </Link>
             </div>
 
             <p className="text-xs sm:text-sm font-medium text-foreground/85 flex items-center gap-2 pt-1">
