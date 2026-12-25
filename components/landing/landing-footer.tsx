@@ -168,6 +168,17 @@ export function LandingFooter() {
               </li>
               <li>
                 <Link
+                  href="/#app"
+                  className="text-muted-foreground hover:text-brand transition-colors font-medium flex items-center gap-1.5"
+                >
+                  <span>Install App</span>
+                  <span className="text-[9px] px-1 py-0.2 rounded bg-brand/10 text-brand font-mono font-bold">
+                    PC &amp; Mobile
+                  </span>
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/#faq"
                   className="text-muted-foreground hover:text-brand transition-colors font-medium"
                 >

@@ -8,6 +8,7 @@ import { FeaturesGridSection } from '@/components/landing/features-grid-section'
 import { PricingSection } from '@/components/landing/pricing-section';
 import { SecurityTrustSection } from '@/components/landing/security-trust-section';
 import { ViralStudioShowcaseSection } from '@/components/landing/viral-studio-showcase-section';
+import { GetAppSection } from '@/components/landing/get-app-section';
 import { FAQSection } from '@/components/landing/faq-section';
 import { LandingFooter } from '@/components/landing/landing-footer';
 import { FloatingWhatsAppButton } from '@/components/shared/floating-whatsapp-button';
@@ -77,7 +78,10 @@ export default async function HomePage() {
         {/* 9. Viral Studio (Bonus Subscriber Benefit) */}
         <ViralStudioShowcaseSection />
 
-        {/* 10. FAQ Section (with Schema.org JSON-LD) */}
+        {/* 10. Get the App (Desktop / Laptop / Android / iPhone) */}
+        <GetAppSection />
+
+        {/* 11. FAQ Section (with Schema.org JSON-LD) */}
         <FAQSection />
       </main>
 
