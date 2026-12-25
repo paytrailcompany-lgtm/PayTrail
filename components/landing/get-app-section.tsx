@@ -208,19 +208,24 @@ export function GetAppSection({ androidApkUrl, windowsAppUrl }: GetAppSectionPro
                 )}
 
                 {resolvedApkUrl ? (
-                  <a
-                    href={resolvedApkUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={cn(
-                      buttonVariants({ variant: 'outline', size: 'default' }),
-                      'w-full justify-center gap-2 min-h-[44px] bg-transparent border-background/30 text-background hover:bg-background/10 hover:text-background font-semibold touch-manipulation'
-                    )}
-                  >
-                    <Smartphone className="size-4" />
-                    <span>Download Android APK</span>
-                    <ExternalLink className="size-3.5" />
-                  </a>
+                  <div className="space-y-1.5">
+                    <a
+                      href={resolvedApkUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={cn(
+                        buttonVariants({ variant: 'outline', size: 'default' }),
+                        'w-full justify-center gap-2 min-h-[44px] bg-transparent border-background/30 text-background hover:bg-background/10 hover:text-background font-semibold touch-manipulation'
+                      )}
+                    >
+                      <Smartphone className="size-4" />
+                      <span>Download Android APK</span>
+                      <ExternalLink className="size-3.5" />
+                    </a>
+                    <p className="text-[11px] font-mono text-background/65 text-center">
+                      Android phones only &bull; On PC/Mac, use the Install button above
+                    </p>
+                  </div>
                 ) : (
                   <p className="text-[11px] font-mono text-background/65 text-center">
                     Direct Android APK coming soon &bull; Use instant install on any phone or PC today

@@ -39,12 +39,13 @@ describe('GetAppSection (Install App & Optional Direct Downloads)', () => {
     expect(html).not.toContain('Download for Windows');
   });
 
-  it('renders direct Download Android APK button when a valid HTTPS URL is provided', () => {
+  it('renders direct Download Android APK button labeled Android only when a valid HTTPS URL is provided', () => {
     const url = 'https://github.com/paytrailcompany-lgtm/PayTrail/releases/download/v1.0.0/paytrail.apk';
     const html = renderToStaticMarkup(
       React.createElement(GetAppSection, { androidApkUrl: url, windowsAppUrl: '' })
     );
     expect(html).toContain('Download Android APK');
+    expect(html).toContain('Android phones only');
     expect(html).toContain(url);
     expect(html).not.toContain('Download for Windows');
   });
