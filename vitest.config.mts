@@ -7,7 +7,14 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   test: {
     environment: 'node',
-    exclude: ['**/node_modules/**', '**/.next/**', 'astryx/**'],
+    exclude: [
+      '**/node_modules/**',
+      '**/.next/**',
+      '**/.kilo/**',
+      '**/.cursor/**',
+      '**/.gravitas/**',
+      'astryx/**',
+    ],
     setupFiles: ['./test/vitest.setup.ts'],
     alias: {
       '@': path.resolve(__dirname, './'),

@@ -85,28 +85,28 @@ export function HeroSection() {
               </div>
 
               <div className="p-4 sm:p-5 space-y-4 bg-secondary/20">
-                <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-                  <div className="rounded-xl border border-foreground/20 bg-card p-3">
-                    <div className="text-[11px] font-mono text-muted-foreground">Outstanding</div>
-                    <div className="font-display text-lg sm:text-xl font-black text-foreground mt-0.5">
+                <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                  <div className="rounded-xl border border-foreground/20 bg-card p-2 sm:p-3 min-w-0">
+                    <div className="text-[10px] sm:text-[11px] font-mono text-muted-foreground truncate">Outstanding</div>
+                    <div className="font-display text-sm min-[400px]:text-base sm:text-xl font-black text-foreground mt-0.5 tabular-nums truncate">
                       {formatINR(summary.outstandingPaise)}
                     </div>
                   </div>
-                  <div className="rounded-xl border border-foreground/20 bg-card p-3">
-                    <div className="text-[11px] font-mono text-muted-foreground flex items-center gap-1">
-                      <TrendingUp className="size-3 text-emerald-600" />
-                      Collected
+                  <div className="rounded-xl border border-foreground/20 bg-card p-2 sm:p-3 min-w-0">
+                    <div className="text-[10px] sm:text-[11px] font-mono text-muted-foreground flex items-center gap-1 truncate">
+                      <TrendingUp className="size-3 text-emerald-600 shrink-0" />
+                      <span className="truncate">Collected</span>
                     </div>
-                    <div className="font-display text-lg sm:text-xl font-black text-emerald-600 mt-0.5">
+                    <div className="font-display text-sm min-[400px]:text-base sm:text-xl font-black text-emerald-600 mt-0.5 tabular-nums truncate">
                       {formatINR(summary.collectedPaise)}
                     </div>
                   </div>
-                  <div className="rounded-xl border border-foreground/20 bg-card p-3">
-                    <div className="text-[11px] font-mono text-muted-foreground flex items-center gap-1">
-                      <AlertTriangle className="size-3 text-destructive" />
-                      Overdue
+                  <div className="rounded-xl border border-foreground/20 bg-card p-2 sm:p-3 min-w-0">
+                    <div className="text-[10px] sm:text-[11px] font-mono text-muted-foreground flex items-center gap-1 truncate">
+                      <AlertTriangle className="size-3 text-destructive shrink-0" />
+                      <span className="truncate">Overdue</span>
                     </div>
-                    <div className="font-display text-lg sm:text-xl font-black text-destructive mt-0.5">
+                    <div className="font-display text-sm min-[400px]:text-base sm:text-xl font-black text-destructive mt-0.5 tabular-nums truncate">
                       {formatINR(summary.overduePaise)}
                     </div>
                   </div>

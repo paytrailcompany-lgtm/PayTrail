@@ -133,6 +133,8 @@ export async function GET(request: NextRequest) {
           'Content-Type': 'text/csv; charset=utf-8',
           'Content-Disposition': `attachment; filename="paytrail_export_${dateStr}.csv"`,
           'Cache-Control': 'no-store, private',
+          'Referrer-Policy': 'no-referrer',
+          'X-Content-Type-Options': 'nosniff',
         },
       });
     }
@@ -145,6 +147,8 @@ export async function GET(request: NextRequest) {
         'Content-Type': 'application/json; charset=utf-8',
         'Content-Disposition': `attachment; filename="paytrail_export_${dateStr}.json"`,
         'Cache-Control': 'no-store, private',
+        'Referrer-Policy': 'no-referrer',
+        'X-Content-Type-Options': 'nosniff',
       },
     });
   } catch (err) {

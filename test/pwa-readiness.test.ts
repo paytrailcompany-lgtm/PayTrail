@@ -17,6 +17,7 @@ describe('PWA & PWABuilder Readiness Audit', () => {
     expect(m.start_url).toBe('/?source=pwa');
     expect(m.scope).toBe('/');
     expect(m.display).toBe('standalone');
+    expect(m.launch_handler?.client_mode).toBe('navigate-existing');
     expect(m.theme_color).toBe('#FF5A1F');
     expect(m.background_color).toBe('#0B0B0B');
     expect(m.prefer_related_applications).toBe(false);

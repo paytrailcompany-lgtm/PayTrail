@@ -65,8 +65,15 @@ export interface GetAppSectionProps {
 export function GetAppSection({ androidApkUrl }: GetAppSectionProps) {
   const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const isStandalone = useSyncExternalStore(emptySubscribe, getStandaloneSnapshot, () => false);
+  const detectedTab = useSyncExternalStore(
+    emptySubscribe,
+    detectDefaultPlatform,
+    () => 'desktop' as const
+  );
 
-  const [activeTab, setActiveTab] = useState<PlatformTab>('desktop');
+  const [selectedTab, setSelectedTab] = useState<PlatformTab | null>(null);
+  const activeTab: PlatformTab = selectedTab ?? detectedTab;
+  const setActiveTab = (tab: PlatformTab) => setSelectedTab(tab);
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [installState, setInstallState] = useState<'idle' | 'installed' | 'dismissed' | 'guide'>(
     'idle'
@@ -77,8 +84,6 @@ export function GetAppSection({ androidApkUrl }: GetAppSectionProps) {
   );
 
   useEffect(() => {
-    setActiveTab(detectDefaultPlatform());
-
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);

@@ -13,6 +13,9 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: '/',
     display: 'standalone',
     display_override: ['standalone'],
+    launch_handler: {
+      client_mode: 'navigate-existing',
+    },
     background_color: '#0B0B0B',
     theme_color: '#FF5A1F',
     orientation: 'portrait-primary',

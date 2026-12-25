@@ -112,6 +112,7 @@ export function MobileBottomNav({ user, profile }: MobileBottomNavProps) {
             href="/dashboard"
             prefetch={true}
             aria-label="Dashboard"
+            aria-current={isHomeActive ? 'page' : undefined}
             className={cn(
               'flex flex-col items-center justify-center gap-1 h-full py-1 text-center touch-manipulation transition-colors select-none',
               isHomeActive
@@ -133,6 +134,7 @@ export function MobileBottomNav({ user, profile }: MobileBottomNavProps) {
             href="/deals"
             prefetch={true}
             aria-label="Deals"
+            aria-current={isDealsActive ? 'page' : undefined}
             className={cn(
               'flex flex-col items-center justify-center gap-1 h-full py-1 text-center touch-manipulation transition-colors select-none',
               isDealsActive
@@ -154,6 +156,7 @@ export function MobileBottomNav({ user, profile }: MobileBottomNavProps) {
             href="/invoices"
             prefetch={true}
             aria-label="Invoices"
+            aria-current={isInvoicesActive ? 'page' : undefined}
             className={cn(
               'flex flex-col items-center justify-center gap-1 h-full py-1 text-center touch-manipulation transition-colors select-none',
               isInvoicesActive
@@ -175,6 +178,7 @@ export function MobileBottomNav({ user, profile }: MobileBottomNavProps) {
             href="/studio"
             prefetch={true}
             aria-label="Viral Studio"
+            aria-current={isStudioActive ? 'page' : undefined}
             className={cn(
               'flex flex-col items-center justify-center gap-1 h-full py-1 text-center touch-manipulation transition-colors select-none',
               isStudioActive
@@ -260,7 +264,7 @@ export function MobileBottomNav({ user, profile }: MobileBottomNavProps) {
                 <button
                   type="button"
                   onClick={() => setSheetOpen(false)}
-                  className="size-9 rounded-xl border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                  className="size-11 rounded-xl border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors touch-manipulation"
                   aria-label="Close sheet"
                 >
                   <X className="size-4" />

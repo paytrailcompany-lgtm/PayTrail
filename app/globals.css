@@ -69,7 +69,7 @@
   --brand-hover: #E04A12;
   --brand-foreground: #0A0A0A; /* Black text on orange for WCAG AA compliance */
   --brand-tint: #FFE9DD;
-  --brand-dark: #C2410C;       /* High-contrast orange for light backgrounds */
+  --brand-dark: #9A3412;       /* WCAG AA >= 5.8:1 on #FFE9DD and #FAF7F2 */
 
   /* Warm Neutrals */
   --secondary: #F2EFEA;
@@ -467,4 +467,18 @@
 
 .touch-manipulation {
   touch-action: manipulation;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (display-mode: standalone) {
+  body {
+    overscroll-behavior-y: contain;
+  }
 }
