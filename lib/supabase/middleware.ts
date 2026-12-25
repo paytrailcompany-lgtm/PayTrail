@@ -117,6 +117,7 @@ export async function updateSession(request: NextRequest) {
     path === '/sitemap.xml' ||
     path === '/manifest.webmanifest' ||
     path === '/security.txt' ||
+    path === '/.well-known/assetlinks.json' ||
     path === '/opengraph-image' ||
     path === '/twitter-image' ||
     /\.(svg|png|jpg|jpeg|gif|webp|ico|webmanifest|txt|xml|js|css)$/i.test(path);

@@ -87,6 +87,24 @@ const nextConfig: NextConfig = {
           ...noStoreHeaders,
         ],
       },
+      // Android Trusted Web Activity (TWA) Digital Asset Links
+      {
+        source: '/.well-known/assetlinks.json',
+        headers: [
+          {
+            key: 'Content-Type',
+            value: 'application/json; charset=utf-8',
+          },
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=3600',
+          },
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
       // Service worker must always revalidate so app updates propagate reliably
       {
         source: '/sw.js',

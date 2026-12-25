@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "online.paytrail.www.twa",
+      "sha256_cert_fingerprints": [
+        "20:8B:BB:F6:F3:F5:80:CD:5D:50:14:ED:A3:0C:8C:26:30:4A:20:BC:F0:84:A0:F6:F7:AB:00:85:2C:26:88:08"
+      ]
+    }
+  }
+]

@@ -101,4 +101,17 @@ describe('PWA & PWABuilder Readiness Audit', () => {
     expect(reg).toContain("updateViaCache: 'none'");
     expect(reg).toContain("SKIP_WAITING");
   });
+
+  it('serves valid Android Digital Asset Links publicly without auth redirect', () => {
+    const assetLinksPath = path.join(process.cwd(), 'public/.well-known/assetlinks.json');
+    expect(fs.existsSync(assetLinksPath)).toBe(true);
+    const parsed = JSON.parse(fs.readFileSync(assetLinksPath, 'utf8'));
+    expect(Array.isArray(parsed)).toBe(true);
+    expect(parsed[0].target.namespace).toBe('android_app');
+    expect(parsed[0].target.package_name).toBe('online.paytrail.www.twa');
+    expect(parsed[0].target.sha256_cert_fingerprints.length).toBeGreaterThan(0);
+
+    const mw = fs.readFileSync(path.join(process.cwd(), 'lib/supabase/middleware.ts'), 'utf8');
+    expect(mw).toContain("path === '/.well-known/assetlinks.json'");
+  });
 });
