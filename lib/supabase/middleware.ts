@@ -115,6 +115,8 @@ export async function updateSession(request: NextRequest) {
     path === '/sitemap.xml' ||
     path === '/manifest.webmanifest' ||
     path === '/security.txt' ||
+    path === '/opengraph-image' ||
+    path === '/twitter-image' ||
     /\.(svg|png|jpg|jpeg|gif|webp|ico|webmanifest|txt|xml|js|css)$/i.test(path);
 
   if (isStaticAsset) {
@@ -176,6 +178,8 @@ export async function updateSession(request: NextRequest) {
   const cleanPath = path.replace(/\/+$/, '') || '/';
   const isPublicMarketingPage =
     cleanPath === '/' ||
+    cleanPath === '/demo' ||
+    cleanPath === '/security' ||
     cleanPath === '/terms' ||
     cleanPath === '/privacy' ||
     cleanPath === '/contact' ||

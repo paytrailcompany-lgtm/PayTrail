@@ -32,7 +32,7 @@ export function buildCspHeader({
 }: CspBuildOptions): string {
   const directives = [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://checkout.razorpay.com https://challenges.cloudflare.com https://accounts.google.com/gsi/client${isDev ? " 'unsafe-eval'" : ''}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://checkout.razorpay.com https://challenges.cloudflare.com https://accounts.google.com/gsi/client https://*.i.posthog.com https://*.posthog.com${isDev ? " 'unsafe-eval'" : ''}`,
     // Inline style="" attributes are injected by React progress bars, Base UI portals, Razorpay, and Turnstile
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data: https://*.supabase.co https://*.razorpay.com https:",
@@ -42,7 +42,7 @@ export function buildCspHeader({
     "form-action 'self'",
     "frame-ancestors 'none'",
     "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://challenges.cloudflare.com https://accounts.google.com",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://lumberjack.razorpay.com https://challenges.cloudflare.com https://accounts.google.com https://*.upstash.io https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://lumberjack.razorpay.com https://challenges.cloudflare.com https://accounts.google.com https://*.upstash.io https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io https://*.i.posthog.com https://*.posthog.com",
     "worker-src 'self' blob:",
   ];
 

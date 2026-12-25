@@ -5,6 +5,7 @@ import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { LocaleProvider } from "@/components/providers/locale-provider";
 import { PwaRegister } from "@/components/providers/pwa-register";
+import { AnalyticsProvider } from "@/components/providers/analytics-provider";
 import { NetworkStatusBanner } from "@/components/errors/network-status-banner";
 import { isValidLocale, DEFAULT_LOCALE, type Locale } from "@/lib/i18n";
 import { siteConfig } from "@/lib/site-config";
@@ -31,9 +32,25 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://www.paytrail.online"),
   title: "PayTrail - Get Paid on Time for Every Brand Deal",
   description:
     "GST-ready invoicing, milestone payment tracking, and automated brand follow-ups for Indian creators. Never chase a brand for money again.",
+  openGraph: {
+    title: "PayTrail - Get Paid on Time for Every Brand Deal",
+    description:
+      "GST-ready invoicing, milestone payment tracking, and automated brand follow-ups for Indian creators. Never chase a brand for money again.",
+    url: "/",
+    siteName: "PayTrail",
+    locale: "en_IN",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "PayTrail - Get Paid on Time for Every Brand Deal",
+    description:
+      "GST-ready invoicing, milestone payment tracking, and automated brand follow-ups for Indian creators.",
+  },
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
@@ -138,6 +155,7 @@ export default async function RootLayout({
               {children}
               <NetworkStatusBanner />
               <PwaRegister />
+              <AnalyticsProvider />
             </ToastProvider>
           </LocaleProvider>
         </ThemeProvider>

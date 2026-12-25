@@ -16,6 +16,24 @@ export const metadata = {
   title: 'PayTrail | Automated WhatsApp & Email Payment Reminders for Creators',
   description:
     'The creator-first finance operating platform for Indian creators and influencers. Log brand deals, generate GST & TDS-compliant invoices, track payment milestones, and automate polite follow-ups on WhatsApp and email via the official WhatsApp Business Platform.',
+  alternates: {
+    canonical: '/',
+  },
+  openGraph: {
+    title: 'PayTrail | Stop Chasing Brands for Payments',
+    description:
+      'GST & TDS-ready invoices with UPI QR codes, milestone tracking, and automated WhatsApp & email payment reminders for Indian creators.',
+    url: '/',
+    siteName: 'PayTrail',
+    locale: 'en_IN',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'PayTrail | Stop Chasing Brands for Payments',
+    description:
+      'GST & TDS-ready invoices with UPI QR codes, milestone tracking, and automated WhatsApp & email reminders for Indian creators.',
+  },
 };
 
 export default async function HomePage() {

@@ -89,6 +89,24 @@ const nextConfig: NextConfig = {
       },
       // Allow social/link preview scrapers to fetch OG images & icons
       {
+        source: '/opengraph-image',
+        headers: [
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
+      {
+        source: '/twitter-image',
+        headers: [
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
+      {
         source: '/u/:handle/opengraph-image',
         headers: [
           {

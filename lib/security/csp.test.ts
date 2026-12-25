@@ -26,9 +26,13 @@ describe('Nonce-Based Content Security Policy (Group C)', () => {
     expect(scriptSrc).toContain('https://checkout.razorpay.com');
     expect(scriptSrc).toContain('https://challenges.cloudflare.com');
     expect(scriptSrc).toContain('https://accounts.google.com/gsi/client');
+    expect(scriptSrc).toContain('https://*.i.posthog.com');
+    expect(scriptSrc).toContain('https://*.posthog.com');
     expect(header).toContain('frame-src');
     expect(header).toContain('https://challenges.cloudflare.com');
     expect(header).toContain('https://accounts.google.com');
+    expect(header).toContain('connect-src');
+    expect(header).toContain('https://*.i.posthog.com');
     expect(header).toContain('upgrade-insecure-requests');
   });
 
