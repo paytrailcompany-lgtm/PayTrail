@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, vi, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -125,11 +125,17 @@ describe('Phase 6: Owner Admin Controls, Privacy & DPDP Documentation Verificati
   });
 
   describe('1. Owner Admin Revoke Action (revokeWhatsAppConnectionAction)', () => {
-    it('validates input parameters and rejects invalid UUID or short reason', async () => {
-      const { revokeWhatsAppConnectionAction } = await import(
-        '@/app/(admin)/admin/actions-platform'
-      );
+    let revokeWhatsAppConnectionAction: (
+      connectionId: string,
+      reason: string
+    ) => Promise<{ success?: boolean; error?: string }>;
 
+    beforeAll(async () => {
+      const mod = await import('@/app/(admin)/admin/actions-platform');
+      revokeWhatsAppConnectionAction = mod.revokeWhatsAppConnectionAction;
+    }, 15000);
+
+    it('validates input parameters and rejects invalid UUID or short reason', async () => {
       // Invalid UUID
       const res1 = await revokeWhatsAppConnectionAction('not-a-uuid', 'Valid reason string');
       expect(res1.error).toContain('Invalid connection ID');
@@ -144,10 +150,6 @@ describe('Phase 6: Owner Admin Controls, Privacy & DPDP Documentation Verificati
     });
 
     it('enforces fresh MFA and owner admin verification before executing revocation', async () => {
-      const { revokeWhatsAppConnectionAction } = await import(
-        '@/app/(admin)/admin/actions-platform'
-      );
-
       mockAssertFreshMfa.mockRejectedValueOnce(
         new Error('MFA step-up required for high-risk action')
       );
@@ -162,10 +164,6 @@ describe('Phase 6: Owner Admin Controls, Privacy & DPDP Documentation Verificati
     });
 
     it('returns error when connection does not exist', async () => {
-      const { revokeWhatsAppConnectionAction } = await import(
-        '@/app/(admin)/admin/actions-platform'
-      );
-
       const connId = '11111111-1111-4111-8111-111111111111';
       const res = await revokeWhatsAppConnectionAction(connId, 'Abusive spamming pattern');
 

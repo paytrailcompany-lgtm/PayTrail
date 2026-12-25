@@ -9,6 +9,7 @@ import { uuidSchema } from '@/lib/validations/common';
 import { assertNotViewAsReadOnly } from '@/lib/security/view-as';
 import { sanitizeHttpUrl } from '@/lib/security/sanitize';
 import { createSafeActionError } from '@/lib/security/safe-errors';
+import type { Database } from '@/lib/types/database';
 
 const WHATSAPP_CONSENT_ATTESTATION_TEXT =
   'I confirm this contact has agreed to receive payment communications from me on WhatsApp.';
@@ -319,7 +320,7 @@ export async function updateContactAction(
   const waConsentChecked = formData.get('whatsappConsent') === 'on';
   const nowIso = new Date().toISOString();
 
-  const updatePayload: Record<string, unknown> = {
+  const updatePayload: Database['public']['Tables']['contacts']['Update'] = {
     name,
     role,
     email: email.toLowerCase(),

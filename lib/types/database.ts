@@ -224,6 +224,9 @@ export interface Database {
           opted_out_at: string | null;
           opt_out_reason: string | null;
           opt_out_channel: string | null;
+          whatsapp_consent_at: string | null;
+          whatsapp_consent_by: string | null;
+          whatsapp_consent_text: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -242,6 +245,9 @@ export interface Database {
           opted_out_at?: string | null;
           opt_out_reason?: string | null;
           opt_out_channel?: string | null;
+          whatsapp_consent_at?: string | null;
+          whatsapp_consent_by?: string | null;
+          whatsapp_consent_text?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -260,6 +266,9 @@ export interface Database {
           opted_out_at?: string | null;
           opt_out_reason?: string | null;
           opt_out_channel?: string | null;
+          whatsapp_consent_at?: string | null;
+          whatsapp_consent_by?: string | null;
+          whatsapp_consent_text?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -2366,6 +2375,33 @@ export interface Database {
           is_drill?: boolean;
           created_at?: string;
           updated_at?: string;
+        };
+        Relationships: [];
+      };
+      whatsapp_consent_attestations: {
+        Row: {
+          id: string;
+          creator_id: string;
+          contact_id: string;
+          attestation_text: string;
+          attested_at: string;
+          source: string;
+        };
+        Insert: {
+          id?: string;
+          creator_id: string;
+          contact_id: string;
+          attestation_text: string;
+          attested_at?: string;
+          source?: string;
+        };
+        Update: {
+          id?: string;
+          creator_id?: string;
+          contact_id?: string;
+          attestation_text?: string;
+          attested_at?: string;
+          source?: string;
         };
         Relationships: [];
       };
