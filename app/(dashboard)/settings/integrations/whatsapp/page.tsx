@@ -54,7 +54,7 @@ export default async function WhatsAppIntegrationPage() {
       : null);
 
   return (
-    <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="app-container space-y-8">
       {/* Breadcrumb Navigation */}
       <div className="flex items-center gap-2 text-xs text-muted-foreground pb-2 border-b border-border">
         <Link href="/settings" className="hover:text-foreground transition-colors flex items-center gap-1">

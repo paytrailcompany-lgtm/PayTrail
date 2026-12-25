@@ -5,9 +5,9 @@ import Link from 'next/link';
 import { type MetricDeal, type MetricMilestone } from '@/lib/dashboard-metrics';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { formatINR, formatDate, cn } from '@/lib/utils';
-import { ArrowRight, Building2, Calendar, Sparkles } from 'lucide-react';
+import { ArrowRight, Sparkles } from 'lucide-react';
 
 interface RecentDealsProps {
   deals: MetricDeal[];
@@ -26,10 +26,10 @@ export function RecentDeals({ deals, milestones }: RecentDealsProps) {
             href="/deals/new"
             className={cn(
               buttonVariants({ variant: 'brand', size: 'sm' }),
-              'font-semibold gap-1.5'
+              'font-semibold gap-1.5 min-h-[40px]'
             )}
           >
-            <Sparkles className="size-3.5" />
+            <Sparkles className="size-4" />
             <span>Create First Deal</span>
           </Link>
         }
@@ -45,56 +45,88 @@ export function RecentDeals({ deals, milestones }: RecentDealsProps) {
   }
 
   return (
-    <div className="divide-y divide-border">
-      {deals.slice(0, 5).map((deal) => {
-        const totalPaid = paidByDeal.get(deal.id) || 0;
-        const percentPaid =
-          deal.total_amount_paise > 0
-            ? Math.min(100, Math.round((totalPaid / deal.total_amount_paise) * 100))
-            : 0;
+    <div className="w-full overflow-x-auto -mx-2 px-2">
+      <table className="w-full min-w-[640px] border-collapse text-left">
+        <thead className="sticky top-0 z-10 bg-card border-b border-border">
+          <tr>
+            <th className="py-3 pr-4 text-xs font-mono font-semibold uppercase tracking-wider text-muted-foreground">
+              Campaign &amp; Brand
+            </th>
+            <th className="py-3 px-4 text-xs font-mono font-semibold uppercase tracking-wider text-muted-foreground">
+              Status
+            </th>
+            <th className="py-3 px-4 text-xs font-mono font-semibold uppercase tracking-wider text-muted-foreground">
+              Deal Date
+            </th>
+            <th className="py-3 px-4 text-xs font-mono font-semibold uppercase tracking-wider text-muted-foreground text-right">
+              Amount
+            </th>
+            <th className="py-3 px-4 text-xs font-mono font-semibold uppercase tracking-wider text-muted-foreground text-right">
+              Collected
+            </th>
+            <th className="py-3 pl-4 text-xs font-mono font-semibold uppercase tracking-wider text-muted-foreground text-right">
+              Action
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border/70">
+          {deals.slice(0, 8).map((deal) => {
+            const totalPaid = paidByDeal.get(deal.id) || 0;
+            const percentPaid =
+              deal.total_amount_paise > 0
+                ? Math.min(100, Math.round((totalPaid / deal.total_amount_paise) * 100))
+                : 0;
 
-        return (
-          <Link
-            key={deal.id}
-            href={`/deals/${deal.id}`}
-            className="py-3.5 px-3 -mx-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl hover:bg-secondary/60 transition-colors group"
-          >
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="font-display font-bold text-xs text-foreground group-hover:text-brand-dark transition-colors">
-                  {deal.campaign_name}
-                </span>
-                <StatusBadge status={deal.status} />
-              </div>
-
-              <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
-                <span className="inline-flex items-center gap-1 font-semibold text-foreground/80">
-                  <Building2 className="size-3 text-muted-foreground" />
-                  {deal.brands?.name || 'Brand'}
-                </span>
-                <span>•</span>
-                <span className="inline-flex items-center gap-1">
-                  <Calendar className="size-3 text-muted-foreground" />
+            return (
+              <tr
+                key={deal.id}
+                className="group hover:bg-secondary/50 transition-colors duration-150"
+              >
+                <td className="py-4 pr-4">
+                  <Link
+                    href={`/deals/${deal.id}`}
+                    className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded"
+                  >
+                    <div className="text-sm font-semibold text-foreground group-hover:text-brand transition-colors">
+                      {deal.campaign_name}
+                    </div>
+                    <div className="text-xs text-muted-foreground mt-0.5">
+                      {deal.brands?.name || 'Brand'}
+                    </div>
+                  </Link>
+                </td>
+                <td className="py-4 px-4">
+                  <StatusBadge status={deal.status} />
+                </td>
+                <td className="py-4 px-4 text-sm text-muted-foreground whitespace-nowrap tabular-nums">
                   {formatDate(deal.deal_date)}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between sm:justify-end gap-5 text-right">
-              <div>
-                <span className="text-sm font-semibold tabular-nums text-foreground block">
+                </td>
+                <td className="py-4 px-4 text-sm font-semibold text-foreground text-right whitespace-nowrap tabular-nums">
                   {formatINR(deal.total_amount_paise)}
-                </span>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {percentPaid}% collected ({formatINR(totalPaid)})
-                </span>
-              </div>
-
-              <ArrowRight className="size-4 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
-            </div>
-          </Link>
-        );
-      })}
+                </td>
+                <td className="py-4 px-4 text-right whitespace-nowrap">
+                  <div className="text-sm font-medium text-foreground tabular-nums">
+                    {percentPaid}%
+                  </div>
+                  <div className="text-xs text-muted-foreground tabular-nums">
+                    {formatINR(totalPaid)}
+                  </div>
+                </td>
+                <td className="py-4 pl-4 text-right whitespace-nowrap">
+                  <Link
+                    href={`/deals/${deal.id}`}
+                    aria-label={`Open ${deal.campaign_name}`}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-brand transition-colors"
+                  >
+                    <span>Open</span>
+                    <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </Link>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }

@@ -42,7 +42,7 @@ export default async function EditDealPage({ params }: PageProps) {
     .order('name', { ascending: true });
 
   return (
-    <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+    <div className="app-container">
       <DealForm brands={brands || []} deal={deal} />
     </div>
   );

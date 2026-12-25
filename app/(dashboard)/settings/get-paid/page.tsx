@@ -60,7 +60,7 @@ export default async function GetPaidSettingsPage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="app-container space-y-6">
       <div className="space-y-1">
         <h1 className="font-display font-black text-2xl sm:text-3xl text-foreground">
           &quot;Get Paid&quot; Link Manager

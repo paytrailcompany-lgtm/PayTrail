@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getAuthenticatedUser, getAuthenticatedProfile } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
-import { Navbar } from '@/components/shared/navbar';
+import { AppShell } from '@/components/shared/app-shell';
 import { MobileBottomNav } from '@/components/shared/mobile-bottom-nav';
 import { ViewAsBanner } from '@/components/admin/view-as-banner';
 import { getViewAsSession, getViewAsRemainingMinutes } from '@/lib/security/view-as';
@@ -39,6 +39,8 @@ export default async function DashboardLayout({
 
   const remainingMinutes = getViewAsRemainingMinutes(viewAsData);
 
+  const hasShell = Boolean(profile?.onboarding_completed);
+
   return (
     <div className="min-h-dvh bg-background text-foreground flex flex-col">
       {viewAsData && (
@@ -47,13 +49,16 @@ export default async function DashboardLayout({
           remainingMinutes={remainingMinutes}
         />
       )}
-      {profile?.onboarding_completed && <Navbar user={user} profile={profile} />}
       <ReconsentGate />
-      <main className="flex-1 flex flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-0">
-        {children}
-      </main>
-      {profile?.onboarding_completed && (
-        <MobileBottomNav user={user} profile={profile} />
+      {hasShell && profile ? (
+        <>
+          <AppShell user={{ id: user.id, email: user.email }} profile={profile}>
+            {children}
+          </AppShell>
+          <MobileBottomNav user={user} profile={profile} />
+        </>
+      ) : (
+        <main className="flex-1 flex flex-col">{children}</main>
       )}
     </div>
   );

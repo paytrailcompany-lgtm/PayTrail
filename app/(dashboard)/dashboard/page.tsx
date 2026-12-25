@@ -1,8 +1,8 @@
 import { redirect } from 'next/navigation';
 import { getAuthenticatedUser, getAuthenticatedProfile, createClient } from '@/lib/supabase/server';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { formatINR, cn } from '@/lib/utils';
 import {
   calculateDashboardKPIs,
@@ -25,6 +25,7 @@ import {
   ArrowRight,
   ShieldCheck,
   Zap,
+  Receipt,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -122,30 +123,44 @@ export default async function DashboardPage() {
     : 'Not provided';
 
   return (
-    <div className="max-w-7xl mx-auto w-full px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6 sm:space-y-8">
+    <div className="app-container space-y-8">
       {/* Welcome Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-border/70">
-        <div>
-          <div className="flex items-center gap-2.5 flex-wrap">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-border/80">
+        <div className="min-w-0">
+          <div className="flex items-center gap-3 flex-wrap">
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
               Welcome back, {profile.full_name}
             </h1>
-            <Badge variant="outline" className="text-xs bg-emerald-500/10 text-emerald-700 border-emerald-500/20 dark:text-emerald-300">
-              <CheckCircle2 className="size-3 mr-1" />
+            <Badge
+              variant="outline"
+              className="text-xs bg-emerald-500/10 text-emerald-700 border-emerald-500/20 dark:text-emerald-300"
+            >
+              <CheckCircle2 className="size-3.5 mr-1" />
               Verified creator
             </Badge>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {profile.business_name} · <span className="text-foreground/80 font-medium">@{profile.handle}</span>
+          <p className="mt-1.5 text-sm sm:text-base text-muted-foreground">
+            {profile.business_name} &middot;{' '}
+            <span className="text-foreground/90 font-medium">@{profile.handle}</span>
           </p>
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
+        <div className="flex items-center gap-3 w-full sm:w-auto shrink-0">
+          <Link
+            href="/invoices/new"
+            className={cn(
+              buttonVariants({ variant: 'neo', size: 'default' }),
+              'flex-1 sm:flex-none justify-center rounded-xl px-4 min-h-[44px] font-semibold gap-1.5 touch-manipulation'
+            )}
+          >
+            <Receipt className="size-4" />
+            <span>New invoice</span>
+          </Link>
           <Link
             href="/deals/new"
             className={cn(
               buttonVariants({ variant: 'brand', size: 'default' }),
-              'w-full sm:w-auto justify-center rounded-full px-5 font-semibold gap-1.5 touch-manipulation'
+              'flex-1 sm:flex-none justify-center rounded-xl px-5 min-h-[44px] font-semibold gap-1.5 touch-manipulation'
             )}
           >
             <PlusCircle className="size-4" />
@@ -154,15 +169,15 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      {/* Financial Overview KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-        {/* Total Outstanding */}
-        <Card variant="neo" className="p-5 sm:p-6 flex flex-col justify-between">
-          <div className="flex items-center justify-between pb-3">
-            <span className="text-[13px] font-medium text-muted-foreground">
+      {/* 4-Column Financial Overview KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {/* 1. Total Outstanding */}
+        <Card className="p-6 border border-border rounded-xl bg-card flex flex-col justify-between gap-4">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-medium text-muted-foreground">
               Total outstanding
             </span>
-            <div className="size-8 rounded-full bg-secondary/80 flex items-center justify-center text-muted-foreground">
+            <div className="size-9 rounded-lg bg-secondary flex items-center justify-center text-muted-foreground">
               <Clock className="size-4" />
             </div>
           </div>
@@ -176,26 +191,25 @@ export default async function DashboardPage() {
           </div>
         </Card>
 
-        {/* Overdue */}
+        {/* 2. Overdue */}
         <Card
-          variant="neo"
-          className={`p-5 sm:p-6 flex flex-col justify-between ${
-            kpis.overdueCount > 0 ? 'bg-red-500/[0.03] border-red-500/30' : ''
-          }`}
+          className={cn(
+            'p-6 border rounded-xl bg-card flex flex-col justify-between gap-4',
+            kpis.overdueCount > 0 ? 'border-red-500/40 bg-red-500/[0.03]' : 'border-border'
+          )}
         >
-          <div className="flex items-center justify-between pb-3">
-            <span className="text-[13px] font-medium text-muted-foreground">
-              Overdue
-            </span>
-            <div className="size-8 rounded-full bg-red-500/10 flex items-center justify-center text-red-600 dark:text-red-400">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-medium text-muted-foreground">Overdue</span>
+            <div className="size-9 rounded-lg bg-red-500/10 flex items-center justify-center text-red-600 dark:text-red-400">
               <AlertCircle className="size-4" />
             </div>
           </div>
           <div className="space-y-1">
             <div
-              className={`font-display text-2xl sm:text-3xl font-bold tracking-tight tabular-nums truncate ${
+              className={cn(
+                'font-display text-2xl sm:text-3xl font-bold tracking-tight tabular-nums truncate',
                 kpis.overdueCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-foreground'
-              }`}
+              )}
             >
               {formatINR(kpis.totalOverduePaise)}
             </div>
@@ -205,13 +219,13 @@ export default async function DashboardPage() {
           </div>
         </Card>
 
-        {/* Collected This Month */}
-        <Card variant="neo" className="p-5 sm:p-6 flex flex-col justify-between sm:col-span-2 lg:col-span-1">
-          <div className="flex items-center justify-between pb-3">
-            <span className="text-[13px] font-medium text-muted-foreground">
+        {/* 3. Collected This Month */}
+        <Card className="p-6 border border-border rounded-xl bg-card flex flex-col justify-between gap-4">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-medium text-muted-foreground">
               Collected this month
             </span>
-            <div className="size-8 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+            <div className="size-9 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
               <CreditCard className="size-4" />
             </div>
           </div>
@@ -224,109 +238,129 @@ export default async function DashboardPage() {
             </p>
           </div>
         </Card>
-      </div>
 
-      {/* "Today" Action List */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="size-6 rounded-lg bg-brand-tint border border-brand/40 flex items-center justify-center text-brand-dark">
-              <Zap className="size-3.5" />
+        {/* 4. Active Brands */}
+        <Card className="p-6 border border-border rounded-xl bg-card flex flex-col justify-between gap-4">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-medium text-muted-foreground">
+              Active brands
+            </span>
+            <div className="size-9 rounded-lg bg-secondary flex items-center justify-center text-muted-foreground">
+              <Building2 className="size-4" />
             </div>
-            <h2 className="font-display text-xl font-bold tracking-tight text-foreground">
-              Today: Action Required
-            </h2>
-            {todayActionItems.length > 0 && (
-              <Badge variant="brand" className="text-xs font-mono">
-                {todayActionItems.length}
-              </Badge>
-            )}
           </div>
-          <span className="text-xs text-muted-foreground font-mono">
-            {new Date().toLocaleDateString('en-IN', {
-              day: '2-digit',
-              month: 'short',
-              year: 'numeric',
-            })}
-          </span>
-        </div>
-
-        <TodayActionList items={todayActionItems} />
+          <div className="space-y-1">
+            <div className="font-display text-2xl sm:text-3xl font-bold tracking-tight tabular-nums text-foreground">
+              {brandIds.length}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {deals.length} total deal{deals.length === 1 ? '' : 's'} logged
+            </p>
+          </div>
+        </Card>
       </div>
 
-      {/* Recent Deals & Quick Directory */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Recent Deals */}
-        <Card variant="neo" className="lg:col-span-2 p-6 space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-border/70">
+      {/* Main 2-Column Workspace: 2/3 Deal Ledger + 1/3 Activity/Reminders & Tax Identity */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        {/* Left (~2/3): Recent Brand Deals Ledger Table */}
+        <Card className="xl:col-span-8 p-6 border border-border rounded-xl bg-card space-y-4 min-w-0">
+          <div className="flex items-center justify-between gap-3 pb-4 border-b border-border/80">
             <div>
-              <h3 className="font-display text-lg font-semibold tracking-tight text-foreground">
+              <h2 className="font-display text-lg font-bold tracking-tight text-foreground">
                 Recent brand deals
-              </h3>
-              <p className="text-xs text-muted-foreground">
+              </h2>
+              <p className="text-sm text-muted-foreground mt-0.5">
                 Active sponsorships, delivery milestones, and settlement progress.
               </p>
             </div>
             <Link
               href="/deals"
-              className="text-xs font-semibold text-brand-dark hover:underline inline-flex items-center gap-1"
+              className="text-xs font-semibold text-brand hover:underline inline-flex items-center gap-1 shrink-0"
             >
               <span>View all</span>
-              <ArrowRight className="size-3" />
+              <ArrowRight className="size-3.5" />
             </Link>
           </div>
           <RecentDeals deals={deals} milestones={milestones} />
         </Card>
 
-        {/* Creator Identity & Compliance Snapshot */}
-        <Card variant="neo" className="p-6 space-y-4">
-          <div className="pb-3 border-b border-border/70">
-            <h3 className="font-display text-lg font-semibold tracking-tight text-foreground flex items-center gap-2">
-              <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
-              Creator tax identity
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              Verified legal profile for GST invoicing
-            </p>
-          </div>
-
-          <div className="space-y-3 text-xs">
-            <div className="p-3.5 rounded-xl bg-secondary/50 border border-border/60 space-y-1">
-              <span className="text-muted-foreground block text-[11px] font-medium">
-                Business legal name
-              </span>
-              <span className="font-semibold text-foreground block text-sm">
-                {profile.business_name}
-              </span>
-              <span className="text-muted-foreground block">{profile.full_name}</span>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-secondary/50 border border-border/60 space-y-1">
-              <span className="text-muted-foreground block text-[11px] font-medium">
-                Tax ID &amp; primary UPI
-              </span>
-              <span className="text-foreground font-medium tabular-nums block">
-                PAN: {maskedPan}
-              </span>
-              <span className="text-foreground font-medium block break-all">
-                UPI: {profile.upi_id}
+        {/* Right (~1/3): Activity/Reminders + Tax Identity / Invoice Snapshot */}
+        <div className="xl:col-span-4 space-y-6 min-w-0">
+          <section id="today-actions" className="rounded-xl border border-border bg-card p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-border/80">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="size-7 rounded-lg bg-brand/15 flex items-center justify-center text-brand shrink-0">
+                  <Zap className="size-4" />
+                </div>
+                <h2 className="font-display text-base font-bold tracking-tight text-foreground truncate">
+                  Today: Action Required
+                </h2>
+                {todayActionItems.length > 0 && (
+                  <Badge variant="brand" className="text-xs font-mono shrink-0">
+                    {todayActionItems.length}
+                  </Badge>
+                )}
+              </div>
+              <span className="text-xs text-muted-foreground font-mono shrink-0">
+                {new Date().toLocaleDateString('en-IN', {
+                  day: '2-digit',
+                  month: 'short',
+                })}
               </span>
             </div>
 
-            <Link
-              href="/brands"
-              className="p-3.5 rounded-xl border border-border/80 hover:border-foreground/25 bg-card flex items-center justify-between transition-all hover:bg-secondary/40 group"
-            >
-              <div className="flex items-center gap-2">
-                <Building2 className="size-3.5 text-muted-foreground group-hover:text-foreground" />
-                <span className="text-xs font-semibold text-foreground">
-                  Brand directory ({brandIds.length})
+            <TodayActionList items={todayActionItems} />
+          </section>
+
+          <Card className="p-6 border border-border rounded-xl bg-card space-y-4">
+            <div className="pb-3 border-b border-border/80">
+              <h3 className="font-display text-base font-bold tracking-tight text-foreground flex items-center gap-2">
+                <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
+                Creator tax identity
+              </h3>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Verified legal profile for GST invoicing
+              </p>
+            </div>
+
+            <div className="space-y-3 text-sm">
+              <div className="p-4 rounded-xl bg-secondary/50 border border-border/70 space-y-1">
+                <span className="text-muted-foreground block text-xs font-medium">
+                  Business legal name
+                </span>
+                <span className="font-semibold text-foreground block">
+                  {profile.business_name}
+                </span>
+                <span className="text-muted-foreground text-xs block">{profile.full_name}</span>
+              </div>
+
+              <div className="p-4 rounded-xl bg-secondary/50 border border-border/70 space-y-1">
+                <span className="text-muted-foreground block text-xs font-medium">
+                  Tax ID &amp; primary UPI
+                </span>
+                <span className="text-foreground font-medium tabular-nums block text-sm">
+                  PAN: {maskedPan}
+                </span>
+                <span className="text-foreground font-medium block break-all text-sm">
+                  UPI: {profile.upi_id}
                 </span>
               </div>
-              <ArrowRight className="size-3.5 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
-            </Link>
-          </div>
-        </Card>
+
+              <Link
+                href="/brands"
+                className="p-4 rounded-xl border border-border hover:border-foreground/30 bg-card flex items-center justify-between transition-colors hover:bg-secondary/40 group min-h-[48px]"
+              >
+                <div className="flex items-center gap-2.5">
+                  <Building2 className="size-4 text-muted-foreground group-hover:text-foreground" />
+                  <span className="text-sm font-semibold text-foreground">
+                    Brand directory ({brandIds.length})
+                  </span>
+                </div>
+                <ArrowRight className="size-4 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
+              </Link>
+            </div>
+          </Card>
+        </div>
       </div>
     </div>
   );

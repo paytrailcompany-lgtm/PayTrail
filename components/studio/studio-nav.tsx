@@ -81,7 +81,7 @@ export function StudioNav({ plan }: StudioNavProps) {
 
   return (
     <div className="w-full border-b border-border bg-card/60 backdrop-blur-xs">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="w-full max-w-[1680px] mx-auto px-[clamp(16px,2.5vw,40px)]">
         <nav className="flex items-center gap-1.5 overflow-x-auto py-2.5 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 text-xs">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -106,7 +106,7 @@ export function StudioNav({ plan }: StudioNavProps) {
                 )}
                 {item.badge && (
                   <span
-                    className={`ml-1 px-1.5 py-0.2 rounded text-[9px] font-mono font-bold leading-tight ${
+                    className={`ml-1 px-1.5 py-0.5 rounded text-xs font-mono font-bold leading-tight ${
                       item.badge === 'Pro'
                         ? 'bg-brand-tint text-brand-dark border border-brand/30'
                         : 'bg-secondary text-foreground/70'

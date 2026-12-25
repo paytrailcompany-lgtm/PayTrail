@@ -58,7 +58,7 @@ export default async function InAppHelpPage() {
   const creatorName = profile?.full_name || profile?.business_name || '';
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto w-full space-y-8">
+    <div className="app-container space-y-8">
       {/* 1. Header */}
       <div className="pb-6 border-b border-border/80">
         <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brand-tint border border-brand/30 text-[11px] font-mono font-bold text-brand-dark uppercase tracking-wider mb-2">

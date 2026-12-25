@@ -5,7 +5,7 @@ import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { DealCard, type DealItemData } from './deal-card';
 import { Input } from '@/components/ui/input';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { formatINR, cn } from '@/lib/utils';
 import {
@@ -57,25 +57,25 @@ export function DealList({ initialDeals }: DealListProps) {
   return (
     <div className="space-y-6">
       {/* Search and Action Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="relative w-full max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search deals by campaign, brand sponsor, or deliverables..."
-            className="pl-9 h-11 md:h-10 text-base md:text-xs touch-manipulation"
+            className="pl-10 h-11 min-h-[44px] text-sm touch-manipulation"
           />
         </div>
 
         <Link
           href="/deals/new"
           className={cn(
-            buttonVariants({ variant: 'brand', size: 'sm' }),
-            'w-full sm:w-auto justify-center font-semibold gap-1.5 shrink-0 min-h-[44px] md:min-h-9 h-11 md:h-9 text-base md:text-sm touch-manipulation'
+            buttonVariants({ variant: 'brand', size: 'default' }),
+            'w-full sm:w-auto justify-center font-semibold gap-2 shrink-0 min-h-[44px] h-11 px-5 text-sm touch-manipulation'
           )}
         >
-          <Plus className="size-3.5" />
+          <Plus className="size-4" />
           <span>Log New Deal</span>
         </Link>
       </div>
@@ -115,7 +115,7 @@ export function DealList({ initialDeals }: DealListProps) {
 
       {/* Deals Grid */}
       {filteredDeals.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
           {filteredDeals.map((deal) => (
             <DealCard key={deal.id} deal={deal} />
           ))}

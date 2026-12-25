@@ -25,7 +25,7 @@ export default async function PrivacyCenterPage() {
       : ({} as NonNullable<typeof overview.data>);
 
   return (
-    <div className="flex-1 space-y-6 p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto">
+    <div className="app-container space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
         <div className="space-y-1">

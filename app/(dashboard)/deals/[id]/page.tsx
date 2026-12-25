@@ -179,7 +179,7 @@ export default async function DealDetailPage({ params }: PageProps) {
   const hasRecordedPayments = payments.length > 0;
 
   return (
-    <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-6 sm:space-y-8">
+    <div className="app-container space-y-6 sm:space-y-8">
       {/* Header */}
       <DealDetailHeader deal={typedDeal} />
 

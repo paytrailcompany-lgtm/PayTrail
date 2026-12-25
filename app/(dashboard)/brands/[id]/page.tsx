@@ -62,7 +62,7 @@ export default async function BrandDetailPage({ params }: PageProps) {
   const isOwner = brand.created_by === user.id;
 
   return (
-    <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="app-container space-y-8">
       {/* Brand Header & Quick Actions */}
       <BrandDetailHeader
         brand={{

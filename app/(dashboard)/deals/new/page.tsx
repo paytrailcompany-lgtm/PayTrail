@@ -30,7 +30,7 @@ export default async function NewDealPage({ searchParams }: PageProps) {
     .order('name', { ascending: true });
 
   return (
-    <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-4 sm:py-8">
+    <div className="app-container">
       <DealForm
         brands={brands || []}
         defaultBrandId={brandId}

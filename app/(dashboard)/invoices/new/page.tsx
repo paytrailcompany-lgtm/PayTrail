@@ -124,7 +124,7 @@ export default async function NewInvoicePage({ searchParams }: PageProps) {
   const suggestedNumber = generateNextInvoiceNumber(existingNumbers);
 
   return (
-    <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-6">
+    <div className="app-container space-y-6">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-200 dark:border-zinc-800">
         <div>

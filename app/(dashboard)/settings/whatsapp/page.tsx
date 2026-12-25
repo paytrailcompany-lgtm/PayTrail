@@ -73,7 +73,7 @@ export default async function WhatsAppSettingsPage() {
     .gte('created_at', startOfMonth.toISOString());
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="app-container space-y-6">
       <div className="space-y-1">
         <h1 className="font-display font-black text-2xl sm:text-3xl text-foreground">
           WhatsApp Assistant Settings

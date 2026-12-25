@@ -87,17 +87,17 @@ export default async function InvoicesPage() {
   );
 
   return (
-    <div className="max-w-7xl mx-auto w-full px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6">
+    <div className="app-container space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-200 dark:border-zinc-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border">
         <div>
-          <div className="flex items-center gap-2">
-            <Receipt className="size-5 text-zinc-900 dark:text-zinc-100" />
-            <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+          <div className="flex items-center gap-2.5">
+            <Receipt className="size-5 text-foreground" />
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
               Tax Invoices
             </h1>
           </div>
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 text-sm text-muted-foreground">
             GST-compliant invoices with automatic sequential numbering, TDS deduction advice, and embedded UPI QR codes.
           </p>
         </div>

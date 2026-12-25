@@ -65,7 +65,7 @@ export default async function BrandsPage() {
   }));
 
   return (
-    <div className="max-w-7xl mx-auto w-full px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6 sm:space-y-8">
+    <div className="app-container space-y-6 sm:space-y-8">
       {/* Editorial Header Banner */}
       <div className="rounded-2xl border-2 border-foreground bg-card p-4 sm:p-6 shadow-hard flex flex-col md:flex-row items-center justify-between gap-6 overflow-hidden">
         <div className="space-y-2.5 sm:space-y-3 flex-1">

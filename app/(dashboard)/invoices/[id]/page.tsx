@@ -196,7 +196,7 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
     .limit(10);
 
   return (
-    <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="app-container space-y-6">
       {/* Brand Approval Portal Controls */}
       <BrandPortalCard
         invoiceId={invoice.id}
