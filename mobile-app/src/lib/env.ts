@@ -1,8 +1,12 @@
+export const DEFAULT_GOOGLE_WEB_CLIENT_ID =
+  '27215542766-rusgqqvvugg7an9jb2k9jc20o1e60c1d.apps.googleusercontent.com';
+
 export interface MobileEnv {
   readonly isConfigured: boolean;
   readonly supabaseUrl: string;
   readonly supabaseAnonKey: string;
   readonly apiBaseUrl: string;
+  readonly googleWebClientId: string;
 }
 
 function isPlaceholder(value: string): boolean {
@@ -31,6 +35,10 @@ export function getMobileEnv(): MobileEnv {
     .trim()
     .replace(/\/+$/, '');
 
+  const rawGoogleClientId = (
+    import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID ?? DEFAULT_GOOGLE_WEB_CLIENT_ID
+  ).trim();
+
   const isConfigured =
     isValidHttpsUrl(rawUrl) && !isPlaceholder(rawUrl) && !isPlaceholder(rawAnonKey);
 
@@ -39,5 +47,6 @@ export function getMobileEnv(): MobileEnv {
     supabaseUrl: rawUrl,
     supabaseAnonKey: rawAnonKey,
     apiBaseUrl: isValidHttpsUrl(rawApiBase) ? rawApiBase : 'https://www.paytrail.online',
+    googleWebClientId: rawGoogleClientId || DEFAULT_GOOGLE_WEB_CLIENT_ID,
   };
 }

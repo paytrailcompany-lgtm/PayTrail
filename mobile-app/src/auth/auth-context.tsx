@@ -2,9 +2,38 @@ import * as React from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
+import { SocialLogin } from '@capgo/capacitor-social-login';
 import type { Database } from '@/lib/types/database';
+import { getMobileEnv } from '@mobile/lib/env';
 import { getSupabaseClient } from '@mobile/lib/supabase';
-import { MOBILE_OAUTH_CALLBACK_URL, parseMobileOAuthDeepLink } from '@mobile/lib/deep-link';
+import { parseMobileOAuthDeepLink } from '@mobile/lib/deep-link';
+
+async function sha256Hex(input: string): Promise<string> {
+  const bytes = new TextEncoder().encode(input);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+let googleInitPromise: Promise<void> | null = null;
+
+async function ensureNativeGoogleInitialized(webClientId: string): Promise<void> {
+  if (!googleInitPromise) {
+    googleInitPromise = SocialLogin.initialize({
+      google: {
+        webClientId,
+        mode: 'online',
+        // Avoids AuthorizationClient hang on stock BridgeActivity when we only need the OIDC idToken
+        skipAuthOnlyAuthorizationAfterSignIn: true,
+      },
+    }).catch((err) => {
+      googleInitPromise = null;
+      throw err;
+    });
+  }
+  await googleInitPromise;
+}
 
 export type CreatorProfile = Database['public']['Tables']['profiles']['Row'];
 
@@ -172,21 +201,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthError(null);
 
     if (Capacitor.isNativePlatform()) {
-      const { data, error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo: MOBILE_OAUTH_CALLBACK_URL,
-          skipBrowserRedirect: true,
-        },
-      });
-      if (error || !data?.url) {
-        return { error: error?.message || 'Unable to start Google Sign-In.' };
-      }
       try {
-        await Browser.open({ url: data.url });
+        const { googleWebClientId } = getMobileEnv();
+        await ensureNativeGoogleInitialized(googleWebClientId);
+
+        const rawNonce = crypto.randomUUID();
+        const hashedNonce = await sha256Hex(rawNonce);
+
+        const response = await SocialLogin.login({
+          provider: 'google',
+          options: {
+            scopes: ['email', 'profile'],
+            nonce: hashedNonce,
+            filterByAuthorizedAccounts: false,
+            style: 'bottom',
+          },
+        });
+
+        if (response.result.responseType !== 'online' || !response.result.idToken) {
+          return { error: 'Google did not return a valid sign-in token. Please try again.' };
+        }
+
+        const { error: idTokenErr } = await supabase.auth.signInWithIdToken({
+          provider: 'google',
+          token: response.result.idToken,
+          nonce: rawNonce,
+        });
+
+        if (idTokenErr) {
+          return { error: idTokenErr.message || 'Could not complete Google Sign-In.' };
+        }
+
         return { error: null };
-      } catch {
-        return { error: 'Could not open the browser for Google Sign-In.' };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (/cancel/i.test(msg)) {
+          return { error: null };
+        }
+        return { error: msg || 'Google Sign-In failed. Please try again.' };
       }
     }
 
@@ -251,6 +303,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = React.useCallback(async () => {
     if (!supabase) return;
+    if (Capacitor.isNativePlatform()) {
+      await SocialLogin.logout({ provider: 'google' }).catch(() => {});
+    }
     await supabase.auth.signOut();
     setSession(null);
     setProfile(null);
