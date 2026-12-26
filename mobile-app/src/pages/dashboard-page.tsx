@@ -33,6 +33,7 @@ import {
   LoadingState,
   StatusBadge,
 } from '@mobile/components/ui-helpers';
+import { useAnimatedNumber } from '@mobile/components/use-animated-number';
 
 interface DashboardPayload {
   today: string;
@@ -67,8 +68,6 @@ export function DashboardPage() {
     void load();
   }, [load]);
 
-  if (loading && !data) return <LoadingState label="Loading your dashboard…" />;
-
   const kpis = data
     ? calculateDashboardKPIs(data)
     : {
@@ -84,10 +83,17 @@ export function DashboardPage() {
     : 0;
   const recentDeals = data ? data.deals.slice(0, 5) : [];
 
+  const animatedOutstanding = useAnimatedNumber(kpis.totalOutstandingPaise);
+  const animatedOverdue = useAnimatedNumber(kpis.totalOverduePaise);
+  const animatedCollected = useAnimatedNumber(kpis.collectedThisMonthPaise);
+  const animatedBrands = useAnimatedNumber(brandCount, 420);
+
+  if (loading && !data) return <LoadingState label="Loading your dashboard…" />;
+
   return (
     <div className="space-y-5">
       {/* Greeting Header */}
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-3 pt-fade-up">
         <div className="min-w-0">
           <h1 className="font-display text-2xl font-bold tracking-tight truncate">
             Hi, {(profile?.full_name || 'Creator').split(' ')[0]}
@@ -101,7 +107,7 @@ export function DashboardPage() {
           type="button"
           onClick={() => void load()}
           aria-label="Refresh dashboard"
-          className="size-10 shrink-0 rounded-xl border border-border bg-card flex items-center justify-center text-muted-foreground active:scale-95 transition-transform touch-manipulation"
+          className="pt-press size-10 shrink-0 rounded-xl border border-border bg-card flex items-center justify-center text-muted-foreground touch-manipulation"
         >
           <RefreshCw className={cn('size-4', loading && 'animate-spin')} />
         </button>
@@ -110,12 +116,12 @@ export function DashboardPage() {
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
 
       {/* Quick Actions */}
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-2 gap-2.5 pt-fade-up pt-s1">
         <Link
           to="/deals/new"
           className={cn(
             buttonVariants({ variant: 'brand', size: 'default' }),
-            'w-full justify-center font-semibold gap-1.5 min-h-[46px]'
+            'pt-press w-full justify-center font-semibold gap-1.5 min-h-[46px]'
           )}
         >
           <PlusCircle className="size-4" />
@@ -125,7 +131,7 @@ export function DashboardPage() {
           to="/invoices/new"
           className={cn(
             buttonVariants({ variant: 'neo', size: 'default' }),
-            'w-full justify-center font-semibold gap-1.5 min-h-[46px]'
+            'pt-press w-full justify-center font-semibold gap-1.5 min-h-[46px]'
           )}
         >
           <Receipt className="size-4" />
@@ -135,13 +141,13 @@ export function DashboardPage() {
 
       {/* 2x2 Fintech KPI Grid */}
       <div className="grid grid-cols-2 gap-3">
-        <Card className="p-4 gap-2">
+        <Card className="p-4 gap-2 pt-fade-up pt-s2">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>Outstanding</span>
             <Clock className="size-3.5" />
           </div>
           <p className="font-display text-xl font-bold tabular-nums tracking-tight truncate">
-            {formatINR(kpis.totalOutstandingPaise)}
+            {formatINR(animatedOutstanding)}
           </p>
           <p className="text-[11px] text-muted-foreground">
             {kpis.activeDealsCount} active deal{kpis.activeDealsCount === 1 ? '' : 's'}
@@ -150,7 +156,7 @@ export function DashboardPage() {
 
         <Card
           className={cn(
-            'p-4 gap-2',
+            'p-4 gap-2 pt-fade-up pt-s3',
             kpis.overdueCount > 0 && 'border-red-500/40 bg-red-500/[0.04]'
           )}
         >
@@ -166,31 +172,31 @@ export function DashboardPage() {
               kpis.overdueCount > 0 && 'text-red-600 dark:text-red-400'
             )}
           >
-            {formatINR(kpis.totalOverduePaise)}
+            {formatINR(animatedOverdue)}
           </p>
           <p className="text-[11px] text-muted-foreground">
             {kpis.overdueCount} past due
           </p>
         </Card>
 
-        <Card className="p-4 gap-2">
+        <Card className="p-4 gap-2 pt-fade-up pt-s4">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>Collected</span>
             <CreditCard className="size-3.5 text-emerald-500" />
           </div>
           <p className="font-display text-xl font-bold tabular-nums tracking-tight text-emerald-600 dark:text-emerald-400 truncate">
-            {formatINR(kpis.collectedThisMonthPaise)}
+            {formatINR(animatedCollected)}
           </p>
           <p className="text-[11px] text-muted-foreground">This month</p>
         </Card>
 
-        <Card className="p-4 gap-2">
+        <Card className="p-4 gap-2 pt-fade-up pt-s5">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>Brands</span>
             <Building2 className="size-3.5" />
           </div>
           <p className="font-display text-xl font-bold tabular-nums tracking-tight">
-            {brandCount}
+            {animatedBrands}
           </p>
           <p className="text-[11px] text-muted-foreground">
             {data?.deals.length || 0} total deal{(data?.deals.length || 0) === 1 ? '' : 's'}
@@ -199,7 +205,7 @@ export function DashboardPage() {
       </div>
 
       {/* Today: Action Required */}
-      <section className="space-y-2.5">
+      <section className="space-y-2.5 pt-fade-up pt-s5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Zap className="size-4 text-brand" />

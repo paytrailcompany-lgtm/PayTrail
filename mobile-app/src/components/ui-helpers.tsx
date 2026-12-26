@@ -61,7 +61,7 @@ export function BackHeader({
           type="button"
           onClick={handleBack}
           aria-label="Go back"
-          className="size-10 shrink-0 rounded-xl border border-border/80 bg-card flex items-center justify-center text-foreground active:scale-95 transition-transform touch-manipulation"
+          className="pt-press size-10 shrink-0 rounded-xl border border-border/80 bg-card flex items-center justify-center text-foreground touch-manipulation"
         >
           <ArrowLeft className="size-4" />
         </button>
@@ -77,9 +77,17 @@ export function BackHeader({
 
 export function LoadingState({ label = 'Loading…' }: { label?: string }) {
   return (
-    <div className="py-16 flex flex-col items-center justify-center gap-2.5 text-muted-foreground text-sm">
-      <Loader2 className="size-5 animate-spin text-brand" />
-      <span>{label}</span>
+    <div className="py-12 space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        <div className="h-24 rounded-2xl pt-shimmer" />
+        <div className="h-24 rounded-2xl pt-shimmer" />
+      </div>
+      <div className="h-20 rounded-2xl pt-shimmer" />
+      <div className="h-20 rounded-2xl pt-shimmer" />
+      <div className="flex items-center justify-center gap-2 text-muted-foreground text-xs pt-2">
+        <Loader2 className="size-3.5 animate-spin text-brand" />
+        <span>{label}</span>
+      </div>
     </div>
   );
 }
@@ -94,7 +102,7 @@ export function ErrorBanner({
   return (
     <div
       role="alert"
-      className="flex items-start justify-between gap-3 p-3.5 rounded-xl bg-destructive/10 border border-destructive/25 text-destructive text-xs font-medium"
+      className="pt-shake flex items-start justify-between gap-3 p-3.5 rounded-xl bg-destructive/10 border border-destructive/25 text-destructive text-xs font-medium"
     >
       <div className="flex items-start gap-2 min-w-0">
         <AlertCircle className="size-4 shrink-0 mt-0.5" />
@@ -117,9 +125,9 @@ export function SuccessBanner({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-2 p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-medium"
+      className="pt-fade-up flex items-start gap-2 p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-medium"
     >
-      <CheckCircle2 className="size-4 shrink-0 mt-0.5" />
+      <CheckCircle2 className="size-4 shrink-0 mt-0.5 pt-check-pop" />
       <span>{message}</span>
     </div>
   );

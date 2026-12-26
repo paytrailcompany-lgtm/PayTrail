@@ -26,9 +26,10 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-dvh flex flex-col justify-center bg-background text-foreground px-5 py-8 pt-safe pb-safe">
-      <div className="w-full max-w-md mx-auto space-y-5">
-        <div className="flex flex-col items-center text-center gap-2.5">
+    <div className="relative min-h-dvh overflow-hidden flex flex-col justify-center bg-background text-foreground px-5 py-8 pt-safe pb-safe">
+      <div className="pt-auth-aura" aria-hidden="true" />
+      <div className="relative z-10 w-full max-w-md mx-auto space-y-5">
+        <div className="flex flex-col items-center text-center gap-2.5 pt-scale-in">
           <BrandLogo size="md" />
           <h1 className="font-display text-2xl font-bold tracking-tight">Reset password</h1>
           <p className="text-sm text-muted-foreground">
@@ -36,11 +37,11 @@ export function ForgotPasswordPage() {
           </p>
         </div>
 
-        <Card variant="neo" className="p-5 gap-4">
+        <Card variant="neo" className="p-5 gap-4 pt-fade-up pt-s2">
           {error && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 p-3 rounded-xl bg-destructive/10 border border-destructive/25 text-destructive text-xs font-medium"
+              className="pt-shake flex items-start gap-2.5 p-3 rounded-xl bg-destructive/10 border border-destructive/25 text-destructive text-xs font-medium"
             >
               <AlertCircle className="size-4 shrink-0 mt-0.5" />
               <span>{error}</span>
@@ -48,8 +49,8 @@ export function ForgotPasswordPage() {
           )}
 
           {notice ? (
-            <div className="flex items-start gap-2.5 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs leading-relaxed">
-              <CheckCircle2 className="size-4 shrink-0 mt-0.5" />
+            <div className="pt-fade-up flex items-start gap-2.5 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs leading-relaxed">
+              <CheckCircle2 className="size-4 shrink-0 mt-0.5 pt-check-pop" />
               <span>{notice}</span>
             </div>
           ) : (

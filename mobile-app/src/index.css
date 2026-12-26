@@ -9,6 +9,8 @@
   --font-geist-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-geist-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --font-space-grotesk: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --pt-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --pt-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 html,
@@ -22,4 +24,212 @@ body,
 body {
   overscroll-behavior-y: contain;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* ---------- GPU-Accelerated Fintech Motion System ---------- */
+
+@keyframes ptPageEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ptFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ptScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ptShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-5px, 0, 0); }
+  40% { transform: translate3d(5px, 0, 0); }
+  60% { transform: translate3d(-3px, 0, 0); }
+  80% { transform: translate3d(3px, 0, 0); }
+}
+
+@keyframes ptCheckPop {
+  0% { transform: scale(0.6); opacity: 0; }
+  65% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes ptNavPop {
+  0% { transform: scale(0.84); }
+  60% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+@keyframes ptShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes ptAuraPulse {
+  0%, 100% { opacity: 0.55; transform: translate3d(-50%, 0, 0) scale(1); }
+  50% { opacity: 0.9; transform: translate3d(-50%, 0, 0) scale(1.08); }
+}
+
+@keyframes ptSplashLogo {
+  0% {
+    opacity: 0;
+    transform: scale(0.72) translate3d(0, 12px, 0);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.05) translate3d(0, -2px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ptSplashRing {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  45% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}
+
+@keyframes ptSplashBar {
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+
+@keyframes ptSplashExit {
+  0% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.04); }
+}
+
+.pt-page-enter {
+  animation: ptPageEnter 340ms var(--pt-ease) both;
+}
+
+.pt-fade-up {
+  animation: ptFadeUp 420ms var(--pt-ease) both;
+}
+
+.pt-scale-in {
+  animation: ptScaleIn 360ms var(--pt-ease) both;
+}
+
+.pt-shake {
+  animation: ptShake 380ms ease-in-out both;
+}
+
+.pt-check-pop {
+  animation: ptCheckPop 380ms var(--pt-spring) both;
+}
+
+.pt-nav-pop {
+  animation: ptNavPop 280ms var(--pt-spring) both;
+}
+
+.pt-s1 { animation-delay: 40ms; }
+.pt-s2 { animation-delay: 90ms; }
+.pt-s3 { animation-delay: 140ms; }
+.pt-s4 { animation-delay: 190ms; }
+.pt-s5 { animation-delay: 240ms; }
+.pt-s6 { animation-delay: 290ms; }
+
+.pt-press {
+  transition: transform 140ms var(--pt-ease), opacity 140ms ease;
+}
+.pt-press:active {
+  transform: scale(0.965);
+}
+
+.pt-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--secondary) 25%,
+    color-mix(in srgb, var(--foreground) 8%, var(--secondary)) 50%,
+    var(--secondary) 75%
+  );
+  background-size: 200% 100%;
+  animation: ptShimmer 1.35s ease-in-out infinite;
+}
+
+.pt-auth-aura {
+  position: absolute;
+  top: -120px;
+  left: 50%;
+  width: 420px;
+  height: 300px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 90, 31, 0.24) 0%,
+    rgba(255, 90, 31, 0.08) 42%,
+    transparent 74%
+  );
+  pointer-events: none;
+  z-index: 0;
+  animation: ptAuraPulse 4.5s ease-in-out infinite;
+}
+
+.pt-splash-logo {
+  animation: ptSplashLogo 680ms var(--pt-ease) both;
+}
+
+.pt-splash-ring {
+  animation: ptSplashRing 1150ms var(--pt-ease) 120ms both;
+}
+
+.pt-splash-bar {
+  transform-origin: left center;
+  animation: ptSplashBar 1100ms var(--pt-ease) 120ms both;
+}
+
+.pt-splash-exit {
+  animation: ptSplashExit 360ms var(--pt-ease) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pt-page-enter,
+  .pt-fade-up,
+  .pt-scale-in,
+  .pt-shake,
+  .pt-check-pop,
+  .pt-nav-pop,
+  .pt-shimmer,
+  .pt-auth-aura,
+  .pt-splash-logo,
+  .pt-splash-ring,
+  .pt-splash-bar,
+  .pt-splash-exit {
+    animation: none !important;
+  }
+  .pt-press:active {
+    transform: none !important;
+  }
 }

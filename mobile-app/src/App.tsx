@@ -4,6 +4,7 @@ import { ThemeProvider } from '@mobile/lib/theme';
 import { AuthProvider } from '@mobile/auth/auth-context';
 import { NativeBridge } from '@mobile/native/native-bridge';
 import { AppShell } from '@mobile/components/app-shell';
+import { LaunchIntro } from '@mobile/components/launch-intro';
 import {
   RedirectIfAuthed,
   RequireAuth,
@@ -61,6 +62,7 @@ export function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
+        <LaunchIntro />
         <HashRouter>
           <NativeBridge />
           <Routes>

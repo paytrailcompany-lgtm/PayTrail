@@ -69,11 +69,12 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-dvh flex flex-col justify-between bg-background text-foreground px-5 py-8 pt-safe pb-safe">
-      <div className="w-full max-w-md mx-auto flex-1 flex flex-col justify-center gap-6">
-        <div className="flex flex-col items-center text-center gap-3">
+    <div className="relative min-h-dvh overflow-hidden flex flex-col justify-between bg-background text-foreground px-5 py-8 pt-safe pb-safe">
+      <div className="pt-auth-aura" aria-hidden="true" />
+      <div className="relative z-10 w-full max-w-md mx-auto flex-1 flex flex-col justify-center gap-6">
+        <div className="flex flex-col items-center text-center gap-3 pt-scale-in">
           <BrandLogo size="lg" />
-          <div className="space-y-1">
+          <div className="space-y-1 pt-fade-up pt-s1">
             <h1 className="font-display text-2xl font-bold tracking-tight">Welcome back</h1>
             <p className="text-sm text-muted-foreground">
               Track brand deals, milestones, and GST invoices.
@@ -81,11 +82,11 @@ export function LoginPage() {
           </div>
         </div>
 
-        <Card variant="neo" className="p-5 gap-4">
+        <Card variant="neo" className="p-5 gap-4 pt-fade-up pt-s2">
           {visibleError && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 p-3 rounded-xl bg-destructive/10 border border-destructive/25 text-destructive text-xs font-medium"
+              className="pt-shake flex items-start gap-2.5 p-3 rounded-xl bg-destructive/10 border border-destructive/25 text-destructive text-xs font-medium"
             >
               <AlertCircle className="size-4 shrink-0 mt-0.5" />
               <span>{visibleError}</span>
@@ -96,7 +97,7 @@ export function LoginPage() {
             type="button"
             variant="outline"
             size="lg"
-            className="w-full text-sm font-semibold"
+            className="pt-press w-full text-sm font-semibold"
             onClick={handleGoogle}
             disabled={googleLoading || submitting}
           >
@@ -170,7 +171,7 @@ export function LoginPage() {
               type="submit"
               variant="brand"
               size="lg"
-              className="w-full"
+              className="pt-press w-full"
               disabled={submitting || googleLoading}
             >
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
@@ -179,7 +180,7 @@ export function LoginPage() {
           </form>
         </Card>
 
-        <p className="text-center text-sm text-muted-foreground">
+        <p className="text-center text-sm text-muted-foreground pt-fade-up pt-s3">
           New to PayTrail?{' '}
           <Link to="/signup" className="font-semibold text-brand-dark dark:text-brand hover:underline">
             Create an account
