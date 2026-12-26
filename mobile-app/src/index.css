@@ -1,0 +1,25 @@
+/* Reuse PayTrail's exact design tokens and utility classes from the web app */
+@import "../../app/globals.css";
+
+/* Scan mobile-app sources and shared UI components imported from repo root */
+@source "./";
+@source "../../components/ui";
+
+:root {
+  --font-geist-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-geist-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-space-grotesk: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  width: 100%;
+  overflow-x: hidden;
+}
+
+body {
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
+}

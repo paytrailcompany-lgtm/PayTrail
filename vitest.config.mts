@@ -14,6 +14,9 @@ export default defineConfig({
       '**/.cursor/**',
       '**/.gravitas/**',
       'astryx/**',
+      'android/**',
+      'mobile/**',
+      'mobile-app/**',
     ],
     setupFiles: ['./test/vitest.setup.ts'],
     alias: {

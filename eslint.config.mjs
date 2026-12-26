@@ -16,6 +16,9 @@ const eslintConfig = defineConfig([
     ".cursor/**",
     ".gravitas/**",
     "astryx/**",
+    "android/**",
+    "mobile/**",
+    "mobile-app/**",
   ]),
 ]);
 
