@@ -10,6 +10,7 @@ import androidx.activity.EdgeToEdge;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
+import com.getcapacitor.WebViewListener;
 
 public class MainActivity extends BridgeActivity {
 
@@ -33,7 +34,7 @@ public class MainActivity extends BridgeActivity {
                 WebResourceResponse errorResponse
             ) {
                 if (currentBridge.getWebViewListeners() != null) {
-                    for (var listener : currentBridge.getWebViewListeners()) {
+                    for (WebViewListener listener : currentBridge.getWebViewListeners()) {
                         listener.onReceivedHttpError(view);
                     }
                 }
