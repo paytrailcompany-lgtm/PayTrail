@@ -35,7 +35,6 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      
       - name: Configure Android SDK and install Platform 37
         run: |
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
@@ -46,9 +45,8 @@ jobs:
             SDKMANAGER="$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)"
           fi
           echo "Using sdkmanager: $SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" --install "platforms;android-37" "platform-tools" || "$SDKMANAGER" --channel=1 --install "platforms;android-37" "platform-tools"
-
+          yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null || true
+          "$SDKMANAGER" --sdk_root="$SDK_DIR" --install "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
 
       - name: Verify public Supabase config for mobile build
         env:
